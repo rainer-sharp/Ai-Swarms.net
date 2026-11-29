@@ -13,6 +13,7 @@ Aufgaben und Lauf-Pläne für den Benchmark aus [`spec/de/benchmark.md`](../../s
 | `tasks-mix-draft.jsonl` | Entwurf für Hypothese 2 (Team kleiner Spezialisten): 10 gemischte Aufgaben mit je 3 Teilen ([Format](../../spec/de/benchmark.md#gemischter-aufgabensatz-hypothese-2)) |
 | `plan-mix.yaml` | Aufbauten A (Team mit `decompose`), B (große Generalisten) und C (jeder Spezialist allein) für Hypothese 2 |
 | `results-mix-probe.jsonl`, `report-mix-probe.md` | Probelauf zu Hypothese 2 (29.11.2026): Das Team kleiner Spezialisten liegt klar hinter dem 27B-Generalisten |
+| `tasks-mix-gen-draft.jsonl`, `plan-mix-gen.yaml` | Entwurf für die Abdeckung mit Bilderzeugung: 6 Aufgaben mit einem Teil, der ein Bild verlangt, geprüft von einem Bildmodell als Prüfer; erzeugt von `scripts/make_tasks_mix_gen.py` |
 | `tasks-mix-images-draft.jsonl`, `plan-mix-images.yaml` | Entwurf für die Abdeckung: 6 gemischte Aufgaben mit je einem erzeugten Bild, erzeugt von `scripts/make_tasks_mix_images.py` |
 
 ## Ablauf

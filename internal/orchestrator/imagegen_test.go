@@ -77,3 +77,51 @@ func TestImageGeneration(t *testing.T) {
 		}
 	}
 }
+
+// TestDecomposeWithImageGeneration: Der Planer kennt image.generate, eine
+// Bildteilaufgabe läuft als Bildauftrag beim Bildmodell, die Synthese sieht
+// einen Platzhalter, und das Bild hängt als Markdown-Bild an der Antwort.
+func TestDecomposeWithImageGeneration(t *testing.T) {
+	plan := `{"nodes":[{"id":"bild","skill":"image.generate","prompt":"a red bicycle in front of a blue wall","deps":[]},
+	 {"id":"text","skill":"general","prompt":"Schreibe einen Satz über Fahrräder.","deps":[]}],"synthesis":""}`
+	var plannerSaw, synthSaw string
+	ex := &fakeExec{fn: map[string]func(Task) (string, error){
+		"painter": func(t Task) (string, error) {
+			if t.ImageGen == nil || t.ImageGen.Prompt != "a red bicycle in front of a blue wall" {
+				return "", errors.New("kein bildauftrag")
+			}
+			return "1 bild", nil
+		},
+		"llama": func(t Task) (string, error) {
+			switch t.Role {
+			case protocol.RolePlanner:
+				plannerSaw = t.Messages[0].Content + t.JSONSchema
+				return plan, nil
+			case protocol.RoleSynthesizer:
+				synthSaw = t.Messages[1].Content
+				return "Fahrräder sind schön, siehe Bild 1.", nil
+			}
+			return "Fahrräder sind schön.", nil
+		},
+	}}
+	dir := staticDir{
+		{ID: "painter", Local: true, Family: "z-image", Skills: []string{SkillImageGen}},
+		{ID: "llama", Local: true, Family: "llama", Skills: []string{"general"}},
+	}
+	o := &Orchestrator{Dir: dir, Exec: imageResultExec{ex}, Default: PatternSingle}
+	ans, err := o.Run(context.Background(), Request{Messages: []protocol.ChatMessage{{Role: "user", Content: "Ein Satz über Fahrräder und ein Bild dazu."}},
+		Pattern: PatternDecompose, Privacy: protocol.PrivacyReduced})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(plannerSaw, SkillImageGen) {
+		t.Fatal("planer kennt image.generate nicht")
+	}
+	if !strings.Contains(synthSaw, "[Bild 1 erzeugt") {
+		t.Fatalf("synthese ohne platzhalter: %s", synthSaw)
+	}
+	if len(ans.Images) != 1 || !strings.HasSuffix(strings.TrimSpace(ans.Content), "![Bild 1](data:image/png;base64,cG5n)") ||
+		!strings.HasPrefix(ans.Content, "Fahrräder sind schön, siehe Bild 1.") {
+		t.Fatalf("antwort: %q", ans.Content)
+	}
+}

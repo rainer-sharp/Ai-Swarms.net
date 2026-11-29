@@ -5,6 +5,10 @@ package bench
 
 import (
 	"context"
+	"encoding/base64"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -49,16 +53,16 @@ func TestDraftTaskSet(t *testing.T) {
 	good := "The total is 5.4.\n\n```python\ndef total_cost(csv_text: str) -> float:\n    total = 0.0\n" +
 		"    for line in csv_text.strip().splitlines()[1:]:\n        _, qty, price = line.split(',')\n        total += int(qty) * float(price)\n" +
 		"    return total\n```\n\nAnswer 1: 5.4\nAnswer 3: **melon**\n"
-	parts, err := GradeParts(context.Background(), task, good)
+	parts, err := GradeParts(context.Background(), task, good, nil)
 	if err != nil || !slices.Equal(parts, []bool{true, true, true}) {
 		t.Fatalf("richtige antwort: %v %v", parts, err)
 	}
 	bad := strings.Replace(strings.Replace(good, "Answer 3: **melon**", "Answer 3: apple", 1), "int(qty) * float(price)", "int(qty)", 1)
-	if parts, _ = GradeParts(context.Background(), task, bad); !slices.Equal(parts, []bool{true, false, false}) {
+	if parts, _ = GradeParts(context.Background(), task, bad, nil); !slices.Equal(parts, []bool{true, false, false}) {
 		t.Fatalf("falsche antwort: %v", parts)
 	}
 	var res Result
-	if solved(context.Background(), task, good, &res) != true || len(res.PartKinds) != 3 || res.PartKinds[1] != PartCode {
+	if solved(context.Background(), task, good, &res, nil) != true || len(res.PartKinds) != 3 || res.PartKinds[1] != PartCode {
 		t.Fatalf("solved: %+v", res)
 	}
 }
@@ -149,5 +153,40 @@ func TestImageTasks(t *testing.T) {
 	}
 	if _, _, err := LoadTasks(path); err == nil {
 		t.Fatal("svg angenommen")
+	}
+}
+
+// TestImageParts: Bilder kommen als data-URL aus der Antwort, der Reihe
+// nach an die Bildteile; der Prüfer entscheidet mit YES/NO. Ohne Bild ist
+// der Teil falsch.
+func TestImageParts(t *testing.T) {
+	judged := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		judged++
+		verdict := "NO"
+		if strings.Contains(string(body), base64.StdEncoding.EncodeToString([]byte("rotes-rad"))) && strings.Contains(string(body), "red bicycle") {
+			verdict = "Yes."
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"` + verdict + `"}}]}`))
+	}))
+	defer srv.Close()
+	judge := &Judge{URL: srv.URL, Model: "vision"}
+	task := Task{ID: "gen", Kind: KindMulti, Parts: []Part{
+		{N: 1, Kind: PartNumber, Answer: "3"},
+		{N: 2, Kind: PartImage, Criteria: "a red bicycle"},
+		{N: 3, Kind: PartImage, Criteria: "a red bicycle"},
+	}}
+	img := func(s string) string { return "data:image/png;base64," + base64.StdEncoding.EncodeToString([]byte(s)) }
+	answer := "Answer 1: 3\n\n![Bild 1](" + img("rotes-rad") + ")\n\n![Bild 2](" + img("blaues-auto") + ")"
+	parts, err := GradeParts(context.Background(), task, answer, judge)
+	if err != nil || !slices.Equal(parts, []bool{true, true, false}) || judged != 2 {
+		t.Fatalf("%v %v, %d prüfungen", parts, err, judged)
+	}
+	if parts, _ := GradeParts(context.Background(), task, "Answer 1: 3", judge); !slices.Equal(parts, []bool{true, false, false}) {
+		t.Fatalf("ohne bild: %v", parts)
+	}
+	if got := answerImages("x data:image/gif;base64,R0lG y ![a](data:image/svg+xml;base64,PHN2Zz4=)"); len(got) != 1 || got[0].MIME != "image/gif" {
+		t.Fatalf("bilder: %+v", got)
 	}
 }

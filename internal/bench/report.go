@@ -359,8 +359,8 @@ func WriteReport(w io.Writer, results []Result, ref string) {
 	if ps := PartAnalysis(results); len(ps) > 0 {
 		fmt.Fprintln(w, "\n### Mehrteilige Aufgaben: Teile und Abdeckung")
 		fmt.Fprintln(w, "\nTeile richtig je Art. Abdeckung: Aufgaben, die dieser Lauf löst und kein Einzelmodell (direkt, eine Stichprobe) vollständig.")
-		fmt.Fprintln(w, "\n| Lauf | Aufgaben gelöst | Teile richtig | Code | Zahl | Text | Abdeckung |")
-		fmt.Fprintln(w, "|---|---|---|---|---|---|---|")
+		fmt.Fprintln(w, "\n| Lauf | Aufgaben gelöst | Teile richtig | Code | Zahl | Text | Bild | Abdeckung |")
+		fmt.Fprintln(w, "|---|---|---|---|---|---|---|---|")
 		for _, s := range ps {
 			cell := func(k string) string {
 				if s.ByKind[k][1] == 0 {
@@ -372,8 +372,8 @@ func WriteReport(w io.Writer, results []Result, ref string) {
 			if s.Coverage >= 0 {
 				cov = fmt.Sprintf("%d", s.Coverage)
 			}
-			fmt.Fprintf(w, "| %s | %d/%d | %d/%d | %s | %s | %s | %s |\n", s.Run, s.Solved, s.N, s.PartsRight, s.Parts,
-				cell(PartCode), cell(PartNumber), cell(PartText), cov)
+			fmt.Fprintf(w, "| %s | %d/%d | %d/%d | %s | %s | %s | %s | %s |\n", s.Run, s.Solved, s.N, s.PartsRight, s.Parts,
+				cell(PartCode), cell(PartNumber), cell(PartText), cell(PartImage), cov)
 		}
 	}
 	if st := StepAnalysis(results); len(st) > 0 {

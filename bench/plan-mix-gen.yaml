@@ -1,0 +1,45 @@
+# Hypothese 2, Abdeckung: mehrteilige Aufgaben, bei denen ein Teil ein Bild
+# erzeugen lässt (spec/measurement-plan.md). Sprachmodelle allein können
+# diesen Teil nicht lösen; das Team hat ein Bildmodell (z-image-turbo hinter
+# llama-swap) und lässt den Planer dafür eine Teilaufgabe image.generate
+# anlegen. Ein Bildmodell als Prüfer (judge) entscheidet, ob ein erzeugtes
+# Bild die Kriterien erfüllt.
+#   192.168.101.94  vLLM       Qwen3.8 Flash (versteht Bilder; Generalist und Prüfer)
+#   192.168.101.95  llama.cpp  Qwen3.8-27B Q4
+#                   llama-swap z-image-turbo (:8020), im Knoten der VM als Backend
+#                              "llama-swap" mit skills: [image.generate]
+#                   Ollama     Spezialisten (siehe plan-mix.yaml)
+# Start:      ./swarmainet bench run bench/plan-mix-gen.yaml
+# Auswertung: ./swarmainet bench report -ref generalist-qwen27b bench/results-mix-gen.jsonl
+
+tasks: bench/tasks-mix-gen-draft.jsonl
+tasks_sha256: 6302ae7a8095154298125c12af77f4357555d2d513df532bdb6eb024adb88696
+out: bench/results-mix-gen.jsonl
+max_tokens: 8192
+judge:
+  url: http://192.168.101.94:8000/v1
+  model: nvidia/Qwen3.8-Flash-Next-FP4-Local
+
+runs:
+  # B: Generalisten (können kein Bild erzeugen)
+  - name: generalist-qwen27b
+    mode: direct
+    url: http://192.168.101.95:8080/v1
+    model: unsloth/Qwen3.8-27B-GGUF:Q4_K_XL
+  - name: generalist-flash
+    mode: direct
+    url: http://192.168.101.94:8000/v1
+    model: nvidia/Qwen3.8-Flash-Next-FP4-Local
+
+  # A: das Team mit Bildmodell
+  - name: team-decompose
+    mode: swarm
+    gateway: http://127.0.0.1:7711
+    pattern: decompose
+    agents: ["ollama/qwen2.5-coder:7b", "ollama/llama3.1:8b", "ollama/mathstral:7b", "llama-swap/z-image-turbo"]
+  # A mit dem 27B als Planer und Synthese: kleine Spezialisten unter einem starken Koordinator
+  - name: team-decompose-27b
+    mode: swarm
+    gateway: http://127.0.0.1:7711
+    pattern: decompose
+    agents: ["llamacpp/unsloth/Qwen3.8-27B-GGUF:Q4_K_XL", "ollama/qwen2.5-coder:7b", "ollama/mathstral:7b", "llama-swap/z-image-turbo"]

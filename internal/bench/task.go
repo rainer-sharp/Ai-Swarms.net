@@ -49,6 +49,9 @@ type Part struct {
 	Answer     string  `json:"answer,omitempty"`
 	Tolerance  float64 `json:"tolerance,omitempty"` // absolut; 0: relativ 1e-6
 	Pattern    string  `json:"pattern,omitempty"`   // regulärer Ausdruck für Textteile
+	// Criteria: was ein erzeugtes Bild zeigen muss (Bildteile); ein
+	// Bildmodell als Prüfer entscheidet (Plan: judge).
+	Criteria string `json:"criteria,omitempty"`
 }
 
 const (
@@ -59,6 +62,7 @@ const (
 	PartCode   = "code"
 	PartNumber = "number"
 	PartText   = "text"
+	PartImage  = "image" // erzeugtes Bild, geprüft von einem Bildmodell
 )
 
 // checkParts prüft die Teile einer mehrteiligen Aufgabe.
@@ -84,6 +88,10 @@ func checkParts(parts []Part) error {
 		case PartText:
 			if _, err := regexp.Compile(p.Pattern); err != nil || p.Pattern == "" {
 				return fmt.Errorf("teil %d: pattern fehlt oder ungültig: %v", p.N, err)
+			}
+		case PartImage:
+			if p.Criteria == "" {
+				return fmt.Errorf("teil %d: bildteil ohne criteria", p.N)
 			}
 		default:
 			return fmt.Errorf("teil %d: kind %q unbekannt", p.N, p.Kind)

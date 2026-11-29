@@ -34,6 +34,16 @@ type Plan struct {
 	Out         string `yaml:"out"`
 	MaxTokens   int    `yaml:"max_tokens"`
 	Runs        []Run  `yaml:"runs"`
+	// Judge: Bildmodell, das erzeugte Bilder gegen die Kriterien von
+	// Bildteilen prüft; nötig, sobald der Aufgabensatz solche Teile hat.
+	Judge *Judge `yaml:"judge"`
+}
+
+// Judge: Bildmodell als Prüfer (OpenAI-kompatibel, versteht Bilder).
+type Judge struct {
+	URL    string `yaml:"url"`
+	Model  string `yaml:"model"`
+	APIKey string `yaml:"api_key"`
 }
 
 // Run ist eine Versuchsbedingung: ein Einzelmodell direkt am Backend
@@ -134,6 +144,11 @@ func Execute(ctx context.Context, p Plan, opt RunOptions) error {
 	}
 	if p.TasksSHA256 == "" || !strings.EqualFold(p.TasksSHA256, sum) {
 		return fmt.Errorf("aufgabensatz %s hat sha256 %s, im plan steht %q – lauf verweigert", p.Tasks, sum, p.TasksSHA256)
+	}
+	if p.Judge == nil && slices.ContainsFunc(tasks, func(t Task) bool {
+		return slices.ContainsFunc(t.Parts, func(x Part) bool { return x.Kind == PartImage })
+	}) {
+		return errors.New("der aufgabensatz hat bildteile: der plan braucht judge (url, model eines bildmodells)")
 	}
 	tasks = limitTasks(tasks, opt.Limit)
 	done, err := doneSet(p.Out, opt.RetryErrors)
@@ -244,7 +259,7 @@ func runTask(ctx context.Context, p Plan, run Run, t Task) Result {
 	}
 	res.DurationMs = time.Since(start).Milliseconds()
 	if res.Answer != "" {
-		res.Solved = solved(ctx, t, res.Answer, &res)
+		res.Solved = solved(ctx, t, res.Answer, &res, p.Judge)
 	}
 	if run.Mode == "swarm" && res.SwarmTask != "" {
 		sendFeedback(ctx, run, res)
@@ -291,12 +306,12 @@ func sendFeedback(ctx context.Context, run Run, res Result) {
 	}
 }
 
-func solved(ctx context.Context, t Task, answer string, res *Result) bool {
+func solved(ctx context.Context, t Task, answer string, res *Result, judge *Judge) bool {
 	if t.Kind == KindMath {
 		return MathCorrect(t, answer)
 	}
 	if t.Kind == KindMulti {
-		parts, err := GradeParts(ctx, t, answer)
+		parts, err := GradeParts(ctx, t, answer, judge)
 		if err != nil && res.Error == "" {
 			res.Error = err.Error()
 		}
@@ -463,7 +478,7 @@ func gradeSteps(ctx context.Context, t Task, steps []orchestrator.Step) []*bool 
 		var v *bool
 		if s.Role != protocol.RoleVerifier && s.Status != protocol.StatusFailed && strings.TrimSpace(s.Output) != "" {
 			var discard Result
-			ok := solved(ctx, t, s.Output, &discard)
+			ok := solved(ctx, t, s.Output, &discard, nil)
 			v, graded = &ok, true
 		}
 		out = append(out, v)

@@ -5,11 +5,16 @@ package bench
 
 import (
 	"context"
+	"encoding/base64"
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/backend"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 )
 
 // Mehrteilige Aufgaben (kind multi, spec/benchmark.md „Mixed task set“): Die
@@ -86,10 +91,46 @@ func multiCode(answer string) string {
 	return strings.Join(blocks, "\n\n")
 }
 
-// GradeParts bewertet jeden Teil einer mehrteiligen Aufgabe.
-func GradeParts(ctx context.Context, t Task, answer string) ([]bool, error) {
+// dataImageRe: Bild als data-URL in der Antwort (Markdown-Bild oder bloß).
+var dataImageRe = regexp.MustCompile(`data:(image/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/]+=*)`)
+
+// answerImages: Bilder, die eine Antwort als data-URL enthält.
+func answerImages(answer string) []protocol.Image {
+	var out []protocol.Image
+	for _, m := range dataImageRe.FindAllStringSubmatch(answer, -1) {
+		if data, err := base64.StdEncoding.DecodeString(m[2]); err == nil && len(data) > 0 {
+			out = append(out, protocol.Image{MIME: m[1], Data: data})
+		}
+	}
+	return out
+}
+
+// judgeImage fragt das Bildmodell, ob das Bild die Kriterien erfüllt.
+func judgeImage(ctx context.Context, j *Judge, img protocol.Image, criteria string) (bool, error) {
+	if j == nil {
+		return false, errors.New("kein judge für bildteile")
+	}
+	r, err := backend.New(j.URL, j.APIKey).Chat(ctx, backend.ChatRequest{Model: j.Model, MaxTokens: 4096,
+		Messages: []protocol.ChatMessage{{Role: "user", Images: []protocol.Image{img},
+			Content: "Does this image clearly show the following? " + criteria +
+				"\nLook at the image itself only. Answer with exactly one word: YES or NO."}}})
+	if err != nil {
+		return false, err
+	}
+	m := yesNoRe.FindStringSubmatch(r.Content)
+	return m != nil && strings.EqualFold(m[1], "yes"), nil
+}
+
+var yesNoRe = regexp.MustCompile(`(?i)\b(yes|no)\b`)
+
+// GradeParts bewertet jeden Teil einer mehrteiligen Aufgabe. Bildteile
+// bekommen der Reihe nach die Bilder der Antwort (erster Bildteil das erste
+// Bild usw.) und werden von judge geprüft.
+func GradeParts(ctx context.Context, t Task, answer string, judge *Judge) ([]bool, error) {
 	out := make([]bool, len(t.Parts))
 	code := multiCode(answer)
+	imgs := answerImages(answer)
+	nextImage := 0
 	var firstErr error
 	for i, p := range t.Parts {
 		switch p.Kind {
@@ -105,6 +146,16 @@ func GradeParts(ctx context.Context, t Task, answer string) ([]bool, error) {
 		case PartText:
 			v, ok := partValue(answer, p.N)
 			out[i] = ok && regexp.MustCompile(p.Pattern).MatchString(v)
+		case PartImage:
+			if nextImage >= len(imgs) {
+				continue // kein Bild erzeugt
+			}
+			ok, err := judgeImage(ctx, judge, imgs[nextImage], p.Criteria)
+			nextImage++
+			if err != nil && firstErr == nil {
+				firstErr = err
+			}
+			out[i] = ok
 		}
 	}
 	return out, firstErr
