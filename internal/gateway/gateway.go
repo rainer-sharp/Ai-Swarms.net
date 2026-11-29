@@ -65,6 +65,7 @@ func Handler(b Backend) http.Handler {
 	})
 	mux.HandleFunc("POST /v1/chat/completions", func(w http.ResponseWriter, r *http.Request) { chat(b, w, r) })
 	mux.HandleFunc("POST /v1/audio/transcriptions", func(w http.ResponseWriter, r *http.Request) { transcribe(b, w, r) })
+	mux.HandleFunc("POST /v1/images/generations", func(w http.ResponseWriter, r *http.Request) { generateImages(b, w, r) })
 	if jb, ok := b.(JobBackend); ok {
 		handleJobs(mux, jb)
 	}

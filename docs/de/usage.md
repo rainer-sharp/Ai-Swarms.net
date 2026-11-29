@@ -97,6 +97,26 @@ Ein Transkriptionsmodell wird wie jedes andere eingetragen, nur mit eigener Fäh
   offer: true
 ```
 
+## Bilderzeugung
+
+`POST /v1/images/generations` nimmt eine Anfrage im Format der OpenAI-Bild-API an (`prompt`, optional `n` bis 4, `size` wie `1024x1024`, `response_format` `b64_json` oder `url`) und lässt die Bilder von einem Modell mit der Fähigkeit `image.generate` erzeugen, etwa Z-Image oder Stable Diffusion hinter llama-swap oder LocalAI auf einem anderen Knoten des eigenen Netzes. Der Knoten mit dem Modell ruft `/images/generations` seines Backends auf. Das Feld `model` wird ignoriert; der Schwarm wählt das Modell. Mit `url` kommen die Bilder als data-URLs. Eine Anfrage mit `reduced` bleibt bei eigenen und vertrauten Geräten, weil eine pseudonymisierte Beschreibung ein Bild mit Platzhaltern ergäbe.
+
+```sh
+curl -s http://127.0.0.1:7711/v1/images/generations -H 'Content-Type: application/json' \
+  -d '{"prompt":"ein rotes Fahrrad vor einer blauen Wand","size":"512x512"}'
+```
+
+In Open WebUI: *Admin-Einstellungen → Bilder*, Engine *OpenAI*, URL `http://127.0.0.1:7711/v1`, beliebiger Schlüssel und beliebiges Modell.
+
+Ein Bildmodell wird nur mit dieser Fähigkeit eingetragen, damit es nie Chat-Anfragen bekommt und Sprachmodelle nie Bildaufträge:
+
+```yaml
+- name: z-image-turbo
+  family: z-image
+  skills: [image.generate]
+  offer: true
+```
+
 ## Asynchrone Aufträge
 
 Lange Aufträge, etwa mit `swarmainet/decompose`, können im Hintergrund laufen: `POST /v1/jobs` nimmt dieselbe Anfrage an wie `/v1/chat/completions` und antwortet sofort mit einer Auftragskennung. Das Ergebnis holt man später ab; der Client muss die Verbindung nicht offen halten.

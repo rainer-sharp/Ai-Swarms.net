@@ -41,6 +41,13 @@ func (f *fakeBackend) Ask(_ context.Context, r orchestrator.Request) (*orchestra
 	if f.calls != nil {
 		return &orchestrator.Answer{TaskID: "t1", ToolCalls: f.calls, Pattern: r.Pattern}, nil
 	}
+	if r.ImageGen != nil {
+		imgs := make([]protocol.Image, r.ImageGen.N)
+		for i := range imgs {
+			imgs[i] = protocol.Image{MIME: "image/png", Data: []byte("png")}
+		}
+		return &orchestrator.Answer{TaskID: "t1", Images: imgs, Skill: orchestrator.SkillImageGen}, nil
+	}
 	return &orchestrator.Answer{TaskID: "t1", Content: "hallo", Pattern: r.Pattern}, nil
 }
 func (f *fakeBackend) StatusJSON() any  { return map[string]string{"ok": "1"} }

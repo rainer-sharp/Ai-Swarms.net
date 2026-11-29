@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"log/slog"
 	mrand "math/rand/v2"
+	"regexp"
 	"slices"
 	"sort"
 	"strings"
@@ -65,6 +66,8 @@ type Task struct {
 	ToolChoice json.RawMessage
 	// Audio: Aufnahme für eine Transkription.
 	Audio *protocol.Audio
+	// ImageGen: Bilderzeugung.
+	ImageGen *protocol.ImageRequest
 	// Job: asynchroner Auftrag mit Lease, zu dem der Teilauftrag gehört.
 	Job *protocol.JobRef
 	// OnDelta: nicht nil, wenn der Schritt gestreamt wird. Der Executor meldet
@@ -134,6 +137,9 @@ type Request struct {
 	// Audio: Transkription statt Chat. Läuft immer als single mit der
 	// Fähigkeit audio.transcribe und nie in der Freigabeklasse public.
 	Audio *protocol.Audio
+	// ImageGen: Bilderzeugung statt Chat. Läuft immer als single mit der
+	// Fähigkeit image.generate; reduced gilt dabei wie trusted.
+	ImageGen *protocol.ImageRequest
 	// PseudonymizeTerms: eigene Begriffe, die bei reduced für fremde Knoten
 	// immer ersetzt werden (tasks.pseudonymize_terms).
 	PseudonymizeTerms []string
@@ -175,6 +181,16 @@ type Event struct {
 // SkillTranscribe: Fähigkeit von Transkriptionsmodellen.
 const SkillTranscribe = "audio.transcribe"
 
+// SkillImageGen: Fähigkeit von Bildmodellen, die Bilder erzeugen.
+const SkillImageGen = "image.generate"
+
+// specialSkill: Fähigkeit eines Modells, das keine Chat-Aufträge versteht
+// (Transkription, Bilderzeugung). Solche Aufträge gehen nur an Agenten, die
+// genau diese Fähigkeit anbieten, und diese Agenten bekommen nichts anderes.
+func specialSkill(s string) bool {
+	return strings.HasPrefix(s, "audio.") || s == SkillImageGen
+}
+
 type Step struct {
 	Role       protocol.Role `json:"role"`
 	AgentID    string        `json:"agent_id"`
@@ -202,8 +218,10 @@ type Answer struct {
 	TaskID    string              `json:"task_id"`
 	Content   string              `json:"-"`
 	ToolCalls []protocol.ToolCall `json:"-"`
-	Pattern   Pattern             `json:"pattern"`
-	Skill     string              `json:"skill"`
+	// Images: erzeugte Bilder (Bilderzeugung).
+	Images  []protocol.Image `json:"-"`
+	Pattern Pattern          `json:"pattern"`
+	Skill   string           `json:"skill"`
 	// SelectedBy: wer das Muster gewählt hat: request, rules oder bandit.
 	SelectedBy string `json:"selected_by,omitempty"`
 	// Escalated: In der Kaskade hat das beste Modell neu gelöst.
@@ -403,7 +421,7 @@ type out struct {
 // Text live; die Aufrufe kommen erst mit dem geprüften Ergebnis
 // (checkToolCalls), damit kein nicht freigegebener Aufruf den Client erreicht.
 func (r *run) streaming() bool {
-	return r.req.Stream != nil && r.req.Audio == nil
+	return r.req.Stream != nil && r.req.Audio == nil && r.req.ImageGen == nil
 }
 
 func (r *run) emit(k EventKind, s string) {
@@ -453,6 +471,22 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 			req.Privacy = protocol.PrivacyTrusted
 		}
 	}
+	if g := req.ImageGen; g != nil {
+		switch {
+		case strings.TrimSpace(g.Prompt) == "" || len(g.Prompt) > protocol.MaxImagePrompt:
+			return nil, fmt.Errorf("bildbeschreibung leer oder länger als %d bytes", protocol.MaxImagePrompt)
+		case g.N < 0 || g.N > protocol.MaxGeneratedImages:
+			return nil, fmt.Errorf("höchstens %d bilder je auftrag", protocol.MaxGeneratedImages)
+		case g.Size != "" && !imageSizeRe.MatchString(g.Size):
+			return nil, fmt.Errorf("bildgröße %q: erwartet breitexhöhe, z. b. 1024x1024", g.Size)
+		}
+		req.Skill, req.Pattern, req.Tools, req.Audio = SkillImageGen, PatternSingle, nil, nil
+		// Eine pseudonymisierte Beschreibung ergäbe ein Bild mit Platzhaltern:
+		// reduced bleibt bei der Bilderzeugung im vertrauten Kreis.
+		if req.Privacy == protocol.PrivacyReduced {
+			req.Privacy = protocol.PrivacyTrusted
+		}
+	}
 	imageTrusted := false
 	if hasImages(req.Messages) {
 		if n := protocol.ImageBytes(req.Messages); n > protocol.MaxImageBytes {
@@ -496,6 +530,8 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 	switch {
 	case hasTools(req) && errors.Is(err, ErrNoAgent):
 		err = ErrToolsNotAllowed
+	case errors.Is(err, ErrNoAgent) && req.ImageGen != nil && !errors.Is(err, ErrPrivacy):
+		err = fmt.Errorf("%w: kein modell zur bilderzeugung erreichbar (in der modellkonfiguration skills: [%s])", ErrNoAgent, SkillImageGen)
 	case errors.Is(err, ErrNoAgent):
 		err = noAgentReason(o.Dir.Agents(), req)
 		if imageTrusted && errors.Is(err, ErrPrivacy) {
@@ -663,18 +699,23 @@ func allowed(a Agent, p protocol.PrivacyClass) bool {
 	return false
 }
 
-// audioOnly: Der Agent bietet nur Audio-Fähigkeiten an (z. B. Transkription).
+var imageSizeRe = regexp.MustCompile(`^[1-9][0-9]{1,3}x[1-9][0-9]{1,3}$`)
+
+// audioOnly: Der Agent bietet nur Sonderfähigkeiten an (Transkription,
+// Bilderzeugung) und versteht keine Chat-Aufträge.
 func audioOnly(a Agent) bool {
-	return len(a.Skills) > 0 && !slices.ContainsFunc(a.Skills, func(s string) bool { return !strings.HasPrefix(s, "audio.") })
+	return len(a.Skills) > 0 && !slices.ContainsFunc(a.Skills, func(s string) bool { return !specialSkill(s) })
 }
 
-// fitting: Reine Audio-Agenten bekommen nur Audio-Aufgaben. Passt mindestens
-// ein Agent zur Fähigkeit, fallen Agenten ganz ohne passende Fähigkeit weg;
-// passt keiner, bleiben sie als Rückfall.
+// fitting: Agenten mit nur Sonderfähigkeiten bekommen nur deren Aufträge,
+// und Aufträge mit Sonderfähigkeit nur Agenten, die genau sie anbieten.
+// Sonst: Passt mindestens ein Agent zur Fähigkeit, fallen Agenten ganz ohne
+// passende Fähigkeit weg; passt keiner, bleiben sie als Rückfall.
 func fitting(agents []Agent, skill string) []Agent {
-	if !strings.HasPrefix(skill, "audio.") {
-		agents = slices.DeleteFunc(agents, audioOnly)
+	if specialSkill(skill) {
+		return slices.DeleteFunc(agents, func(a Agent) bool { return !slices.Contains(a.Skills, skill) })
 	}
+	agents = slices.DeleteFunc(agents, audioOnly)
 	if slices.ContainsFunc(agents, func(a Agent) bool { return skillScore(a, skill) > 0 }) {
 		agents = slices.DeleteFunc(agents, func(a Agent) bool { return skillScore(a, skill) == 0 })
 	}
@@ -690,7 +731,7 @@ func skillScore(a Agent, skill string) float64 {
 			return 3
 		case domain != "" && (s == domain || strings.HasPrefix(s, domain+".")):
 			best = max(best, 2)
-		case s == "general" && !strings.HasPrefix(skill, "audio."): // Text-Generalisten verarbeiten kein Audio
+		case s == "general" && !specialSkill(skill): // Text-Generalisten transkribieren nicht und malen nicht
 			best = max(best, 1)
 		}
 	}
@@ -742,7 +783,7 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 
 		tools, choice := toolsFor(a, r.req)
 		t := Task{TaskID: r.taskID, SubtaskID: newID(), Role: role, Skill: r.req.Skill, Limits: r.req.Limits, JSONSchema: schema,
-			Tools: tools, ToolChoice: choice, Audio: r.req.Audio, Job: r.req.Job}
+			Tools: tools, ToolChoice: choice, Audio: r.req.Audio, ImageGen: r.req.ImageGen, Job: r.req.Job}
 		// reduced: für fremde Agenten erst Minimierung und Pseudonymisierung
 		// (vor der Überschrift des Schritts, denn beides sind eigene Schritte).
 		// Sie bekommen den Teilauftrag aus dem gekürzten Gespräch.
@@ -799,11 +840,14 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 		if err == nil && res.Result.Status == protocol.StatusFailed {
 			err = fmt.Errorf("agent meldet fehler: %s", res.Result.Summary)
 		}
-		if err == nil && strings.TrimSpace(res.Result.Content) == "" && len(res.Result.ToolCalls) == 0 {
+		if err == nil && strings.TrimSpace(res.Result.Content) == "" && len(res.Result.ToolCalls) == 0 && len(res.Result.Images) == 0 {
 			err = errors.New("leere antwort")
 		}
 		if err == nil {
 			err = checkToolCalls(a, r.req, res.Result.ToolCalls)
+		}
+		if err == nil && r.req.ImageGen != nil && len(res.Result.Images) == 0 {
+			err = errors.New("kein bild erzeugt")
 		}
 		if err == nil && !a.Local && r.req.Audio == nil && looksLikeInjection(res.Result.Content) {
 			err = errors.New("ergebnis enthält anweisungsmuster, verworfen")
@@ -892,7 +936,7 @@ func (r *run) single(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	r.ans.Content, r.ans.ToolCalls = res.Result.Content, res.Result.ToolCalls
+	r.ans.Content, r.ans.ToolCalls, r.ans.Images = res.Result.Content, res.Result.ToolCalls, res.Result.Images
 	return nil
 }
 

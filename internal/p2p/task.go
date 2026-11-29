@@ -173,6 +173,20 @@ func (n *Node) handleTask(s network.Stream) {
 			return
 		}
 	}
+	// Bilderzeugung: nur an Agenten mit image.generate; ein solcher Agent
+	// bekommt umgekehrt keine Chat-Aufträge (er versteht keine).
+	switch {
+	case p.ImageGen != nil && !slices.Contains(agent.Skills, orchestrator.SkillImageGen):
+		reject("agent erzeugt keine bilder")
+		return
+	case p.ImageGen != nil && (strings.TrimSpace(p.ImageGen.Prompt) == "" || len(p.ImageGen.Prompt) > protocol.MaxImagePrompt ||
+		p.ImageGen.N < 0 || p.ImageGen.N > protocol.MaxGeneratedImages):
+		reject("bildauftrag ungültig")
+		return
+	case p.ImageGen == nil && p.Audio == nil && len(agent.Skills) > 0 && slices.Equal(agent.Skills, []string{orchestrator.SkillImageGen}):
+		reject("agent erzeugt nur bilder")
+		return
+	}
 	// Bilder: nur an Agenten, die Bilder verstehen; bei reduced nie von
 	// Fremden, weil sich ein Bild nicht pseudonymisieren lässt
 	// (spec/protocol-v0.1.md § 4.2).
@@ -234,15 +248,20 @@ func (n *Node) handleTask(s network.Stream) {
 	}()
 
 	task := orchestrator.Task{TaskID: env.TaskID, SubtaskID: p.SubtaskID, Role: p.Role, Skill: p.Skill,
-		Messages: p.Messages, Limits: p.Limits, JSONSchema: p.JSONSchema, Tools: p.Tools, ToolChoice: p.ToolChoice, Audio: p.Audio}
+		Messages: p.Messages, Limits: p.Limits, JSONSchema: p.JSONSchema, Tools: p.Tools, ToolChoice: p.ToolChoice, Audio: p.Audio,
+		ImageGen: p.ImageGen}
 	var prog *progress
-	if p.Stream && p.Audio == nil {
+	if p.Stream && p.Audio == nil && p.ImageGen == nil {
 		prog = &progress{send: func(pp protocol.ProgressPayload) error {
 			return n.send(s, protocol.TaskProgress, env.TaskID, pp)
 		}, subtask: p.SubtaskID}
 		task.OnDelta = prog.add
 	}
 	res, err := n.opts.Provider.RunLocal(ctx, p.AgentID, task)
+	if err == nil && protocol.ImageBytes([]protocol.ChatMessage{{Images: res.Result.Images}}) > protocol.MaxImageBytes {
+		// passt nicht in eine Nachricht: lieber klar scheitern
+		err = fmt.Errorf("erzeugte bilder größer als %d bytes", protocol.MaxImageBytes)
+	}
 	if prog != nil {
 		prog.flush()
 	}
@@ -399,7 +418,7 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 	if err := send(protocol.TaskPropose, protocol.ProposePayload{
 		SubtaskID: t.SubtaskID, Role: t.Role, Skill: t.Skill, AgentID: a.ID,
 		Messages: t.Messages, Limits: limits, JSONSchema: t.JSONSchema,
-		Tools: t.Tools, ToolChoice: t.ToolChoice, Audio: t.Audio, Stream: t.OnDelta != nil, Job: t.Job,
+		Tools: t.Tools, ToolChoice: t.ToolChoice, Audio: t.Audio, ImageGen: t.ImageGen, Stream: t.OnDelta != nil, Job: t.Job,
 	}); err != nil {
 		return protocol.Result{}, err
 	}

@@ -7,7 +7,7 @@ Die Konfiguration liegt in `~/.swarmainet/config.yaml` (anlegen mit `swarmainet 
 | Abschnitt | Inhalt |
 |---|---|
 | `node` | Adressen, Gateway, Netz, Vertrauen, Erreichbarkeit (Tabelle unten) |
-| `backends` | Inferenz-Server und ihre Modelle: `family`, `skills`, `context`, `strength`, `tools`, `vision` (versteht Bilder), `offer` |
+| `backends` | Inferenz-Server und ihre Modelle: `family`, `skills`, `context`, `strength`, `tools`, `vision` (versteht Bilder), `offer`; Modelle, die nur transkribieren (`audio.transcribe`) oder Bilder erzeugen (`image.generate`), tragen nur diese Fähigkeit |
 | `resources` | Ressourcenmanager: parallele Aufträge, GPU-Grenzen, Temperatur, RAM-Reserve, Zeitfenster, GPU-Minuten, Energie (PV-Überschuss, Strompreis über Home Assistant) |
 | `tasks` | Standardmuster, Standard-Freigabeklasse, Token-Grenze `max_tokens` (Standard 8192, gilt, wenn eine Anfrage keine nennt; der Anbieter senkt sie auf den `context` des Modells), Frist (`job_deadline_s` für [asynchrone Aufträge](usage.md#asynchrone-aufträge), Standard 3600), Teilaufträge; `pseudonymize_terms`: eigene Begriffe (Namen, Projekte, Kunden), die bei `reduced` für fremde Knoten immer ersetzt werden ([Nutzung](usage.md#optionale-header)) |
 | `cooperation` | Wie das Muster gewählt wird, wenn eine Anfrage keines nennt (Tabelle unten) |

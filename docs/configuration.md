@@ -7,7 +7,7 @@ The configuration lives in `~/.swarmainet/config.yaml` (create it with `swarmain
 | Section | Contents |
 |---|---|
 | `node` | Addresses, gateway, network, trust, reachability (table below) |
-| `backends` | Inference servers and their models: `family`, `skills`, `context`, `strength`, `tools`, `vision` (understands images), `offer` |
+| `backends` | Inference servers and their models: `family`, `skills`, `context`, `strength`, `tools`, `vision` (understands images), `offer`; models that only transcribe (`audio.transcribe`) or generate images (`image.generate`) carry only this skill |
 | `resources` | Resource manager: parallel tasks, GPU limits, temperature, RAM reserve, time windows, GPU minutes, energy (PV surplus, electricity price via Home Assistant) |
 | `tasks` | Default pattern, default privacy class, token limit `max_tokens` (default 8192, applies when a request names none; the provider lowers it to fit the model's `context`), deadline (`job_deadline_s` for [asynchronous jobs](usage.md#asynchronous-jobs), default 3600), subtasks; `pseudonymize_terms`: own terms (names, projects, customers) that are always replaced for foreign nodes with `reduced` ([usage](usage.md#optional-headers)) |
 | `cooperation` | How the pattern is chosen when a request names none (table below) |

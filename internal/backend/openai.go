@@ -530,3 +530,44 @@ func (c *Client) Models(ctx context.Context) ([]string, error) {
 	}
 	return out, nil
 }
+
+// GenerateImages erzeugt Bilder über /images/generations (OpenAI-Format, so
+// bieten es llama-swap mit sd-server, LocalAI und andere an). Die Bilder
+// kommen als Base64 zurück; das Format erkennt GenerateImages am Inhalt.
+func (c *Client) GenerateImages(ctx context.Context, model string, req protocol.ImageRequest) ([]protocol.Image, error) {
+	n := max(req.N, 1)
+	body := map[string]any{"model": model, "prompt": req.Prompt, "n": n, "response_format": "b64_json"}
+	if req.Size != "" {
+		body["size"] = req.Size
+	}
+	var out struct {
+		Data []struct {
+			B64JSON string `json:"b64_json"`
+			URL     string `json:"url"`
+		} `json:"data"`
+	}
+	if err := c.do(ctx, http.MethodPost, "/images/generations", body, &out); err != nil {
+		return nil, err
+	}
+	var imgs []protocol.Image
+	for _, d := range out.Data {
+		b64 := d.B64JSON
+		if b64 == "" {
+			// manche Server liefern trotz b64_json eine data-URL
+			_, after, ok := strings.Cut(d.URL, ";base64,")
+			if !strings.HasPrefix(d.URL, "data:") || !ok {
+				continue
+			}
+			b64 = after
+		}
+		data, err := base64.StdEncoding.DecodeString(b64)
+		if err != nil || len(data) == 0 {
+			return nil, fmt.Errorf("bild nicht lesbar: %v", err)
+		}
+		imgs = append(imgs, protocol.Image{MIME: http.DetectContentType(data), Data: data})
+	}
+	if len(imgs) == 0 {
+		return nil, errors.New("backend lieferte kein bild")
+	}
+	return imgs, nil
+}

@@ -178,6 +178,9 @@ type ProposePayload struct {
 	// Audio: Aufnahme für eine Transkription (Fähigkeit audio.transcribe);
 	// nie in der Freigabeklasse public (spec/protocol-v0.1.md § 4.2).
 	Audio *Audio `json:"audio,omitempty"`
+	// ImageGen: Bilderzeugung statt Chat (Fähigkeit image.generate); das
+	// Ergebnis trägt die Bilder in ResultBody.Images.
+	ImageGen *ImageRequest `json:"image_gen,omitempty"`
 	// Stream: Der Koordinator möchte Zwischenstände als TASK_PROGRESS mit
 	// delta/reasoning. Maßgeblich bleibt das Ergebnis (spec/protocol-v0.1.md § 4.2).
 	Stream bool `json:"stream,omitempty"`
@@ -274,7 +277,23 @@ type ResultBody struct {
 	Summary   string     `json:"summary,omitempty"`
 	Content   string     `json:"content"`
 	ToolCalls []ToolCall `json:"tool_calls,omitempty"`
+	// Images: erzeugte Bilder (Teilauftrag mit image_gen).
+	Images []Image `json:"images,omitempty"`
 }
+
+// ImageRequest: Auftrag zur Bilderzeugung, angelehnt an die OpenAI-API.
+type ImageRequest struct {
+	Prompt string `json:"prompt"`
+	Size   string `json:"size,omitempty"` // z. B. 1024x1024; leer: Standard des Backends
+	N      int    `json:"n,omitempty"`    // Zahl der Bilder, 1 bis MaxGeneratedImages
+}
+
+// MaxGeneratedImages: höchstens so viele Bilder je Auftrag; zusammen gilt
+// MaxImageBytes, damit das Ergebnis unter der Grenze einer Nachricht bleibt.
+const MaxGeneratedImages = 4
+
+// MaxImagePrompt: Länge der Bildbeschreibung in Bytes.
+const MaxImagePrompt = 4000
 
 type Evidence struct {
 	Type   string `json:"type"`

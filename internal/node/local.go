@@ -160,6 +160,18 @@ func (l *Local) RunLocal(ctx context.Context, id string, t orchestrator.Task) (p
 		return protocol.Result{}, fmt.Errorf("agent %q unbekannt", id)
 	}
 	start := time.Now()
+	if t.ImageGen != nil {
+		imgs, err := a.client.GenerateImages(ctx, a.model, *t.ImageGen)
+		if err != nil {
+			return protocol.Result{}, err
+		}
+		return protocol.Result{
+			TaskID: t.TaskID, SubtaskID: t.SubtaskID, AgentID: id, ModelFamily: a.info.ModelFamily, Role: t.Role,
+			Result: protocol.ResultBody{Status: protocol.StatusOK, Images: imgs,
+				Content: fmt.Sprintf("%d bild(er) erzeugt", len(imgs))},
+			Usage: protocol.Usage{DurationMs: time.Since(start).Milliseconds()},
+		}, nil
+	}
 	if t.Audio != nil {
 		text, err := a.client.Transcribe(ctx, a.model, *t.Audio)
 		if err != nil {

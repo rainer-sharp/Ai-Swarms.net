@@ -5,6 +5,7 @@ package backend
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -305,5 +306,32 @@ func TestResponseFormat(t *testing.T) {
 		if want := map[bool][2]int{false: {2, 2}, true: {3, 1}}[strict]; [2]int{calls, withFormat} != want {
 			t.Errorf("strict=%v: %d aufrufe, %d mit format, erwartet %v", strict, calls, withFormat, want)
 		}
+	}
+}
+
+func TestGenerateImages(t *testing.T) {
+	png := []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR")
+	b64 := base64.StdEncoding.EncodeToString(png)
+	var got map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/images/generations" {
+			http.NotFound(w, r)
+			return
+		}
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		_, _ = w.Write([]byte(`{"data":[{"b64_json":"` + b64 + `"},{"url":"data:image/png;base64,` + b64 + `"}]}`))
+	}))
+	defer srv.Close()
+	imgs, err := New(srv.URL+"/v1", "").GenerateImages(context.Background(), "z-image", protocol.ImageRequest{Prompt: "ein rotes Fahrrad", Size: "512x512", N: 2})
+	if err != nil || len(imgs) != 2 || imgs[0].MIME != "image/png" || string(imgs[1].Data) != string(png) {
+		t.Fatalf("%v %+v", err, imgs)
+	}
+	if got["model"] != "z-image" || got["prompt"] != "ein rotes Fahrrad" || got["size"] != "512x512" || got["n"] != float64(2) || got["response_format"] != "b64_json" {
+		t.Fatalf("anfrage: %v", got)
+	}
+	empty := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"data":[]}`)) }))
+	defer empty.Close()
+	if _, err := New(empty.URL, "").GenerateImages(context.Background(), "m", protocol.ImageRequest{Prompt: "x"}); err == nil {
+		t.Fatal("leere antwort angenommen")
 	}
 }
