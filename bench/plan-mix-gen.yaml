@@ -15,7 +15,7 @@
 tasks: bench/tasks-mix-gen-draft.jsonl
 tasks_sha256: 6302ae7a8095154298125c12af77f4357555d2d513df532bdb6eb024adb88696
 out: bench/results-mix-gen.jsonl
-max_tokens: 8192
+max_tokens: 32768
 judge:
   url: http://192.168.101.94:8000/v1
   model: nvidia/Qwen3.8-Flash-Next-FP4-Local
@@ -37,9 +37,13 @@ runs:
     gateway: http://127.0.0.1:7711
     pattern: decompose
     agents: ["ollama/qwen2.5-coder:7b", "ollama/llama3.1:8b", "ollama/mathstral:7b", "llama-swap/z-image-turbo"]
-  # A mit dem 27B als Planer und Synthese: kleine Spezialisten unter einem starken Koordinator
-  - name: team-decompose-27b
+  # A mit Flash als Planer und Synthese: kleine Spezialisten unter einem
+  # starken Koordinator. Flash ist hier der einzige Agent mit general und
+  # übernimmt deshalb Planer und Synthese; es läuft auf .94, .95 bleibt frei
+  # für Spezialisten und Bildmodell (das 27B passt nicht zusätzlich in den
+  # Speicher).
+  - name: team-decompose-flash
     mode: swarm
     gateway: http://127.0.0.1:7711
     pattern: decompose
-    agents: ["llamacpp/unsloth/Qwen3.8-27B-GGUF:Q4_K_XL", "ollama/qwen2.5-coder:7b", "ollama/mathstral:7b", "llama-swap/z-image-turbo"]
+    agents: ["vllm-local/nvidia/Qwen3.8-Flash-Next-FP4-Local", "ollama/qwen2.5-coder:7b", "ollama/mathstral:7b", "llama-swap/z-image-turbo"]

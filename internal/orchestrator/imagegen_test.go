@@ -125,3 +125,15 @@ func TestDecomposeWithImageGeneration(t *testing.T) {
 		t.Fatalf("antwort: %q", ans.Content)
 	}
 }
+
+// TestStripImageRefsInCode: Bildverweise verschwinden nur aus Code-Blöcken.
+func TestStripImageRefsInCode(t *testing.T) {
+	in := "Siehe Bild 1.\n\n```python\ndef f():\n    return 1\nimage = Bild 1  # eingebunden\n# Bild 2: Berge\n```\n\nAnswer 3: Bild 1"
+	want := "Siehe Bild 1.\n\n```python\ndef f():\n    return 1\n```\n\nAnswer 3: Bild 1"
+	if got := stripImageRefsInCode(in); got != want {
+		t.Fatalf("%q", got)
+	}
+	if s := "```\nBildung 12\n```"; stripImageRefsInCode(s) != s {
+		t.Fatal("zu gierig")
+	}
+}
