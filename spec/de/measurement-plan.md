@@ -51,7 +51,7 @@ Budget = GPU-Sekunden und Tokens über alle beteiligten Modelle. Ein Einzelmodel
 
 **Voraussetzungen:** der Aufgabensatz (Entwurf in [`bench/tasks-mix-draft.jsonl`](../../bench/tasks-mix-draft.jsonl), Aufbauten in [`bench/plan-mix.yaml`](../../bench/plan-mix.yaml); `swarmainet bench` bewertet mehrteilige Aufgaben je Teil), Spezialisten aus mindestens drei Modellfamilien ohne Modellwechsel. Die Ergebnisse werden besser, sobald Router und Planer das Kompetenzprofil nutzen ([Kooperation](cooperation.md) § 10).
 
-**Stand (Probelauf, 29.11.2026):** Bei Text, Code und Rechnen mit vier Spezialisten von 4B bis 8B Parametern verfehlt: Das Team löste 0 bis 3 von 10 Aufgaben, Qwen 27B 7 ([Bericht](../../bench/de/report-mix-probe.md)). Offen ist der zweite Zweig, die Abdeckung bei Aufgaben mit Bildern und Sprache.
+**Stand (Probelauf, 29.11.2026):** Bei Text, Code und Rechnen mit vier Spezialisten von 4B bis 8B Parametern verfehlt: Das Team löste 0 bis 3 von 10 Aufgaben, Qwen 27B 7 ([Bericht](../../bench/de/report-mix-probe.md)). Abdeckung (Lauf vom 29.11.2026, 6 Aufgaben mit einem zu erzeugenden Bild): Ein Team aus Qwen3.8 Flash als Koordinator, zwei kleinen Spezialisten und einem Bildmodell löste 6 von 6, keiner der Generalisten eine (McNemar p = 0,031); mit `llama3.1:8b` als Koordinator 1 von 6 ([Bericht](../../bench/de/report-mix-gen.md)). Der Koordinator ist dort kein kleines Modell; die vollständige Messung braucht 30 oder mehr Aufgaben.
 
 ## Kennzahlen
 
