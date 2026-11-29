@@ -6,8 +6,8 @@
 # Bild die Kriterien erfüllt.
 #   192.168.101.94  vLLM       Qwen3.8 Flash (versteht Bilder; Generalist und Prüfer)
 #   192.168.101.95  llama.cpp  Qwen3.8-27B Q4
-#                   llama-swap z-image-turbo (:8020), im Knoten der VM als Backend
-#                              "llama-swap" mit skills: [image.generate]
+#                   llama-swap z-image-turbo (:8020), angeboten vom Knoten auf .94
+#                              (Backend "llama-swap", skills: [image.generate])
 #                   Ollama     Spezialisten (siehe plan-mix.yaml)
 # Start:      ./swarmainet bench run bench/plan-mix-gen.yaml
 # Auswertung: ./swarmainet bench report -ref generalist-qwen27b bench/results-mix-gen.jsonl

@@ -14,6 +14,7 @@ Tasks and run plans for the benchmark from [`spec/benchmark.md`](../spec/benchma
 | `plan-mix.yaml` | Setups A (team with `decompose`), B (large generalists) and C (each specialist alone) for hypothesis 2 |
 | `results-mix-probe.jsonl`, `report-mix-probe.md` | Probe run of hypothesis 2 (29 Nov 2026): the team of small specialists falls clearly behind the 27B generalist |
 | `tasks-mix-gen-draft.jsonl`, `plan-mix-gen.yaml` | Draft for coverage with image generation: 6 tasks with a part that asks for an image, checked by a vision model as judge; created by `scripts/make_tasks_mix_gen.py` |
+| `tasks-mix-gen.jsonl`, `plan-mix-gen-full.yaml` | Full set for coverage with image generation: 30 tasks, the draft plus 24 with harder code, calculation and image parts |
 | `results-mix-gen.jsonl`, `report-mix-gen.md`, `img/mix-gen-images.jpg` | Run with image generation (29 Nov 2026): the team with Flash as coordinator solves 6 of 6, the generalists none |
 | `tasks-mix-images-draft.jsonl`, `plan-mix-images.yaml` | Draft for coverage: 6 mixed tasks with a generated image each, created by `scripts/make_tasks_mix_images.py` |
 
