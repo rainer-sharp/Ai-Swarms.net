@@ -19,6 +19,7 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ### Fixed
 
+- Planner and synthesis (`decompose`, `parallel`, revisions) were distributed by load in rotation like specialists, so they often went to the weakest model; they now go to the strongest own model with the matching skill, like verifiers.
 - `decompose`: the subtasks could use up the whole budget (`max_subtasks`, default 8), so that no subtask was left for the synthesis and the results came back unconnected; the last subtask is now reserved for the synthesis.
 - An Ollama model configured without a tag (e.g. `phi4-mini`) is now found as available; Ollama lists it as `phi4-mini:latest`.
 

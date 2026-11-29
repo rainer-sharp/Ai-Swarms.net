@@ -538,6 +538,15 @@ func (r *run) candidates(skill string, preferLocal bool, exclude func(Agent) boo
 	return r.rank(skill, preferLocal, true, exclude)
 }
 
+// coordinators: Kandidaten für Planer und Synthese (Fähigkeit general,
+// eigene Modelle zuerst). Wie bei Prüfern ohne Rotation nach Auslastung:
+// Diese Rollen sehen das ganze Bild und führen zusammen, ein schwaches
+// Modell verdirbt dort die Arbeit der anderen; bei gleicher Eignung
+// entscheidet die Stärke.
+func (r *run) coordinators() []Agent {
+	return r.rank("general", true, false, nil)
+}
+
 // verifierCandidates sortiert Prüfer ohne Rotation: Bei gleicher Eignung
 // zählt die Modellstärke mehr als die Auslastung, denn ein schwacher Prüfer,
 // der vorschnell "ok" meldet, entwertet die Prüfung.
@@ -906,7 +915,7 @@ func (r *run) verifyAndRevise(ctx context.Context, author Agent) {
 		return
 	}
 	draft := r.ans.Content
-	synth, _, err := r.exec(ctx, protocol.RoleSynthesizer, r.candidates("general", true, nil), func(c []protocol.ChatMessage) []protocol.ChatMessage {
+	synth, _, err := r.exec(ctx, protocol.RoleSynthesizer, r.coordinators(), func(c []protocol.ChatMessage) []protocol.ChatMessage {
 		return withImages(synthPrompt(c, []string{draft}, v.Issues), c)
 	}, "", out{"Überarbeitung", toContent})
 	if err != nil {
@@ -1091,7 +1100,7 @@ func (r *run) combine(ctx context.Context, synthTo target) (Agent, error) {
 		r.limit("nur eine unabhängige lösung")
 		return first, nil
 	}
-	synth, synthesizer, err := r.exec(ctx, protocol.RoleSynthesizer, r.candidates("general", true, nil), func(c []protocol.ChatMessage) []protocol.ChatMessage {
+	synth, synthesizer, err := r.exec(ctx, protocol.RoleSynthesizer, r.coordinators(), func(c []protocol.ChatMessage) []protocol.ChatMessage {
 		return withImages(synthPrompt(c, got, nil), c)
 	}, "", out{"Synthese", synthTo})
 	if err != nil {

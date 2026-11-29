@@ -273,7 +273,7 @@ func (r *run) decompose(ctx context.Context) error {
 	}
 	// Der Planer sieht das ganze Bild: wie die Synthese bevorzugt ein
 	// eigenes Modell, nicht das mit der besten Fachfähigkeit.
-	planners := r.candidates("general", true, nil)
+	planners := r.coordinators()
 	if len(planners) == 0 {
 		return ErrNoAgent
 	}
@@ -481,7 +481,7 @@ func graphSynthPrompt(msgs []protocol.ChatMessage, p plan, results map[string]st
 // synthesizeGraph führt die Ergebnisse zusammen. Scheitert die Synthese,
 // kommen die Ergebnisse unverbunden in der Reihenfolge des Plans.
 func (r *run) synthesizeGraph(ctx context.Context, p plan, results map[string]string) error {
-	res, _, err := r.exec(ctx, protocol.RoleSynthesizer, r.candidates("general", true, nil), func(c []protocol.ChatMessage) []protocol.ChatMessage {
+	res, _, err := r.exec(ctx, protocol.RoleSynthesizer, r.coordinators(), func(c []protocol.ChatMessage) []protocol.ChatMessage {
 		return graphSynthPrompt(c, p, results)
 	}, "", out{"Synthese", toContent})
 	if err == nil {

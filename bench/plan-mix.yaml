@@ -40,6 +40,10 @@ runs:
     mode: direct
     url: http://192.168.101.95:11434/v1
     model: phi4-mini:latest     # Mathe und Reasoning, Familie phi
+  - name: allein-mathstral
+    mode: direct
+    url: http://192.168.101.95:11434/v1
+    model: mathstral:7b         # Mathe, Familie mistral (ersetzt phi4-mini als Mathe-Spezialist)
   - name: allein-gemma
     mode: direct
     url: http://192.168.101.95:11434/v1
@@ -50,7 +54,7 @@ runs:
     mode: swarm
     gateway: http://127.0.0.1:7711
     pattern: decompose
-    agents: &team ["ollama/qwen2.5-coder:7b", "ollama/llama3.1:8b", "ollama/phi4-mini:latest", "ollama/gemma3:4b"]
+    agents: &team ["ollama/qwen2.5-coder:7b", "ollama/llama3.1:8b", "ollama/phi4-mini:latest", "ollama/mathstral:7b", "ollama/gemma3:4b"]
   # qwen3-vl:8b denkt vor jeder Antwort und verbraucht als Planer oder Synthese
   # das ganze Token-Limit; als Bildmodell erst mit Bild-Aufgaben wieder aufnehmen
   # A ohne Zerlegung, zum Vergleich: das Team mit Prüfung, aber ohne Spezialisierung je Teil

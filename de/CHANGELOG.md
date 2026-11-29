@@ -19,6 +19,7 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ### Behoben
 
+- Planer und Synthese (`decompose`, `parallel`, Überarbeitungen) wurden wie Spezialisten reihum nach Auslastung verteilt und landeten so oft beim schwächsten Modell; sie gehen jetzt wie Prüfer an das stärkste eigene Modell mit passender Fähigkeit.
 - `decompose`: Die Teilaufgaben konnten das ganze Budget (`max_subtasks`, Standard 8) verbrauchen, sodass für die Synthese kein Teilauftrag blieb und die Ergebnisse unverbunden zurückkamen; der letzte Teilauftrag ist jetzt der Synthese vorbehalten.
 - Ein Ollama-Modell, das ohne Tag eingetragen ist (etwa `phi4-mini`), gilt jetzt als verfügbar; Ollama führt es als `phi4-mini:latest`.
 

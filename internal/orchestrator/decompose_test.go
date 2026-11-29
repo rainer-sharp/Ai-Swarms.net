@@ -325,3 +325,27 @@ func TestKeepCode(t *testing.T) {
 		t.Fatal("codeMarker")
 	}
 }
+
+// TestCoordinatorsByStrength: Planer und Synthese gehen an das stärkste
+// eigene Modell mit passender Fähigkeit, auch wenn es gerade mehr zu tun hat
+// (keine Rotation nach Auslastung wie bei Spezialisten).
+func TestCoordinatorsByStrength(t *testing.T) {
+	dir := staticDir{
+		{ID: "gemma", Local: true, Family: "gemma", Strength: 3, Skills: []string{"general"}},
+		{ID: "llama", Local: true, Family: "llama", Strength: 5, Skills: []string{"general", "code.review"}},
+		{ID: "phi", Local: true, Family: "phi", Strength: 4, Skills: []string{"reasoning.math", "general"}},
+		{ID: "coder", Local: true, Family: "qwen", Strength: 5, Skills: []string{"code.python"}},
+	}
+	o := &Orchestrator{Dir: dir}
+	r := &run{o: o, req: Request{Privacy: protocol.PrivacyTrusted}}
+	done := o.load.begin(dir[1]) // llama ist beschäftigt
+	defer done()
+	got := r.coordinators()
+	ids := make([]string, len(got))
+	for i, a := range got {
+		ids[i] = a.ID
+	}
+	if !slices.Equal(ids, []string{"llama", "phi", "gemma"}) {
+		t.Fatalf("reihenfolge: %v", ids)
+	}
+}
