@@ -7,6 +7,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -317,8 +318,22 @@ func solved(ctx context.Context, t Task, answer string, res *Result) bool {
 func directChat(ctx context.Context, p Plan, run Run, t Task) (string, int, int, error) {
 	c := backend.New(run.URL, run.APIKey)
 	r, err := c.Chat(ctx, backend.ChatRequest{Model: run.Model, MaxTokens: p.MaxTokens,
-		Messages: []protocol.ChatMessage{{Role: "user", Content: t.Prompt}}})
+		Messages: []protocol.ChatMessage{{Role: "user", Content: t.Prompt, Images: t.Images}}})
 	return r.Content, r.PromptTokens, r.CompletionTokens, err
+}
+
+// chatMessage: Nutzernachricht im Format der Chat-API, mit Bildern als
+// image_url-Teile (data-URL), wie das Gateway sie annimmt.
+func chatMessage(t Task) map[string]any {
+	if len(t.Images) == 0 {
+		return map[string]any{"role": "user", "content": t.Prompt}
+	}
+	parts := []map[string]any{{"type": "text", "text": t.Prompt}}
+	for _, img := range t.Images {
+		parts = append(parts, map[string]any{"type": "image_url",
+			"image_url": map[string]string{"url": "data:" + img.MIME + ";base64," + base64.StdEncoding.EncodeToString(img.Data)}})
+	}
+	return map[string]any{"role": "user", "content": parts}
 }
 
 // selfConsistency gibt einem Einzelmodell mehrere Versuche: Mathematik per
@@ -382,7 +397,7 @@ func swarmTask(ctx context.Context, p Plan, run Run, t Task, res *Result) {
 	body, _ := json.Marshal(map[string]any{
 		"model":      "swarmainet/" + run.Pattern,
 		"max_tokens": p.MaxTokens,
-		"messages":   []protocol.ChatMessage{{Role: "user", Content: t.Prompt}},
+		"messages":   []map[string]any{chatMessage(t)},
 	})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(run.Gateway, "/")+"/v1/chat/completions", bytes.NewReader(body))
 	if err != nil {

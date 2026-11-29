@@ -349,3 +349,65 @@ func TestCoordinatorsByStrength(t *testing.T) {
 		t.Fatalf("reihenfolge: %v", ids)
 	}
 }
+
+// TestDecomposeWithImages: Bei Bildern erfasst zuerst das Bildmodell den
+// Inhalt; Planer und Teilaufgaben bekommen danach Text statt Bilder, auch
+// Modelle ohne Bilder arbeiten mit.
+func TestDecomposeWithImages(t *testing.T) {
+	plan := `{"nodes":[{"id":"a","skill":"reasoning.math","prompt":"Addiere die Umsätze 12 und 30.","deps":[]},
+	 {"id":"b","skill":"code.python","prompt":"Schreibe die Funktion f.","deps":[]}],"synthesis":""}`
+	var mu sync.Mutex
+	seen := map[string]bool{} // Rolle:Agent mit Bildern
+	reply := func(id string) func(Task) (string, error) {
+		return func(t Task) (string, error) {
+			mu.Lock()
+			if hasImages(t.Messages) {
+				seen[string(t.Role)+":"+id] = true
+			}
+			mu.Unlock()
+			last := t.Messages[len(t.Messages)-1].Content
+			switch {
+			case strings.Contains(t.Messages[0].Content, "Inhalt von Bildern"):
+				return "| Monat | Umsatz |\n|---|---|\n| Jan | 12 |\n| Feb | 30 |", nil
+			case t.Role == protocol.RolePlanner:
+				if !strings.Contains(last, "<bildinhalt>") || !strings.Contains(last, "| Feb | 30 |") {
+					return "", errors.New("planer ohne bildinhalt")
+				}
+				return plan, nil
+			case t.Role == protocol.RoleSynthesizer:
+				return "gesamt: " + last, nil
+			case strings.Contains(last, "Addiere"):
+				return "42", nil
+			}
+			return "```python\ndef f():\n    return 1\n```", nil
+		}
+	}
+	dir := staticDir{
+		{ID: "vision", Local: true, Family: "gemma", Vision: true, Strength: 3, Skills: []string{"general"}},
+		{ID: "llama", Local: true, Family: "llama", Strength: 5, Skills: []string{"general"}},
+		{ID: "math", Local: true, Family: "mistral", Strength: 5, Skills: []string{"reasoning.math"}},
+		{ID: "coder", Local: true, Family: "qwen", Strength: 5, Skills: []string{"code.python"}},
+	}
+	ex := &fakeExec{fn: map[string]func(Task) (string, error){}}
+	for _, a := range dir {
+		ex.fn[a.ID] = reply(a.ID)
+	}
+	o := &Orchestrator{Dir: dir, Exec: ex, Default: PatternSingle}
+	ans, err := o.Run(context.Background(), Request{
+		Messages: []protocol.ChatMessage{{Role: "user", Content: "Summe der Umsätze im Bild, dazu eine Funktion f.",
+			Images: []protocol.Image{{MIME: "image/png", Data: []byte("png")}}}},
+		Pattern: PatternDecompose, Privacy: protocol.PrivacyTrusted,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ex.calls[0] != "specialist:vision" || ex.calls[1] != "planner:llama" {
+		t.Fatalf("ablauf: %v", ex.calls)
+	}
+	if len(seen) != 1 || !seen["specialist:vision"] {
+		t.Fatalf("bilder gingen an: %v", seen)
+	}
+	if !slices.Contains(ex.calls, "specialist:math") || !strings.Contains(ans.Content, "42") || !strings.Contains(ans.Content, "def f") {
+		t.Fatalf("ablauf %v, antwort %q", ex.calls, ans.Content)
+	}
+}

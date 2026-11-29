@@ -26,6 +26,8 @@ AI-Swarms.net is a **research prototype**. The network layer is more advanced th
 
 Round 1 (80 tasks from HumanEval and GSM8K, [report](../bench/report-r1.md)): the swarm hardly does harm but costs 3 to 8 times the tokens. The tasks were too easy for the best single model, no difference is significant. Round 2 with harder tasks and more diverse models is pending.
 
+Hypothesis 2 (team of small specialists), probe run of 29 Nov 2026 ([report](../bench/report-mix-probe.md)): with four specialists of 4B to 8B parameters, the team solved 0 to 3 of 10 mixed tasks (code, calculation, facts), Qwen 27B alone 7. For such tasks a team of small models does not replace a large one; open is coverage of images and speech ([tasks with images](../bench/tasks-mix-images-draft.jsonl)).
+
 ## Known gaps
 
 **Collaboration of the models**

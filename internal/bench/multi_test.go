@@ -125,3 +125,29 @@ func TestAnswerLinesInCode(t *testing.T) {
 		t.Fatalf("wert aus dem block: %q %v", v, ok)
 	}
 }
+
+// TestImageTasks: Der Bild-Entwurf lädt; Bilder gehen als image_url-Teile
+// ans Gateway; ungültige Bilder lehnt LoadTasks ab.
+func TestImageTasks(t *testing.T) {
+	tasks, _, err := LoadTasks(filepath.Join("..", "..", "bench", "tasks-mix-images-draft.jsonl"))
+	if err != nil || len(tasks) != 6 || len(tasks[0].Images) != 1 || tasks[0].Images[0].MIME != "image/png" {
+		t.Fatalf("%v %d", err, len(tasks))
+	}
+	m := chatMessage(tasks[0])
+	parts, ok := m["content"].([]map[string]any)
+	if !ok || len(parts) != 2 || parts[1]["type"] != "image_url" ||
+		!strings.HasPrefix(parts[1]["image_url"].(map[string]string)["url"], "data:image/png;base64,iVBOR") {
+		t.Fatalf("nachricht: %v", m["content"])
+	}
+	if s, ok := chatMessage(Task{Prompt: "p"})["content"].(string); !ok || s != "p" {
+		t.Fatal("ohne bild")
+	}
+	path := filepath.Join(t.TempDir(), "t.jsonl")
+	bad := `{"id":"m","kind":"multi","prompt":"p","parts":[{"n":1,"kind":"number","answer":"1"}],"images":[{"mime":"image/svg+xml","data":"PHN2Zy8+"}]}`
+	if err := os.WriteFile(path, []byte(bad+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := LoadTasks(path); err == nil {
+		t.Fatal("svg angenommen")
+	}
+}

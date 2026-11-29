@@ -51,6 +51,8 @@ Budget = GPU seconds and tokens across all participating models. A single model 
 
 **Prerequisites:** the task set (draft in [`bench/tasks-mix-draft.jsonl`](../bench/tasks-mix-draft.jsonl), setups in [`bench/plan-mix.yaml`](../bench/plan-mix.yaml); `swarmainet bench` assesses multi-part tasks per part), specialists of at least three model families without model switching. Results get better once the router and the planner use the competence profile ([cooperation](cooperation.md) § 10).
 
+**Status (probe run, 29 Nov 2026):** for text, code and calculation missed with four specialists of 4B to 8B parameters: the team solved 0 to 3 of 10 tasks, Qwen 27B 7 ([report](../bench/report-mix-probe.md)). Open is the second branch, coverage of tasks with images and speech.
+
 ## Metrics
 
 | Metric | Comparison | Source in the node |

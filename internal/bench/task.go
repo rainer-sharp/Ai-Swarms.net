@@ -15,6 +15,8 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 )
 
 // Task ist eine Aufgabe aus dem Aufgabensatz (JSONL, eine Aufgabe pro Zeile).
@@ -32,6 +34,9 @@ type Task struct {
 	// Parts: Teile einer mehrteiligen Aufgabe (kind multi, spec/benchmark.md
 	// „Mixed task set“); gelöst, wenn alle Teile stimmen.
 	Parts []Part `json:"parts,omitempty"`
+	// Images: Bilder zur Aufgabe (im JSON Base64), gehen mit der
+	// Nutzernachricht an Modell bzw. Schwarm.
+	Images []protocol.Image `json:"images,omitempty"`
 }
 
 // Part ist ein Teil einer mehrteiligen Aufgabe. Code-Teile werden mit ihren
@@ -123,6 +128,13 @@ func LoadTasks(path string) ([]Task, string, error) {
 			}
 		case t.Kind != KindCode && t.Kind != KindMath:
 			return nil, "", fmt.Errorf("%s:%d: kind %q unbekannt", path, n, t.Kind)
+		}
+		msg := []protocol.ChatMessage{{Role: "user", Images: t.Images}}
+		switch {
+		case len(t.Images) > 0 && !protocol.ValidImages(msg):
+			return nil, "", fmt.Errorf("%s:%d: bild leer oder in unbekanntem format", path, n)
+		case protocol.ImageBytes(msg) > protocol.MaxImageBytes:
+			return nil, "", fmt.Errorf("%s:%d: bilder größer als %d bytes", path, n, protocol.MaxImageBytes)
 		}
 		tasks = append(tasks, t)
 	}

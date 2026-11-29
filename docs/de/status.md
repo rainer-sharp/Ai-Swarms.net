@@ -26,6 +26,8 @@ AI-Swarms.net ist ein **Forschungsprototyp**. Die Netzschicht ist weiter entwick
 
 Runde 1 (80 Aufgaben aus HumanEval und GSM8K, [Bericht](../../bench/de/report-r1.md)): Der Schwarm schadet kaum, kostet aber das 3- bis 8-Fache an Tokens. Die Aufgaben waren für das beste Einzelmodell zu leicht, kein Unterschied ist signifikant. Runde 2 mit schwereren Aufgaben und unterschiedlicheren Modellen steht aus.
 
+Hypothese 2 (Team kleiner Spezialisten), Probelauf vom 29.11.2026 ([Bericht](../../bench/de/report-mix-probe.md)): Mit vier Spezialisten von 4B bis 8B Parametern löste das Team 0 bis 3 von 10 gemischten Aufgaben (Code, Rechnung, Fakten), Qwen 27B allein 7. Für solche Aufgaben ersetzt ein Team kleiner Modelle kein großes; offen ist die Abdeckung von Bildern und Sprache ([Aufgaben mit Bildern](../../bench/tasks-mix-images-draft.jsonl)).
+
 ## Bekannte Lücken
 
 **Zusammenarbeit der Modelle**

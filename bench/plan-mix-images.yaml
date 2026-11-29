@@ -1,0 +1,45 @@
+# Hypothese 2, Abdeckung: mehrteilige Aufgaben mit Bildern (spec/measurement-plan.md).
+# Bilder versteht im Team nur gemma3:4b; der Schwarm lässt es bei decompose den
+# Bildinhalt als Text erfassen, Planer und Spezialisten arbeiten damit weiter.
+# Beide Generalisten verstehen Bilder (das Qwen 27B in llama.cpp mit Bild-
+# Projektor); Abdeckung gegenüber ihnen zeigt sich erst bei Audio. Gegenüber
+# den Spezialisten ohne Bildverständnis (Coder: Ollama lehnt Bilder ab) zeigt
+# der Satz, ob das Team deren Stärken mit den Werten aus dem Bild verbindet.
+#   192.168.101.94  vLLM       Qwen3.8 Flash (versteht Bilder)
+#   192.168.101.95  llama.cpp  Qwen3.8-27B Q4 (versteht Bilder)
+#                   Ollama     Spezialisten, alle geladen (siehe plan-mix.yaml)
+# Start:      ./swarmainet bench run bench/plan-mix-images.yaml
+# Auswertung: ./swarmainet bench report -ref generalist-qwen27b bench/results-mix-images.jsonl
+
+tasks: bench/tasks-mix-images-draft.jsonl
+tasks_sha256: 68cfa9491d1b04a96f1346de503628d93c6dda0f8da775ccbd158cb47fd54f66
+out: bench/results-mix-images.jsonl
+max_tokens: 8192
+
+runs:
+  # B: Generalisten
+  - name: generalist-qwen27b
+    mode: direct
+    url: http://192.168.101.95:8080/v1
+    model: unsloth/Qwen3.8-27B-GGUF:Q4_K_XL
+  - name: generalist-flash
+    mode: direct
+    url: http://192.168.101.94:8000/v1
+    model: nvidia/Qwen3.8-Flash-Next-FP4-Local
+
+  # C: das Bildmodell und der Coder allein
+  - name: allein-gemma
+    mode: direct
+    url: http://192.168.101.95:11434/v1
+    model: gemma3:4b
+  - name: allein-coder
+    mode: direct
+    url: http://192.168.101.95:11434/v1
+    model: qwen2.5-coder:7b
+
+  # A: das Team; gemma erfasst das Bild, die anderen arbeiten mit dem Text
+  - name: team-decompose
+    mode: swarm
+    gateway: http://127.0.0.1:7711
+    pattern: decompose
+    agents: ["ollama/qwen2.5-coder:7b", "ollama/llama3.1:8b", "ollama/phi4-mini:latest", "ollama/mathstral:7b", "ollama/gemma3:4b"]
