@@ -2,7 +2,17 @@
 
 **English** · [Deutsch](de/status.md)
 
-AI-Swarms.net is a **research prototype**. The network layer is more advanced than the collaboration of the models: selection so far follows fixed rules, and a quality advantage of the swarm over the best single model has not yet been shown (see [Benchmark](#benchmark)).
+AI-Swarms.net is a **research prototype**. The network layer is more advanced than the collaboration of the models: selection so far follows fixed rules. Today the swarm is worthwhile as a **pool of distributed hardware and abilities**: it can do more than any single machine, and when a node fails it moves to others. That it gives better answers than the best single model has not been shown.
+
+## What is shown and what is open
+
+| Advantage | Evidence |
+|---|---|
+| **Combining models when one machine is not enough** | **Measured.** A strong coordinator on one machine with small specialists and an image model on another solved 27 of 30 tasks with code, calculation and an image; Qwen 27B and Qwen3.8 Flash alone none (McNemar p = 1.5 · 10⁻⁸, [report](../bench/report-mix-gen-full.md)). On a single machine the models would not have fitted into memory together. Likewise, a transcription model on one node serves all nodes. Limit: the coordinator has to be strong; with an 8B coordinator, 2 of 30. |
+| **Reliability** | **Built and tested, not measured.** A failed peer does not block a task; refusals and backend errors lead to another model; after a helper fails, the nodes reconnect on their own; a replacement coordinator takes over asynchronous tasks. Not yet measured as a number (share of answered tasks when a node fails). A chain of several models also has more points of failure: in the full run, the team lost three tasks at the node’s deadline. |
+| **Splitting and distributing tasks** | **Works; pays off in two cases.** When the parts need different abilities (see above), and when they run in parallel – a 57-minute recording in seven chunks in 143 s. For pure text tasks, splitting costs time (median 170 s instead of 16 s) and tokens without better quality. |
+| **Privacy** | **Tested on hardware.** Release classes keep confidential tasks local, also across sites. `reduced` shortens and pseudonymises for foreign nodes; tested with two nodes on one machine, not yet across sites. |
+| **Models with different strengths (text, code, calculation)** | **Not shown.** Round 1: no significant difference, 3 to 8 times the tokens; probe run: small specialists clearly behind Qwen 27B. Today’s generalists are already good in every discipline (Qwen 27B got 5 of 60 code and calculation parts wrong), so there is little for a team to make up for. A proof would need tasks on which the best single model often fails, models with truly different weaknesses and several hundred tasks – the benchmark pool of phase 4. |
 
 ## Phases
 

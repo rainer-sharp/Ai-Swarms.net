@@ -9,7 +9,16 @@
 
 **Lokale KI-Modelle bilden ein Team.** AI-Swarms.net verbindet die Rechner, auf denen Sie Modelle mit Ollama, llama.cpp, vLLM oder LM Studio betreiben, zu einem Schwarm. Für jede Anfrage stellt er ein Team zusammen: Ein Modell entwirft, ein Modell einer anderen Familie prüft, und nur bei Mängeln wird nachgebessert. Ihre Anwendungen sprechen mit dem Schwarm wie mit einem einzelnen OpenAI-Endpunkt.
 
-> **Status: Forschungsprototyp.** Der lokale Schwarm sowie private Netze, Gruppennetze und das offene Netz laufen auf echter Hardware über mehrere Standorte. Ob der Schwarm bessere Antworten liefert als das beste Einzelmodell, ist noch nicht belegt. Protokoll in Version 0.1, inkompatible Änderungen sind möglich. Details: [Stand](../docs/de/status.md).
+> **Status: in aktiver Entwicklung und im Einsatz auf echter Hardware.** Der lokale Schwarm sowie private Netze, Gruppennetze und das offene Netz funktionieren über mehrere Standorte. Protokoll in Version 0.1, inkompatible Änderungen sind noch möglich. Was gemessen ist und was noch offen: [Stand](../docs/de/status.md).
+
+## Warum ein Schwarm
+
+- **Kein einzelner Ausfallpunkt:** Es gibt keinen zentralen Server und keinen einzelnen Anbieter. Anfragen laufen direkt zwischen den Knoten; fällt ein Knoten oder Modell aus oder sagt ab, übergibt der Schwarm die Anfrage an einen anderen mit derselben Fähigkeit, und nach einem Ausfall verbinden sich die Knoten von selbst wieder. Je mehr Knoten, desto mehr Ausweichmöglichkeiten.
+- **Mehr, als ein Rechner fasst:** Der Schwarm kombiniert Modelle, die nicht gemeinsam in den Speicher eines Rechners passen. In einer Messung löste ein starkes Modell auf einer Maschine mit kleinen Spezialisten und einem Bildmodell auf einer anderen 27 von 30 Aufgaben mit Code, Rechnung und Bild; die großen Modelle allein keine ([Bericht](../bench/de/report-mix-gen-full.md)).
+- **Datenschutz von Grund auf:** Ihre Modelle laufen auf Ihrer eigenen Hardware, nicht in einer Cloud. Je Anfrage legen Sie fest, wer sie sehen darf: nur Ihre eigenen Geräte, Ihr vertrauter Kreis, Fremde nur gekürzt und pseudonymisiert, oder alle. Voreingestellt ist der vertraute Kreis; öffentlich wird nichts, was Sie nicht freigeben.
+- **Arbeit zerlegen und verteilen:** Eine Aufgabe wird in Teile zerlegt, die die passenden Modelle bearbeiten, wo möglich parallel – etwa eine Aufnahme von 57 Minuten, in sieben Stücken in unter drei Minuten transkribiert.
+
+Noch nicht gezeigt ist, ob ein Team von Chat-Modellen bei Text, Code und Rechnen bessere Antworten liefert als das beste Einzelmodell. Dafür braucht es größere Tests mit vielen Teilnehmern ([Stand](../docs/de/status.md#was-gezeigt-ist-und-was-offen-bleibt)).
 
 ## Was es kann
 

@@ -9,9 +9,18 @@
 
 **Local AI models form a team.** AI-Swarms.net connects the computers on which you run models with Ollama, llama.cpp, vLLM or LM Studio into a swarm. For each request it assembles a team: one model drafts, a model from a different family reviews, and revisions happen only if flaws are found. Your applications talk to the swarm as if it were a single OpenAI endpoint.
 
-> **Status: research prototype.** The local swarm as well as private networks, group networks and the open network run on real hardware across multiple sites. Whether the swarm delivers better answers than the best single model has not yet been shown. Protocol version 0.1; incompatible changes are possible. Details: [Status](docs/status.md).
+> **Status: in active development and running on real hardware.** The local swarm as well as private networks, group networks and the open network work across multiple sites. Protocol version 0.1; incompatible changes are still possible. What is measured and what is still open: [Status](docs/status.md).
 
 > The documentation and specification are available in English and German: each German version sits under the same file name in a `de/` subfolder, starting with [de/README.md](de/README.md).
+
+## Why a swarm
+
+- **No single point of failure:** there is no central server and no single provider. Requests go directly between the nodes; if a node or model fails or refuses, the swarm hands the request to another that offers the same ability, and after an outage the nodes reconnect on their own. The more nodes, the more alternatives.
+- **More than one machine can hold:** the swarm combines models that do not fit into the memory of one computer together. In a measurement, a strong model on one machine with small specialists and an image model on another solved 27 of 30 tasks with code, calculation and an image; the large models alone solved none ([report](bench/report-mix-gen-full.md)).
+- **Privacy by design:** your models run on your own hardware, not in a cloud. For each request you decide who may see it: only your own devices, your trusted circle, strangers only in shortened and pseudonymised form, or everyone. The default is the trusted circle; nothing goes public unless you allow it.
+- **Splitting and distributing work:** a task is split into parts that the matching models work on, in parallel where possible – e.g. a 57-minute recording transcribed in seven pieces in under three minutes.
+
+What has not been shown yet: whether a team of chat models gives better answers than the best single model for text, code and calculation. That needs larger tests with many participants ([status](docs/status.md#what-is-shown-and-what-is-open)).
 
 ## What it does
 

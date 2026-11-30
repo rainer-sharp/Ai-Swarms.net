@@ -2,7 +2,17 @@
 
 [English](../status.md) · **Deutsch**
 
-AI-Swarms.net ist ein **Forschungsprototyp**. Die Netzschicht ist weiter entwickelt als die Zusammenarbeit der Modelle: Die Auswahl folgt bisher festen Regeln, und ein Qualitätsvorteil des Schwarms gegenüber dem besten Einzelmodell ist noch nicht nachgewiesen (siehe [Benchmark](#benchmark)).
+AI-Swarms.net ist ein **Forschungsprototyp**. Die Netzschicht ist weiter entwickelt als die Zusammenarbeit der Modelle: Die Auswahl folgt bisher festen Regeln. Der Schwarm lohnt sich heute als **Verbund verteilter Hardware und Fähigkeiten**: Er kann mehr als jeder einzelne Rechner und weicht beim Ausfall eines Knotens auf andere aus. Dass er bessere Antworten liefert als das beste Einzelmodell, ist nicht gezeigt.
+
+## Was gezeigt ist und was offen bleibt
+
+| Vorteil | Beleg |
+|---|---|
+| **Modelle kombinieren, wenn ein Rechner nicht reicht** | **Gemessen.** Ein starker Koordinator auf einer Maschine mit kleinen Spezialisten und einem Bildmodell auf einer anderen löste 27 von 30 Aufgaben mit Code, Rechnung und Bild; Qwen 27B und Qwen3.8 Flash allein keine (McNemar p = 1,5 · 10⁻⁸, [Bericht](../../bench/de/report-mix-gen-full.md)). Auf einer einzigen Maschine hätten die Modelle nicht zusammen in den Speicher gepasst. Ebenso dient ein Transkriptionsmodell auf einem Knoten allen Knoten. Grenze: Der Koordinator muss stark sein; mit einem 8B-Koordinator 2 von 30. |
+| **Ausfallschutz** | **Gebaut und erprobt, nicht gemessen.** Ein ausgefallener Peer blockiert keinen Auftrag; Absagen und Backend-Fehler führen zu einem anderen Modell; nach einem Ausfall des Helfers verbinden sich die Knoten von selbst wieder; ein Ersatzkoordinator übernimmt asynchrone Aufträge. Als Zahl (Anteil beantworteter Aufträge beim Ausfall eines Knotens) noch nicht gemessen. Eine Kette mehrerer Modelle hat auch mehr Stellen, an denen sie scheitern kann: Im vollen Lauf verlor das Team drei Aufgaben an der Frist des Knotens. |
+| **Aufgaben zerlegen und verteilen** | **Funktioniert; lohnt sich in zwei Fällen.** Wenn die Teile verschiedene Fähigkeiten brauchen (siehe oben), und wenn sie parallel laufen – eine Aufnahme von 57 Minuten in sieben Stücken in 143 s. Bei reinen Textaufgaben kostet das Zerlegen Zeit (im Median 170 s statt 16 s) und Tokens, ohne bessere Qualität. |
+| **Datenschutz** | **Auf Hardware erprobt.** Freigabeklassen halten vertrauliche Aufträge lokal, auch über Standorte hinweg. `reduced` kürzt und pseudonymisiert für fremde Knoten; mit zwei Knoten auf einem Rechner getestet, über Standorte noch nicht. |
+| **Modelle mit unterschiedlichen Stärken (Text, Code, Rechnen)** | **Nicht gezeigt.** Runde 1: kein signifikanter Unterschied, das 3- bis 8-Fache an Tokens; Probelauf: kleine Spezialisten klar hinter Qwen 27B. Heutige Generalisten sind in allen Disziplinen schon gut (Qwen 27B hatte 5 von 60 Code- und Rechenteilen falsch), ein Team hat also wenig auszugleichen. Ein Nachweis bräuchte Aufgaben, an denen das beste Einzelmodell oft scheitert, Modelle mit wirklich unterschiedlichen Schwächen und einige hundert Aufgaben – den Benchmark-Pool von Phase 4. |
 
 ## Phasen
 
