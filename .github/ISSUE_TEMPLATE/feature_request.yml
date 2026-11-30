@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a concrete improvement.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For open-ended ideas, please start in [Discussions (Ideas)](https://github.com/rainer-sharp/Ai-Swarms.net/discussions/categories/ideas). AI-Swarms.net is a swarm of language models (LLMs) across computers, not an agent framework – requests for agent roles or prompt chains usually belong in the application that uses the swarm.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What do you want to do that is not possible or hard today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How could it work? Configuration, API or protocol changes if you have them in mind.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives and context
+      description: Workarounds you use today, related projects, your setup (models, hardware, network type).

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or help with setup
+    url: https://github.com/rainer-sharp/Ai-Swarms.net/discussions/categories/q-a
+    about: Ask in Discussions (Q&A) – questions about installation, configuration and networks are answered there.
+  - name: Idea or proposal
+    url: https://github.com/rainer-sharp/Ai-Swarms.net/discussions/categories/ideas
+    about: Discuss larger ideas in Discussions first; a feature request can follow once the approach is clear.
+  - name: Security vulnerability
+    url: https://github.com/rainer-sharp/Ai-Swarms.net/security/advisories/new
+    about: Please report vulnerabilities confidentially, never in a public issue (see SECURITY.md).

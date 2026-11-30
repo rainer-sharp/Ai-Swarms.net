@@ -2,13 +2,13 @@
 
 **English** · [Deutsch](de/CONTRIBUTING.md)
 
-Thank you for your interest. AI-Swarms.net is a research prototype; the following are especially helpful:
+Thank you for your interest. AI-Swarms.net is in active development; the following are especially helpful:
 
 - **Bug reports** with the output of `swarmainet status`, the log (`-v`) and a description of the network (network type, NAT, IPv6). Please redact peer IDs, addresses and invitation links first.
 - **Experience from other networks:** other routers, mobile networks, DS-Lite, corporate networks, Windows and macOS.
 - **Measurements** with other models following [`spec/measurement-plan.md`](spec/measurement-plan.md) and [`bench/`](bench/README.md).
 
-For larger changes, please open an issue first so we can agree on the approach.
+Questions and ideas are welcome in [Discussions](https://github.com/rainer-sharp/Ai-Swarms.net/discussions); bugs and concrete feature requests go to [issues](https://github.com/rainer-sharp/Ai-Swarms.net/issues/new/choose). For larger changes, please open an issue or a discussion first so we can agree on the approach. Everyone taking part follows the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Build and test
 

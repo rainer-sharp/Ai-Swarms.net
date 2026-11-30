@@ -2,13 +2,13 @@
 
 [English](../CONTRIBUTING.md) · **Deutsch**
 
-Danke für Ihr Interesse. AI-Swarms.net ist ein Forschungsprototyp; besonders hilfreich sind:
+Danke für Ihr Interesse. AI-Swarms.net ist in aktiver Entwicklung; besonders hilfreich sind:
 
 - **Fehlerberichte** mit Ausgabe von `swarmainet status`, dem Protokoll (`-v`) und einer Beschreibung des Netzes (Netzart, NAT, IPv6). Peer-IDs, Adressen und Einladungslinks vorher unkenntlich machen.
 - **Erfahrungen aus anderen Netzen:** andere Router, Mobilfunk, DS-Lite, Firmennetze, Windows und macOS.
 - **Messungen** mit anderen Modellen nach [`spec/de/measurement-plan.md`](../spec/de/measurement-plan.md) und [`bench/`](../bench/de/README.md).
 
-Für größere Änderungen bitte zuerst ein Issue eröffnen, damit wir den Weg abstimmen können.
+Fragen und Ideen sind in den [Discussions](https://github.com/rainer-sharp/Ai-Swarms.net/discussions) willkommen; Fehler und konkrete Funktionswünsche gehören in die [Issues](https://github.com/rainer-sharp/Ai-Swarms.net/issues/new/choose). Für größere Änderungen bitte zuerst ein Issue oder eine Diskussion eröffnen, damit wir den Weg abstimmen können. Alle Beteiligten folgen dem [Verhaltenskodex](../CODE_OF_CONDUCT.md) (Englisch). Issues, Discussions und Pull Requests bitte auf Englisch.
 
 ## Bauen und testen
 

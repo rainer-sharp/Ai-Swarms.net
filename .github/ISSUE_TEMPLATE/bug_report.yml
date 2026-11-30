@@ -1,0 +1,56 @@
+name: Bug report
+description: Something does not work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! **Before posting, redact peer IDs, IP addresses, invitation links and keys.** Never paste files from `~/.swarmainet/`. Security vulnerabilities go to a [confidential report](https://github.com/rainer-sharp/Ai-Swarms.net/security/advisories/new), not here.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `swarmainet version` (or the commit if you built it yourself).
+      placeholder: swarmainet v0.9.0
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      multiple: true
+      options: [Linux, macOS, Windows, Docker, other]
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: Network type
+      multiple: true
+      options: [single node, private network (PSK), group network (membership), open network, across sites (NAT/CGNAT/relay)]
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Model backend
+      multiple: true
+      options: [Ollama, llama.cpp, vLLM, LM Studio, llama-swap, other]
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. swarmainet run on two nodes …
+        2. curl … /v1/chat/completions …
+  - type: textarea
+    id: logs
+    attributes:
+      label: Status and log
+      description: Output of `swarmainet status` and the relevant part of the log with `-v` (redacted).
+      render: shell
