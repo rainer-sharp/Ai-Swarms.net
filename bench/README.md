@@ -16,6 +16,7 @@ Tasks and run plans for the benchmark from [`spec/benchmark.md`](../spec/benchma
 | `tasks-mix-gen-draft.jsonl`, `plan-mix-gen.yaml` | Draft for coverage with image generation: 6 tasks with a part that asks for an image, checked by a vision model as judge; created by `scripts/make_tasks_mix_gen.py` |
 | `tasks-mix-gen.jsonl`, `plan-mix-gen-full.yaml` | Full set for coverage with image generation: 30 tasks, the draft plus 24 with harder code, calculation and image parts |
 | `results-mix-gen.jsonl`, `report-mix-gen.md`, `img/mix-gen-images.jpg` | Run with image generation (29 Nov 2026): the team with Flash as coordinator solves 6 of 6, the generalists none |
+| `results-mix-gen-full.jsonl`, `report-mix-gen-full.md` | Full set with image generation (29 Nov 2026): the team with Flash as coordinator solves 27 of 30, the generalists none |
 | `tasks-mix-images-draft.jsonl`, `plan-mix-images.yaml` | Draft for coverage: 6 mixed tasks with a generated image each, created by `scripts/make_tasks_mix_images.py` |
 
 ## Procedure
