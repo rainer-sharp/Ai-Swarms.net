@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.9.0] – 2026-11-30
+
+The swarm can now generate images and use them in decomposed tasks: a model with the skill `image.generate` on any node of your own network answers `/v1/images/generations`, and `decompose` hands image parts of a task to it. With this, the second hypothesis of phase 3 was measured: a strong coordinator with small specialists and an image model on another machine solved 27 of 30 tasks that neither large generalist solved. AI-Swarms.net is now a community project under AGPL-3.0-or-later with DCO. The protocol stays at version 0.1; the new fields are optional, so nodes with 0.9.0 and 0.8.0 work together. Existing configurations keep working without changes.
+
 ### Added
 
 - **Second hypothesis for phase 3:** besides quality at equal budget, the measurement plan now also checks whether a team of small specialists reaches the quality of a large generalist on mixed, multi-part tasks with less hardware, or solves tasks none of its members solves alone; the gate of phase 3 is met if one of the two holds. Draft of a task set with 10 mixed tasks (`bench/tasks-mix-draft.jsonl`); `swarmainet bench` assesses such multi-part tasks per part and reports parts per kind and coverage; plan with the setups (`bench/plan-mix.yaml`). ([measurement plan](spec/measurement-plan.md#hypothesis-2-team-of-small-specialists), [benchmark](spec/benchmark.md#mixed-task-set-hypothesis-2))
@@ -27,6 +31,12 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 - Planner and synthesis (`decompose`, `parallel`, revisions) were distributed by load in rotation like specialists, so they often went to the weakest model; they now go to the strongest own model with the matching skill, like verifiers.
 - `decompose`: the subtasks could use up the whole budget (`max_subtasks`, default 8), so that no subtask was left for the synthesis and the results came back unconnected; the last subtask is now reserved for the synthesis.
 - An Ollama model configured without a tag (e.g. `phi4-mini`) is now found as available; Ollama lists it as `phi4-mini:latest`.
+
+### Upgrade notes
+
+- Image generation needs 0.9.0 on the requesting node and on the node with the image model; enter the image model with `skills: [image.generate]` only ([usage](docs/usage.md#image-generation)). Nodes with 0.8.0 never receive image tasks, because they offer no model with this skill.
+- `response_format` is sent automatically; if a backend rejects it, the node repeats the request without it. Nothing to configure.
+- Contributions from now on need a `Signed-off-by` line (`git commit -s`) instead of the CLA.
 
 ## [0.8.0] – 2026-11-26
 
@@ -181,6 +191,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.9.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.5.0...v0.6.0

@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+## [0.9.0] – 2026-11-30
+
+Der Schwarm kann jetzt Bilder erzeugen und sie in zerlegten Aufgaben nutzen: Ein Modell mit der Fähigkeit `image.generate` auf einem beliebigen Knoten des eigenen Netzes beantwortet `/v1/images/generations`, und `decompose` gibt ihm die Bildteile einer Aufgabe. Damit wurde die zweite Hypothese von Phase 3 gemessen: Ein starker Koordinator mit kleinen Spezialisten und einem Bildmodell auf einer anderen Maschine löste 27 von 30 Aufgaben, die keiner der großen Generalisten löste. AI-Swarms.net ist jetzt ein Community-Projekt unter AGPL-3.0-or-later mit DCO. Das Protokoll bleibt bei Version 0.1; die neuen Felder sind optional, Knoten mit 0.9.0 und 0.8.0 arbeiten also zusammen. Bestehende Konfigurationen laufen ohne Änderung weiter.
+
 ### Hinzugefügt
 
 - **Zweite Hypothese für Phase 3:** Neben der Qualität bei gleichem Budget prüft der Messplan jetzt auch, ob ein Team kleiner Spezialisten bei gemischten, mehrteiligen Aufgaben mit weniger Hardware die Qualität eines großen Generalisten erreicht oder Aufgaben löst, die keins seiner Mitglieder allein löst; das Gate von Phase 3 ist erfüllt, wenn eins von beiden zutrifft. Entwurf eines Aufgabensatzes mit 10 gemischten Aufgaben (`bench/tasks-mix-draft.jsonl`); `swarmainet bench` bewertet solche mehrteiligen Aufgaben je Teil und berichtet Teile je Art und Abdeckung; Plan mit den Aufbauten (`bench/plan-mix.yaml`). ([Messplan](../spec/de/measurement-plan.md#hypothese-2-team-kleiner-spezialisten), [Benchmark](../spec/de/benchmark.md#gemischter-aufgabensatz-hypothese-2))
@@ -27,6 +31,12 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 - Planer und Synthese (`decompose`, `parallel`, Überarbeitungen) wurden wie Spezialisten reihum nach Auslastung verteilt und landeten so oft beim schwächsten Modell; sie gehen jetzt wie Prüfer an das stärkste eigene Modell mit passender Fähigkeit.
 - `decompose`: Die Teilaufgaben konnten das ganze Budget (`max_subtasks`, Standard 8) verbrauchen, sodass für die Synthese kein Teilauftrag blieb und die Ergebnisse unverbunden zurückkamen; der letzte Teilauftrag ist jetzt der Synthese vorbehalten.
 - Ein Ollama-Modell, das ohne Tag eingetragen ist (etwa `phi4-mini`), gilt jetzt als verfügbar; Ollama führt es als `phi4-mini:latest`.
+
+### Hinweise zum Umstieg
+
+- Bilderzeugung braucht 0.9.0 auf dem anfragenden Knoten und auf dem Knoten mit dem Bildmodell; das Bildmodell nur mit `skills: [image.generate]` eintragen ([Nutzung](../docs/de/usage.md#bilderzeugung)). Knoten mit 0.8.0 bekommen nie Bildaufträge, weil sie kein Modell mit dieser Fähigkeit anbieten.
+- `response_format` wird automatisch mitgeschickt; lehnt ein Backend es ab, wiederholt der Knoten die Anfrage ohne. Nichts einzustellen.
+- Beiträge brauchen ab jetzt eine Zeile `Signed-off-by` (`git commit -s`) statt der CLA.
 
 ## [0.8.0] – 2026-11-26
 
@@ -181,6 +191,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.9.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.5.0...v0.6.0
