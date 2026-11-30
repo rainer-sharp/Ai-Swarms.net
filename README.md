@@ -7,7 +7,9 @@
 
 **English** · [Deutsch](de/README.md)
 
-**Local AI models form a team.** AI-Swarms.net connects the computers on which you run models with Ollama, llama.cpp, vLLM or LM Studio into a swarm. For each request it assembles a team: one model drafts, a model from a different family reviews, and revisions happen only if flaws are found. Your applications talk to the swarm as if it were a single OpenAI endpoint.
+**An LLM swarm: local language models form a team.** AI-Swarms.net connects the computers on which you run models with Ollama, llama.cpp, vLLM or LM Studio into a swarm. For each request it assembles a team: one model drafts, a model from a different family reviews, and revisions happen only if flaws are found. Your applications talk to the swarm as if it were a single OpenAI endpoint.
+
+> **LLM swarm, not agent swarm.** “AI swarm” usually means a framework in which one program steers several agents – roles with their own prompts and tools, often all on the same cloud model. AI-Swarms.net works one level below that: the members of the swarm are the language models themselves, running on different computers and model servers, which find each other over a peer-to-peer network. Agents and applications use the swarm like a single model; a coding agent works with it as with any OpenAI-compatible API. Nor does the swarm split one model across machines: each model runs whole on its own computer.
 
 > **Status: in active development and running on real hardware.** The local swarm as well as private networks, group networks and the open network work across multiple sites. Protocol version 0.1; incompatible changes are still possible. What is measured and what is still open: [Status](docs/status.md).
 

@@ -7,7 +7,9 @@
 
 [English](../README.md) · **Deutsch**
 
-**Lokale KI-Modelle bilden ein Team.** AI-Swarms.net verbindet die Rechner, auf denen Sie Modelle mit Ollama, llama.cpp, vLLM oder LM Studio betreiben, zu einem Schwarm. Für jede Anfrage stellt er ein Team zusammen: Ein Modell entwirft, ein Modell einer anderen Familie prüft, und nur bei Mängeln wird nachgebessert. Ihre Anwendungen sprechen mit dem Schwarm wie mit einem einzelnen OpenAI-Endpunkt.
+**Ein LLM-Schwarm: Lokale Sprachmodelle bilden ein Team.** AI-Swarms.net verbindet die Rechner, auf denen Sie Modelle mit Ollama, llama.cpp, vLLM oder LM Studio betreiben, zu einem Schwarm. Für jede Anfrage stellt er ein Team zusammen: Ein Modell entwirft, ein Modell einer anderen Familie prüft, und nur bei Mängeln wird nachgebessert. Ihre Anwendungen sprechen mit dem Schwarm wie mit einem einzelnen OpenAI-Endpunkt.
+
+> **LLM-Schwarm, kein Agenten-Schwarm.** Mit „KI-Schwarm“ ist meist ein Framework gemeint, in dem ein Programm mehrere Agenten steuert – Rollen mit eigenen Prompts und Werkzeugen, oft alle auf demselben Cloud-Modell. AI-Swarms.net setzt eine Ebene darunter an: Mitglieder des Schwarms sind die Sprachmodelle selbst, die auf verschiedenen Rechnern und Modellservern laufen und sich über ein Peer-to-Peer-Netz finden. Agenten und Anwendungen nutzen den Schwarm wie ein einzelnes Modell; ein Coding-Agent arbeitet mit ihm wie mit jeder OpenAI-kompatiblen API. Der Schwarm teilt auch kein Modell auf mehrere Rechner auf: Jedes Modell läuft vollständig auf seinem eigenen Rechner.
 
 > **Status: in aktiver Entwicklung und im Einsatz auf echter Hardware.** Der lokale Schwarm sowie private Netze, Gruppennetze und das offene Netz funktionieren über mehrere Standorte. Protokoll in Version 0.1, inkompatible Änderungen sind noch möglich. Was gemessen ist und was noch offen: [Stand](../docs/de/status.md).
 

@@ -4,7 +4,7 @@
 
 **Version 2 of 18 Nov 2026, last changed on 21 Nov 2026.** Project, software and domain are called **AI-Swarms.net** (program `swarmainet`; until 26 Nov 2026 the software was called "SwarmAiNet"). The first version of 14 Oct 2026 still carried the working title "KI-Schwarm" and is kept in the [archive](archive/concept-2026-10-14-de.pdf) (in German). It merged a Claude concept and a GPT-5 concept and decided the points on which they contradicted each other. This version brings the concept up to date with the specification and the implementation; what has changed compared with the first version is listed at the end ([changes](#changes-from-version-1)). The [specification](../spec/README.md) is authoritative in the details.
 
-AI-Swarms.net is a self-governing P2P network in which different local AI models form a team per task, check each other and thus aim to deliver better results than the best single model. It first connects your own devices, then groups and companies and finally any participants with restricted rights. The added value over the best single model is not assumed but measured.
+AI-Swarms.net is a self-governing P2P network in which different local language models (LLMs) form a team per task, check each other and thus aim to deliver better results than the best single model. It first connects your own devices, then groups and companies and finally any participants with restricted rights. The added value over the best single model is not assumed but measured. It is a swarm of language models, not an agent framework: its members are the models themselves on different computers, and agents and applications use the swarm like a single model.
 
 ## Decisions
 
