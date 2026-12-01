@@ -10,15 +10,15 @@ Three nodes (VM, host, notebook), but only two compute servers:
 
 | Server | Backend | Models | Family |
 |---|---|---|---|
-| `192.168.101.94` | vLLM | qwen3.8-flash-next (permanently loaded) | qwen |
-| `192.168.101.95` | llama.cpp (router, loads on demand) | Qwen3.8-27B Q4 | qwen |
-| `192.168.101.95` | Ollama, **one model at a time** | gpt-oss:20b, llama3.1:8b, qwen2.5-coder:7b, qwen3-vl:8b | gpt-oss, llama, qwen |
+| `host-a` | vLLM | qwen3.8-flash-next (permanently loaded) | qwen |
+| `host-b` | llama.cpp (router, loads on demand) | Qwen3.8-27B Q4 | qwen |
+| `host-b` | Ollama, **one model at a time** | gpt-oss:20b, llama3.1:8b, qwen2.5-coder:7b, qwen3-vl:8b | gpt-oss, llama, qwen |
 
 Consequences for the measurement:
 
-1. **On `.95`, simultaneous does not mean parallel.** If two Ollama models meet in the same task, one waits, and Ollama reloads at every switch. The runtime then mainly measures loading.
+1. **On `host-b`, simultaneous does not mean parallel.** If two Ollama models meet in the same task, one waits, and Ollama reloads at every switch. The runtime then mainly measures loading.
 2. **The nodes only distribute; computation happens on two GPUs.** One coordinator (the VM) is sufficient for the benchmark.
-3. **GPU seconds cannot be measured cleanly** (loading times, shared GPU on `.95`). The primary budget is therefore **tokens** (prompt + completion across all steps). Runtime is recorded in addition, separated into "with model switch" and "warm".
+3. **GPU seconds cannot be measured cleanly** (loading times, shared GPU on `host-b`). The primary budget is therefore **tokens** (prompt + completion across all steps). Runtime is recorded in addition, separated into "with model switch" and "warm".
 
 ## Model selection
 
@@ -26,9 +26,9 @@ At most **one** Ollama model per task:
 
 | Role | Model | Server |
 |---|---|---|
-| qwen | qwen3.8-flash-next | `.94` vLLM |
-| qwen (strong) | Qwen3.8-27B Q4 | `.95` llama.cpp |
-| second family | gpt-oss:20b | `.95` Ollama |
+| qwen | qwen3.8-flash-next | `host-a` vLLM |
+| qwen (strong) | Qwen3.8-27B Q4 | `host-b` llama.cpp |
+| second family | gpt-oss:20b | `host-b` Ollama |
 | third family | llama3.1:8b | separate experiment block, see open question 1 |
 
 Without llama3.1, two families are available without an Ollama switch. That is sufficient for `draft_verify_synthesize`, but tight for `parallel` and `parallel_verify`.
@@ -129,6 +129,6 @@ A task counts as solved if all parts are correct. `swarmainet bench run` assesse
 
 ## Open questions
 
-1. **llama3.1:8b as a third family:** run it on `.95` as GGUF via llama.cpp, or is the VRAM sufficient for two loaded Ollama models (`OLLAMA_MAX_LOADED_MODELS=2`)? Until then it is a separate block with model switches (`schwarm-parallel-verify-llama` in the plan); in round 1 this raised the median latency from 24 to 39 s without a quality gain.
+1. **llama3.1:8b as a third family:** run it on `host-b` as GGUF via llama.cpp, or is the VRAM sufficient for two loaded Ollama models (`OLLAMA_MAX_LOADED_MODELS=2`)? Until then it is a separate block with model switches (`schwarm-parallel-verify-llama` in the plan); in round 1 this raised the median latency from 24 to 39 s without a quality gain.
 2. ~~Task source~~ – decided: HumanEval and GSM8K.
 3. ~~Runtime~~ – decided: run overnight.

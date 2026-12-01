@@ -1,6 +1,6 @@
 # Benchmark Runde 1 (spec/benchmark.md) für den Testaufbau mit zwei Rechenservern:
-#   192.168.101.94  vLLM       qwen3.8-flash-next
-#   192.168.101.95  llama.cpp  Qwen3.8-27B Q4   |  Ollama (ein Modell zur Zeit): gpt-oss:20b, llama3.1:8b
+#   host-a          vLLM       qwen3.8-flash-next
+#   host-b          llama.cpp  Qwen3.8-27B Q4   |  Ollama (ein Modell zur Zeit): gpt-oss:20b, llama3.1:8b
 # Reihenfolge so gewählt, dass Ollama möglichst selten das Modell wechselt.
 # Start auf der VM:  ./swarmainet bench run bench/plan-r1.yaml
 # Auswertung:        ./swarmainet bench report bench/results-r1.jsonl
@@ -14,19 +14,19 @@ runs:
   # Stufe 1: Einzelmodelle direkt am Backend, ohne Schwarm
   - name: einzel-flash
     mode: direct
-    url: http://192.168.101.94:8000/v1
+    url: http://host-a:8000/v1
     model: qwen3.8-flash-next
   - name: einzel-qwen27b
     mode: direct
-    url: http://192.168.101.95:8080/v1
+    url: http://host-b:8080/v1
     model: unsloth/Qwen3.8-27B-GGUF:Q4_K_XL
   - name: einzel-llama31
     mode: direct
-    url: http://192.168.101.95:11434/v1
+    url: http://host-b:11434/v1
     model: llama3.1:8b
   - name: einzel-gptoss
     mode: direct
-    url: http://192.168.101.95:11434/v1
+    url: http://host-b:11434/v1
     model: gpt-oss:20b
 
   # Stufe 2: Schwarm über das Gateway der VM, drei Modelle, nur gpt-oss in Ollama
@@ -63,6 +63,6 @@ runs:
   # Token-Verbrauch der Schwarm-Muster anpassen.
   - name: sc3-flash
     mode: direct
-    url: http://192.168.101.94:8000/v1
+    url: http://host-a:8000/v1
     model: qwen3.8-flash-next
     samples: 3

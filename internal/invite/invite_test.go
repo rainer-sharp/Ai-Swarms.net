@@ -14,7 +14,7 @@ import (
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/membership"
 )
 
-const addr = "/ip4/192.168.101.52/tcp/4711/p2p/12D3KooWJGzUm1EzV4v88f1rDPF3TkX1bZYy3U7CahkTZuBrDYTP"
+const addr = "/ip4/192.168.1.52/tcp/4711/p2p/12D3KooWJGzUm1EzV4v88f1rDPF3TkX1bZYy3U7CahkTZuBrDYTP"
 
 func TestRoundtrip(t *testing.T) {
 	in := Invite{Network: "p-3fa91c07", Peers: []string{addr, addr + "/p2p-circuit/p2p/12D3KooWF1Yvbw9HELe3xoKyc1BuE2Uhv2aLQU9fq3uC8RH1w8BT"}, Trackers: []string{"https://example.org/t.php"}, PSK: bytes.Repeat([]byte{7}, 32)}

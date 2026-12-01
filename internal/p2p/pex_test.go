@@ -19,7 +19,7 @@ func TestShareableAddrs(t *testing.T) {
 		addr          string
 		open, private bool
 	}{
-		{"/ip4/192.168.101.52/tcp/4711", false, true},
+		{"/ip4/192.168.1.52/tcp/4711", false, true},
 		{"/ip4/127.0.0.1/tcp/4711", false, false},
 		{"/ip6/::1/tcp/4711", false, false},
 		{"/ip6/fd00::1/tcp/4711", false, true},

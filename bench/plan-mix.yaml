@@ -1,13 +1,13 @@
 # Hypothese 2: Team kleiner Spezialisten (spec/measurement-plan.md) – Entwurf.
 # Aufbauten A (Team mit decompose), B (großer Generalist) und C (jeder
 # Spezialist allein) auf dem gemischten Aufgabensatz.
-#   192.168.101.94  vLLM       Qwen3.8 Flash (groß, versteht Bilder)
-#   192.168.101.95  llama.cpp  Qwen3.8-27B Q4 (ein Modell zur Zeit)
+#   host-a          vLLM       Qwen3.8 Flash (groß, versteht Bilder)
+#   host-b          llama.cpp  Qwen3.8-27B Q4 (ein Modell zur Zeit)
 #                   Ollama     Spezialisten; alle gleichzeitig geladen lassen
 #                              (OLLAMA_MAX_LOADED_MODELS=6, OLLAMA_KEEP_ALIVE=-1),
 #                              sonst misst der Lauf Modellwechsel
 # Die Agent-IDs unter agents hängen vom Backend-Namen in der Konfiguration des
-# Knotens auf .95 ab (hier: ollama).
+# Knotens auf host-b ab (hier: ollama).
 # Start:      ./swarmainet bench run bench/plan-mix.yaml
 # Auswertung: ./swarmainet bench report -ref generalist-qwen27b bench/results-mix.jsonl
 
@@ -20,33 +20,33 @@ runs:
   # B: große Generalisten, je allein auf einem Gerät
   - name: generalist-qwen27b
     mode: direct
-    url: http://192.168.101.95:8080/v1
+    url: http://host-b:8080/v1
     model: unsloth/Qwen3.8-27B-GGUF:Q4_K_XL
   - name: generalist-flash
     mode: direct
-    url: http://192.168.101.94:8000/v1
+    url: http://host-a:8000/v1
     model: nvidia/Qwen3.8-Flash-Next-FP4-Local
 
   # C: jeder Spezialist allein (für die Abdeckung)
   - name: allein-coder
     mode: direct
-    url: http://192.168.101.95:11434/v1
+    url: http://host-b:11434/v1
     model: qwen2.5-coder:7b
   - name: allein-llama
     mode: direct
-    url: http://192.168.101.95:11434/v1
+    url: http://host-b:11434/v1
     model: llama3.1:8b
   - name: allein-phi
     mode: direct
-    url: http://192.168.101.95:11434/v1
+    url: http://host-b:11434/v1
     model: phi4-mini:latest     # Mathe und Reasoning, Familie phi
   - name: allein-mathstral
     mode: direct
-    url: http://192.168.101.95:11434/v1
+    url: http://host-b:11434/v1
     model: mathstral:7b         # Mathe, Familie mistral (ersetzt phi4-mini als Mathe-Spezialist)
   - name: allein-gemma
     mode: direct
-    url: http://192.168.101.95:11434/v1
+    url: http://host-b:11434/v1
     model: gemma3:4b            # Generalist mit Bildern, Familie gemma
 
   # A: das Team als Schwarm; der Planer zerlegt, jeder Teil geht an den passenden Spezialisten

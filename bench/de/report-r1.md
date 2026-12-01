@@ -2,7 +2,7 @@
 
 [English](../report-r1.md) · **Deutsch**
 
-Lauf vom 17.10.2026, 17:39–21:28 Uhr, auf dem Testaufbau aus [`spec/de/benchmark.md`](../../spec/de/benchmark.md) (Koordinator VM, vLLM auf `.94`, llama.cpp und Ollama auf `.95`). Aufgabensatz `tasks-r1.jsonl` (SHA-256 `ad80b86d…2cc841`), Plan `plan-r1.yaml`, Rohdaten `results-r1.jsonl` (800 Ergebnisse, 1 Fehler).
+Lauf vom 17.10.2026, 17:39–21:28 Uhr, auf dem Testaufbau aus [`spec/de/benchmark.md`](../../spec/de/benchmark.md) (Koordinator VM, vLLM auf `host-a`, llama.cpp und Ollama auf `host-b`). Aufgabensatz `tasks-r1.jsonl` (SHA-256 `ad80b86d…2cc841`), Plan `plan-r1.yaml`, Rohdaten `results-r1.jsonl` (800 Ergebnisse, 1 Fehler).
 
 Erzeugt mit `./swarmainet bench report bench/results-r1.jsonl`; Referenz ist `einzel-flash`.
 

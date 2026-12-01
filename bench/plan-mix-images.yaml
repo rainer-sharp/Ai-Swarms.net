@@ -5,8 +5,8 @@
 # Projektor); Abdeckung gegenüber ihnen zeigt sich erst bei Audio. Gegenüber
 # den Spezialisten ohne Bildverständnis (Coder: Ollama lehnt Bilder ab) zeigt
 # der Satz, ob das Team deren Stärken mit den Werten aus dem Bild verbindet.
-#   192.168.101.94  vLLM       Qwen3.8 Flash (versteht Bilder)
-#   192.168.101.95  llama.cpp  Qwen3.8-27B Q4 (versteht Bilder)
+#   host-a          vLLM       Qwen3.8 Flash (versteht Bilder)
+#   host-b          llama.cpp  Qwen3.8-27B Q4 (versteht Bilder)
 #                   Ollama     Spezialisten, alle geladen (siehe plan-mix.yaml)
 # Start:      ./swarmainet bench run bench/plan-mix-images.yaml
 # Auswertung: ./swarmainet bench report -ref generalist-qwen27b bench/results-mix-images.jsonl
@@ -20,21 +20,21 @@ runs:
   # B: Generalisten
   - name: generalist-qwen27b
     mode: direct
-    url: http://192.168.101.95:8080/v1
+    url: http://host-b:8080/v1
     model: unsloth/Qwen3.8-27B-GGUF:Q4_K_XL
   - name: generalist-flash
     mode: direct
-    url: http://192.168.101.94:8000/v1
+    url: http://host-a:8000/v1
     model: nvidia/Qwen3.8-Flash-Next-FP4-Local
 
   # C: das Bildmodell und der Coder allein
   - name: allein-gemma
     mode: direct
-    url: http://192.168.101.95:11434/v1
+    url: http://host-b:11434/v1
     model: gemma3:4b
   - name: allein-coder
     mode: direct
-    url: http://192.168.101.95:11434/v1
+    url: http://host-b:11434/v1
     model: qwen2.5-coder:7b
 
   # A: das Team; gemma erfasst das Bild, die anderen arbeiten mit dem Text

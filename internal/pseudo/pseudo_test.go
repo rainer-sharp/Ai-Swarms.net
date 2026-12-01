@@ -16,7 +16,7 @@ func TestRules(t *testing.T) {
 		{"Ruf an: +49 170 1234567 oder 030/12345678", "Ruf an: [PHONE_1] oder [PHONE_2]"},
 		{"IBAN DE89 3704 0044 0532 0130 00 überweisen", "IBAN [IBAN_1] überweisen"},
 		{"Karte 4111 1111 1111 1111 und 4111 1111 1111 1112", "Karte [CARD_1] und 4111 1111 1111 1112"},
-		{"Server 192.168.101.94 und 2a03:4000:f:15bd::1, lokal 127.0.0.1", "Server [IP_1] und [IP_2], lokal 127.0.0.1"},
+		{"Server 192.168.1.94 und 2a03:4000:f:15bd::1, lokal 127.0.0.1", "Server [IP_1] und [IP_2], lokal 127.0.0.1"},
 		{"git clone https://max:geheim@git.example.org/repo.git", "git clone [URL_1]"},
 		{"Termin am 2026-11-23, Version 1.27.2, Port 4711", "Termin am 2026-11-23, Version 1.27.2, Port 4711"},
 	} {

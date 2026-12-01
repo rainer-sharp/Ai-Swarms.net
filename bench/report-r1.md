@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/report-r1.md)
 
-Run of 17 Oct 2026, 17:39–21:28, on the test setup from [`spec/benchmark.md`](../spec/benchmark.md) (coordinator VM, vLLM on `.94`, llama.cpp and Ollama on `.95`). Task set `tasks-r1.jsonl` (SHA-256 `ad80b86d…2cc841`), plan `plan-r1.yaml`, raw data `results-r1.jsonl` (800 results, 1 error).
+Run of 17 Oct 2026, 17:39–21:28, on the test setup from [`spec/benchmark.md`](../spec/benchmark.md) (coordinator VM, vLLM on `host-a`, llama.cpp and Ollama on `host-b`). Task set `tasks-r1.jsonl` (SHA-256 `ad80b86d…2cc841`), plan `plan-r1.yaml`, raw data `results-r1.jsonl` (800 results, 1 error).
 
 Generated with `./swarmainet bench report bench/results-r1.jsonl` (the program writes the report in German; the tables below are translated); the reference is `einzel-flash`. Run names are IDs from the plan (`einzel` = single model, `schwarm` = swarm).
 

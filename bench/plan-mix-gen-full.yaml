@@ -6,9 +6,9 @@
 # llama-swap) und lässt den Planer dafür eine Teilaufgabe image.generate
 # anlegen. Ein Bildmodell als Prüfer (judge) entscheidet, ob ein erzeugtes
 # Bild die Kriterien erfüllt.
-#   192.168.101.94  vLLM       Qwen3.8 Flash (versteht Bilder; Generalist und Prüfer)
-#   192.168.101.95  llama.cpp  Qwen3.8-27B Q4
-#                   llama-swap z-image-turbo (:8020), angeboten vom Knoten auf .94
+#   host-a          vLLM       Qwen3.8 Flash (versteht Bilder; Generalist und Prüfer)
+#   host-b          llama.cpp  Qwen3.8-27B Q4
+#                   llama-swap z-image-turbo (:8020), angeboten vom Knoten auf host-a
 #                              (Backend "llama-swap", skills: [image.generate])
 #                   Ollama     Spezialisten (siehe plan-mix.yaml)
 # Start:      ./swarmainet bench run bench/plan-mix-gen-full.yaml
@@ -19,18 +19,18 @@ tasks_sha256: caf668167680bf0cb745bd9b92b2dc268bd4a92b5814030afa7038d96cad085b
 out: bench/results-mix-gen-full.jsonl
 max_tokens: 32768
 judge:
-  url: http://192.168.101.94:8000/v1
+  url: http://host-a:8000/v1
   model: nvidia/Qwen3.8-Flash-Next-FP4-Local
 
 runs:
   # B: Generalisten (können kein Bild erzeugen)
   - name: generalist-qwen27b
     mode: direct
-    url: http://192.168.101.95:8080/v1
+    url: http://host-b:8080/v1
     model: unsloth/Qwen3.8-27B-GGUF:Q4_K_XL
   - name: generalist-flash
     mode: direct
-    url: http://192.168.101.94:8000/v1
+    url: http://host-a:8000/v1
     model: nvidia/Qwen3.8-Flash-Next-FP4-Local
 
   # A: das Team mit Bildmodell
@@ -41,7 +41,7 @@ runs:
     agents: ["ollama/qwen2.5-coder:7b", "ollama/llama3.1:8b", "ollama/mathstral:7b", "llama-swap/z-image-turbo"]
   # A mit Flash als Planer und Synthese: kleine Spezialisten unter einem
   # starken Koordinator. Flash ist hier der einzige Agent mit general und
-  # übernimmt deshalb Planer und Synthese; es läuft auf .94, .95 bleibt frei
+  # übernimmt deshalb Planer und Synthese; es läuft auf host-a, host-b bleibt frei
   # für Spezialisten und Bildmodell (das 27B passt nicht zusätzlich in den
   # Speicher).
   - name: team-decompose-flash

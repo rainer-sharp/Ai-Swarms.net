@@ -7,7 +7,7 @@ Tasks and run plans for the benchmark from [`spec/benchmark.md`](../spec/benchma
 | File | Contents |
 |---|---|
 | `tasks-r1.jsonl` | Round 1: 40 code tasks (HumanEval/0, /4, … /156) and 40 maths tasks (GSM8K test 0, 33, … 1287) |
-| `plan-r1.yaml` | Runs for the test setup (vLLM on `.94`, llama.cpp and Ollama on `.95`) |
+| `plan-r1.yaml` | Runs for the test setup (vLLM on `host-a`, llama.cpp and Ollama on `host-b`) |
 | `results-r1.jsonl` | Results, one line per run and task (created during the run) |
 | `report-r1.md` | Report and assessment of round 1 (17 Oct 2026) |
 | `tasks-mix-draft.jsonl` | Draft for hypothesis 2 (team of small specialists): 10 mixed tasks with 3 parts each ([format](../spec/benchmark.md#mixed-task-set-hypothesis-2)) |
@@ -31,6 +31,8 @@ Tasks and run plans for the benchmark from [`spec/benchmark.md`](../spec/benchma
 - The run is **resumable**: existing results are skipped. `-retry-errors` re-runs tasks that failed, `-only run1,run2` restricts to individual runs.
 - If the SHA-256 of the task set does not match `tasks_sha256` in the plan, `bench run` refuses to run (commit-reveal).
 - Swarm runs need a running node on the VM and the peers with the models named in `agents`.
+- The plans call the two compute servers of the test setup `host-a` (vLLM) and `host-b` (llama.cpp, Ollama, llama-swap). Map these names to your servers in `/etc/hosts` or replace them in a copy of the plan.
+- `timeout_s` per run limits a single request (default 600 s for `direct`, 1800 s for `swarm`). For `decompose`, the node's `tasks.decompose_deadline_s` applies as well.
 
 ## Assessment
 
