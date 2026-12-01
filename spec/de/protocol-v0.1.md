@@ -66,7 +66,7 @@ Empfänger MÜSSEN verwerfen, wenn
 | `TASK_PROPOSE` | Koordinator → Anbieter | `ProposePayload` |
 | `TASK_BID` | Anbieter → Koordinator | `BidPayload` (ab Phase 3) |
 | `TASK_ACCEPT` | Anbieter → Koordinator | `subtask_id`, `lease_expiry` |
-| `TASK_REJECT` | Anbieter → Koordinator | `subtask_id`, `reason` (allgemein formuliert) |
+| `TASK_REJECT` | Anbieter → Koordinator | `subtask_id`, `reason` (allgemein formuliert), optional `detail`: der genaue Grund einer Ablehnung durch den Ressourcenmanager (z. B. RAM-Reserve, Zeitfenster), nur an vertraute Peers |
 | `TASK_PROGRESS` | Anbieter → Koordinator | Status oder Token-Stream (`ProgressPayload`, § 4.2) |
 | `TASK_RESULT` | Anbieter → Koordinator | `Result` |
 | `VERIFY_REQUEST` | Koordinator → Prüfer | ab Phase 3, bis dahin `TASK_PROPOSE` mit `role: verifier` |

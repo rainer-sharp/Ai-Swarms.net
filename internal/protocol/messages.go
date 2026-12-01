@@ -223,6 +223,10 @@ type AcceptPayload struct {
 type RejectPayload struct {
 	SubtaskID string `json:"subtask_id"`
 	Reason    string `json:"reason"`
+	// Detail: genauer Grund einer Ablehnung durch den Ressourcenmanager
+	// (z. B. RAM-Reserve, Zeitfenster); nur für vertraute Peers, Fremde
+	// erfahren ihn nicht. Optional, ältere Knoten lassen ihn weg.
+	Detail string `json:"detail,omitempty"`
 }
 
 // ReasonTokenLimit: Abbruchgrund (TASK_CANCEL), wenn das Modell max_tokens

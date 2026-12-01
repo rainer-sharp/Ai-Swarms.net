@@ -51,6 +51,7 @@ backends:
     url: http://127.0.0.1:11434/v1  # llama.cpp: http://127.0.0.1:8080/v1, LM Studio: http://127.0.0.1:1234/v1
     api_key: ""
     # timeout_s: 600                # Zeitgrenze je Aufruf; mehr für langsame Reasoning-Modelle
+    # preloaded: true               # Modelle dauerhaft geladen (vLLM): RAM-Reserve gilt nicht
     models:
       - name: qwen2.5-coder:7b
         family: qwen

@@ -166,6 +166,9 @@ func (m *Manager) cancelForeignLocked(cause error) {
 // AdmitRequest beschreibt einen fremden Auftrag.
 type AdmitRequest struct {
 	Public bool // von einem nicht vertrauten Peer
+	// Preloaded: Das Modell ist dauerhaft geladen; die RAM-Reserve schützt
+	// vor dem Nachladen und gilt dann nicht.
+	Preloaded bool
 }
 
 // Admit prüft alle Grenzen; es gilt die strengste. Bei Erfolg muss der
@@ -213,7 +216,7 @@ func (m *Manager) denyLocked(req AdmitRequest) string {
 		if lim := c.Hardware.TemperatureStopC; lim > 0 && s.GPUTempC >= lim {
 			return "gpu-temperatur zu hoch"
 		}
-		if lim := c.Hardware.RAMReserveGiB; lim > 0 && s.RAMAvailGiB >= 0 && s.RAMAvailGiB < lim {
+		if lim := c.Hardware.RAMReserveGiB; lim > 0 && !req.Preloaded && s.RAMAvailGiB >= 0 && s.RAMAvailGiB < lim {
 			return fmt.Sprintf("ram-reserve unterschritten (%.1f GiB frei)", s.RAMAvailGiB)
 		}
 	}

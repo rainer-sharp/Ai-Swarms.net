@@ -66,7 +66,7 @@ Receivers MUST discard the message if
 | `TASK_PROPOSE` | coordinator → provider | `ProposePayload` |
 | `TASK_BID` | provider → coordinator | `BidPayload` (from phase 3) |
 | `TASK_ACCEPT` | provider → coordinator | `subtask_id`, `lease_expiry` |
-| `TASK_REJECT` | provider → coordinator | `subtask_id`, `reason` (worded generally) |
+| `TASK_REJECT` | provider → coordinator | `subtask_id`, `reason` (worded generally), optionally `detail`: the exact reason of a refusal by the resource manager (e.g. RAM reserve, time window), only to trusted peers |
 | `TASK_PROGRESS` | provider → coordinator | status or token stream (`ProgressPayload`, § 4.2) |
 | `TASK_RESULT` | provider → coordinator | `Result` |
 | `VERIFY_REQUEST` | coordinator → verifier | from phase 3, until then `TASK_PROPOSE` with `role: verifier` |

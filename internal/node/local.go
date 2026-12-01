@@ -24,6 +24,9 @@ type localAgent struct {
 	model  string
 	client *backend.Client
 	offer  bool
+	// preloaded: Das Backend hält das Modell dauerhaft geladen (z. B. vLLM);
+	// ein Auftrag braucht keinen zusätzlichen RAM, die RAM-Reserve gilt nicht.
+	preloaded bool
 }
 
 // Local führt Teilaufträge auf den eigenen Backends aus.
@@ -54,10 +57,11 @@ func NewLocal(backends []config.Backend, m *rem.Manager) *Local {
 				modalities = append(modalities, "image")
 			}
 			l.agents[id] = &localAgent{
-				info:   protocol.AgentInfo{AgentID: id, ModelFamily: fam, Skills: skills, Modalities: modalities, ContextMax: md.Context, Strength: md.Strength, Tools: md.Tools},
-				model:  md.Name,
-				client: c,
-				offer:  md.Offer,
+				info:      protocol.AgentInfo{AgentID: id, ModelFamily: fam, Skills: skills, Modalities: modalities, ContextMax: md.Context, Strength: md.Strength, Tools: md.Tools},
+				model:     md.Name,
+				client:    c,
+				offer:     md.Offer,
+				preloaded: b.Preloaded,
 			}
 			l.order = append(l.order, id)
 		}
@@ -104,8 +108,9 @@ func (l *Local) Offer() []protocol.AgentInfo {
 
 func (l *Local) SlotsNow() int { return l.rem.SlotsNow() }
 
-func (l *Local) Admit(public bool) (*rem.Slot, error) {
-	return l.rem.Admit(rem.AdmitRequest{Public: public})
+func (l *Local) Admit(public bool, agentID string) (*rem.Slot, error) {
+	a := l.agents[agentID]
+	return l.rem.Admit(rem.AdmitRequest{Public: public, Preloaded: a != nil && a.preloaded})
 }
 
 // withSchema ergänzt den Schema-Hinweis. Steht schon eine System-Nachricht am

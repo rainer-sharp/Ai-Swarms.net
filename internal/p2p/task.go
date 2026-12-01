@@ -128,9 +128,10 @@ func (n *Node) handleTask(s network.Stream) {
 		_ = s.Reset()
 		return
 	}
-	reject := func(reason string) {
-		_ = n.send(s, protocol.TaskReject, env.TaskID, protocol.RejectPayload{SubtaskID: p.SubtaskID, Reason: reason})
+	rejectWith := func(reason, detail string) {
+		_ = n.send(s, protocol.TaskReject, env.TaskID, protocol.RejectPayload{SubtaskID: p.SubtaskID, Reason: reason, Detail: detail})
 	}
+	reject := func(reason string) { rejectWith(reason, "") }
 	if n.limited(from) && !n.taskLimit.allow(from, time.Now()) {
 		reject(rejectBusy) // vor jeder weiteren Prüfung, ohne Ressourcenmanager
 		return
@@ -222,11 +223,16 @@ func (n *Node) handleTask(s network.Stream) {
 			return
 		}
 	}
-	slot, err := n.opts.Provider.Admit(!trusted)
+	slot, err := n.opts.Provider.Admit(!trusted, agent.AgentID)
 	if err != nil {
-		// Der genaue Grund (Energie, Last, Zeitfenster) bleibt lokal.
+		// Den genauen Grund (Energie, Last, Zeitfenster, Speicher) erfahren
+		// nur vertraute Peers; für Fremde bleibt er lokal.
 		slog.Info("teilauftrag abgelehnt", "peer", from, "grund", err)
-		reject(rejectNoCapacity)
+		detail := ""
+		if trusted {
+			detail = strings.TrimPrefix(err.Error(), "abgelehnt: ")
+		}
+		rejectWith(rejectNoCapacity, detail)
 		return
 	}
 	defer slot.Release()
@@ -457,9 +463,13 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 		case protocol.TaskReject:
 			var r protocol.RejectPayload
 			_ = env.Decode(&r)
+			reason := r.Reason
+			if r.Detail != "" {
+				reason += " (" + r.Detail + ")"
+			}
 			if r.Reason == rejectNoCapacity || r.Reason == rejectBusy {
 				// ausgelastet: der Orchestrator wartet und versucht es erneut
-				return protocol.Result{}, fmt.Errorf("%w: %s: %w", ErrRejected, r.Reason, orchestrator.ErrBusy)
+				return protocol.Result{}, fmt.Errorf("%w: %s: %w", ErrRejected, reason, orchestrator.ErrBusy)
 			}
 			return protocol.Result{}, fmt.Errorf("%w: %s", ErrRejected, r.Reason)
 		case protocol.TaskAccept:

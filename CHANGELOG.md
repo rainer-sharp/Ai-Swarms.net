@@ -9,6 +9,8 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 ### Added
 
 - **Time limits for slow models:** `timeout_s` per backend sets the time limit of a single call (default 600 s as before); `tasks.decompose_deadline_s` gives tasks with `decompose` their own deadline (default 900 s instead of 300 s), because planner, subtasks and synthesis run one after another. `swarmainet bench` accepts `timeout_s` per run. ([configuration](docs/configuration.md))
+- **`preloaded` per backend:** for servers that keep their models loaded (e.g. vLLM), the RAM reserve (`ram_reserve_gib`) no longer blocks tasks; it protects against loading a model, which does not happen there. On machines with unified memory, the loaded model otherwise eats into the reserve. ([configuration](docs/configuration.md))
+- **Reason of a refusal for trusted peers:** if a provider's resource manager refuses a subtask, a trusted requester now learns why (new optional field `detail` in `TASK_REJECT`, e.g. “ram-reserve unterschritten”); strangers still only see “keine kapazität”. ([protocol](spec/protocol-v0.1.md) § 4)
 
 ### Changed
 

@@ -311,8 +311,12 @@ type Backend struct {
 	APIKey string `yaml:"api_key"`
 	// TimeoutS: Zeitgrenze eines einzelnen Aufrufs dieses Backends in
 	// Sekunden; 0: 600. Langsame Reasoning-Modelle brauchen mehr.
-	TimeoutS int     `yaml:"timeout_s"`
-	Models   []Model `yaml:"models"`
+	TimeoutS int `yaml:"timeout_s"`
+	// Preloaded: Der Server hält seine Modelle dauerhaft geladen (vLLM,
+	// llama.cpp mit festem Modell); die RAM-Reserve (ram_reserve_gib) gilt
+	// für Aufträge an diese Modelle nicht, weil kein Nachladen droht.
+	Preloaded bool    `yaml:"preloaded"`
+	Models    []Model `yaml:"models"`
 }
 
 type Model struct {

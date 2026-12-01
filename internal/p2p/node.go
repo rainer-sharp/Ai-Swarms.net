@@ -59,7 +59,8 @@ const (
 type Provider interface {
 	Offer() []protocol.AgentInfo
 	SlotsNow() int
-	Admit(public bool) (*rem.Slot, error)
+	// Admit: Ressourcenmanager für einen fremden Teilauftrag an agentID.
+	Admit(public bool, agentID string) (*rem.Slot, error)
 	RunLocal(ctx context.Context, agentID string, t orchestrator.Task) (protocol.Result, error)
 }
 
