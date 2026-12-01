@@ -53,6 +53,27 @@ Budget = GPU-Sekunden und Tokens über alle beteiligten Modelle. Ein Einzelmodel
 
 **Stand (Probelauf, 29.11.2026):** Bei Text, Code und Rechnen mit vier Spezialisten von 4B bis 8B Parametern verfehlt: Das Team löste 0 bis 3 von 10 Aufgaben, Qwen 27B 7 ([Bericht](../../bench/de/report-mix-probe.md)). Abdeckung (Lauf vom 29.11.2026, 6 Aufgaben mit einem zu erzeugenden Bild): Ein Team aus Qwen3.8 Flash als Koordinator, zwei kleinen Spezialisten und einem Bildmodell löste 6 von 6, keiner der Generalisten eine (McNemar p = 0,031); mit `llama3.1:8b` als Koordinator 1 von 6 ([Bericht](../../bench/de/report-mix-gen.md)). Volle Messung (29.11.2026, 30 Aufgaben mit schwereren Teilen): Mit Flash als Koordinator 27 von 30, keiner der Generalisten eine (+90 Prozentpunkte [+77; +100], McNemar p = 1,5 · 10⁻⁸; drei Aufgaben an der Frist des Knotens abgebrochen), mit `llama3.1:8b` 2 von 30 ([Bericht](../../bench/de/report-mix-gen-full.md)). Die Abdeckung ist damit für die Form „starker Koordinator plus Spezialisten“ gezeigt; für ein Team nur aus *kleinen* Modellen ist Hypothese 2 nicht erfüllt, weil der Koordinator kein kleines Modell ist.
 
+## Verfügbarkeit: Ausweichen zwischen Anbietern
+
+Kein Gate von Phase 3, aber eine Aussage der [README](../../de/README.md#warum-ein-schwarm): Mit mehreren Anbietern derselben Fähigkeit bleibt der Schwarm verfügbar, wenn einzelne Anbieter ausfallen.
+
+**Behauptung:** Ist jeder von *k* Anbietern einer Fähigkeit einen Anteil *u* der Zeit nicht verfügbar, unabhängig von den anderen, beantwortet der Schwarm mindestens den Anteil 1 − *u*<sup>*k*</sup> der Anfragen – die Grenze, die Redundanz zulässt –, während ein einzelner Anbieter (*k* = 1) nur etwa 1 − *u* beantwortet. Ein Anbieter, der zurückkommt, wird innerhalb von 30 Sekunden wieder genutzt.
+
+**Ausfälle,** nach einem festen Plan mit Startwert über den Lauf verteilt: Knoten weg (Absturz oder Beenden, danach Neustart), Absage durch den Ressourcenmanager, Fehler des Backends sowie Abstürze während eines laufenden Auftrags, die von selbst vorkommen, wenn ein Knoten während einer Anfrage wegfällt.
+
+**Aufbauten:** *k* = 1, 2 und 3 Anbieter desselben Modells, ein Koordinator ohne eigenes Modell, *u* = 0,2, Anfragen mit Frist.
+
+| Stufe | Knoten und Modelle | Anfragen je Aufbau |
+|---|---|---|
+| Simulation | Knoten in einem Prozess, Test-Backends mit fester Latenz; reproduzierbar, in CI wiederholbar | ≥ 300 |
+| Hardware | zusätzliche Knoten-Instanzen auf einem Rechner, alle mit demselben echten Modell; Ausfälle per `kill -9`, `SIGTERM`, Pause und gesperrtem Backend | ≥ 100 |
+
+**Kennzahlen:** Anteil beantworteter Anfragen mit Wilson-95-%-Intervall; Latenz (Median, 95. Perzentil) mit und ohne Ausweichen; fehlgeschlagene Versuche je Anfrage; Zeit, bis ein neu gestarteter Anbieter wieder genutzt wird.
+
+**Kriterium:** erfüllt, wenn für *k* = 2 und 3 die Untergrenze des 95-%-Intervalls des beantworteten Anteils höchstens 2 Prozentpunkte unter 1 − *u*<sup>*k*</sup> liegt (96 % und 99,2 % bei *u* = 0,2) und jeder neu gestartete Anbieter innerhalb von 30 Sekunden wieder genutzt wird.
+
+**Stand (1.12.2026):** Simulation erfüllt (96,6 % [95,1; 97,7] mit zwei, 99,2 % [98,4; 99,7] mit drei Anbietern, wieder genutzt nach höchstens 0,3 s). Hardware auf einem Rechner mit Qwen3.8 Flash in der festgelegten Form verfehlt (92,7 % und 98,0 %), weil der kurze Plan öfter als geplant alle Anbieter zugleich ausfallen ließ; solange mindestens einer verfügbar war, wurden 98,6 % und 99,3 % beantwortet, wieder genutzt nach höchstens 3,1 s ([Bericht](../../bench/de/report-failover.md)).
+
 ## Kennzahlen
 
 | Kennzahl | Vergleich | Quelle im Knoten |

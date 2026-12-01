@@ -53,6 +53,27 @@ Budget = GPU seconds and tokens across all participating models. A single model 
 
 **Status (probe run, 29 Nov 2026):** for text, code and calculation missed with four specialists of 4B to 8B parameters: the team solved 0 to 3 of 10 tasks, Qwen 27B 7 ([report](../bench/report-mix-probe.md)). Coverage (run of 29 Nov 2026, 6 tasks with an image to generate): a team of Qwen3.8 Flash as coordinator, two small specialists and an image model solved 6 of 6, neither generalist one (McNemar p = 0.031); with `llama3.1:8b` as coordinator 1 of 6 ([report](../bench/report-mix-gen.md)). Full measurement (29 Nov 2026, 30 tasks with harder parts): with Flash as coordinator 27 of 30, neither generalist one (+90 percentage points [+77; +100], McNemar p = 1.5 · 10⁻⁸; three tasks aborted at the node’s deadline), with `llama3.1:8b` 2 of 30 ([report](../bench/report-mix-gen-full.md)). Coverage is thus shown for the form “strong coordinator plus specialists”; for a team of *small* models only, hypothesis 2 is not fulfilled, because the coordinator is not a small model.
 
+## Availability: failover between providers
+
+Not a gate of phase 3, but a claim of the [README](../README.md#why-a-swarm): with several providers of the same ability, the swarm stays available when single providers fail.
+
+**Claim:** if each of *k* providers of an ability is unavailable a share *u* of the time, independently of the others, the swarm answers at least the share 1 − *u*<sup>*k*</sup> of the requests – the limit that redundancy allows – while a single provider (*k* = 1) answers only about 1 − *u*. A provider that comes back is used again within 30 seconds.
+
+**Outages,** spread over the run by a fixed, seeded schedule: node down (crash or stop, then restart), refusal by the resource manager, backend error, and crashes while a task is running, which occur on their own when a node goes down during a request.
+
+**Setups:** *k* = 1, 2 and 3 providers of the same model, a coordinator without a model of its own, *u* = 0.2, requests with a deadline.
+
+| Stage | Nodes and models | Requests per setup |
+|---|---|---|
+| Simulation | nodes in one process, test backends with a fixed latency; reproducible, repeatable in CI | ≥ 300 |
+| Hardware | additional node instances on one machine, all with the same real model; outages by `kill -9`, `SIGTERM`, pause and a blocked backend | ≥ 100 |
+
+**Metrics:** share of answered requests with a Wilson 95 % interval; latency (median, 95th percentile) with and without failover; failed attempts per request; time until a restarted provider is used again.
+
+**Criterion:** met if, for *k* = 2 and 3, the lower bound of the 95 % interval of the answered share is at most 2 percentage points below 1 − *u*<sup>*k*</sup> (96 % and 99.2 % for *u* = 0.2), and every restarted provider is used again within 30 seconds.
+
+**Status (1 Dec 2026):** simulation met (96.6 % [95.1; 97.7] with two, 99.2 % [98.4; 99.7] with three providers, back in use after at most 0.3 s). Hardware on one machine with Qwen3.8 Flash missed as formulated (92.7 % and 98.0 %), because the short schedule left all providers down at once more often than planned; while at least one was available, 98.6 % and 99.3 % were answered, back in use after at most 3.1 s ([report](../bench/report-failover.md)).
+
 ## Metrics
 
 | Metric | Comparison | Source in the node |
