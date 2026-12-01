@@ -62,6 +62,16 @@ type Run struct {
 	Agents  []string `yaml:"agents"`
 	// Kinds begrenzt den Lauf auf Aufgabenarten (leer: alle).
 	Kinds []string `yaml:"kinds"`
+	// TimeoutS: Zeitgrenze einer Anfrage in Sekunden; 0: 600 bei direct,
+	// 1800 bei swarm.
+	TimeoutS int `yaml:"timeout_s"`
+}
+
+func (r Run) timeout(def time.Duration) time.Duration {
+	if r.TimeoutS > 0 {
+		return time.Duration(r.TimeoutS) * time.Second
+	}
+	return def
 }
 
 // Result ist eine Zeile in der Ergebnisdatei.
@@ -331,7 +341,7 @@ func solved(ctx context.Context, t Task, answer string, res *Result, judge *Judg
 }
 
 func directChat(ctx context.Context, p Plan, run Run, t Task) (string, int, int, error) {
-	c := backend.New(run.URL, run.APIKey)
+	c := backend.NewWithTimeout(run.URL, run.APIKey, run.timeout(backend.DefaultTimeout))
 	r, err := c.Chat(ctx, backend.ChatRequest{Model: run.Model, MaxTokens: p.MaxTokens,
 		Messages: []protocol.ChatMessage{{Role: "user", Content: t.Prompt, Images: t.Images}}})
 	return r.Content, r.PromptTokens, r.CompletionTokens, err
@@ -428,7 +438,7 @@ func swarmTask(ctx context.Context, p Plan, run Run, t Task, res *Result) {
 		req.Header.Set("X-SwarmAiNet-Agents", strings.Join(run.Agents, ","))
 	}
 	req.Header.Set("X-SwarmAiNet-Trace", "1")
-	resp, err := (&http.Client{Timeout: 30 * time.Minute}).Do(req)
+	resp, err := (&http.Client{Timeout: run.timeout(30 * time.Minute)}).Do(req)
 	if err != nil {
 		res.Error = err.Error()
 		return

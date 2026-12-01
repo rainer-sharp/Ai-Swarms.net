@@ -147,7 +147,7 @@ Koordinator                         Anbieter
                ◀───────────────────  TASK_RECEIPT (beidseitig)
 ```
 
-Bricht der Koordinator ab, sendet er `TASK_CANCEL` und setzt den Stream zurück; der Anbieter bricht die Inferenz ab. Endet der Stream vor dem Ergebnis, gilt der Teilauftrag als abgebrochen.
+Die Zusage (`lease_expiry`) läuft bis zur Deadline des Teilauftrags, für andere Peers höchstens 5 Minuten, für vertraute Peers höchstens 30 Minuten (langsame Reasoning-Modelle, `decompose`); ohne Deadline 5 Minuten. Bricht der Koordinator ab, sendet er `TASK_CANCEL` und setzt den Stream zurück; der Anbieter bricht die Inferenz ab. Endet der Stream vor dem Ergebnis, gilt der Teilauftrag als abgebrochen.
 
 ## 6. Zustände
 

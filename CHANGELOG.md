@@ -6,6 +6,14 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Added
+
+- **Time limits for slow models:** `timeout_s` per backend sets the time limit of a single call (default 600 s as before); `tasks.decompose_deadline_s` gives tasks with `decompose` their own deadline (default 900 s instead of 300 s), because planner, subtasks and synthesis run one after another. `swarmainet bench` accepts `timeout_s` per run. ([configuration](docs/configuration.md))
+
+### Changed
+
+- A provider now keeps a subtask of a trusted peer running until its deadline, at most 30 minutes; previously every subtask ended after 5 minutes. For other peers it stays at 5 minutes. ([protocol](spec/protocol-v0.1.md) § 5)
+
 ## [0.9.0] – 2026-11-30
 
 The swarm can now generate images and use them in decomposed tasks: a model with the skill `image.generate` on any node of your own network answers `/v1/images/generations`, and `decompose` hands image parts of a task to it. With this, the second hypothesis of phase 3 was measured: a strong coordinator with small specialists and an image model on another machine solved 27 of 30 tasks that neither large generalist solved. AI-Swarms.net is now a community project under AGPL-3.0-or-later with DCO. The protocol stays at version 0.1; the new fields are optional, so nodes with 0.9.0 and 0.8.0 work together. Existing configurations keep working without changes.

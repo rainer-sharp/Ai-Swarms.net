@@ -38,7 +38,7 @@ func agentID(backendName, model string) string { return backendName + "/" + mode
 func NewLocal(backends []config.Backend, m *rem.Manager) *Local {
 	l := &Local{agents: make(map[string]*localAgent), rem: m}
 	for _, b := range backends {
-		c := backend.New(b.URL, b.APIKey)
+		c := backend.NewWithTimeout(b.URL, b.APIKey, time.Duration(b.TimeoutS)*time.Second)
 		for _, md := range b.Models {
 			id := agentID(b.Name, md.Name)
 			fam := md.Family

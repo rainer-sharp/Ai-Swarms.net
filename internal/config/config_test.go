@@ -330,3 +330,23 @@ func TestCooperationValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestTimeoutsAndDeadlines(t *testing.T) {
+	c := Default()
+	if c.Tasks.DecomposeDeadlineS != 900 {
+		t.Fatalf("decompose_deadline_s standard %d, erwartet 900", c.Tasks.DecomposeDeadlineS)
+	}
+	c.Backends[0].TimeoutS = -1
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "backends[0].timeout_s") {
+		t.Fatalf("negatives timeout_s nicht abgelehnt: %v", err)
+	}
+	c.Backends[0].TimeoutS = 1800
+	c.Tasks.DecomposeDeadlineS = -5
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "decompose_deadline_s") {
+		t.Fatalf("negative frist nicht abgelehnt: %v", err)
+	}
+	c.Tasks.DecomposeDeadlineS = 1200
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}

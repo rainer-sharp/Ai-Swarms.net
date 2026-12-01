@@ -50,6 +50,7 @@ backends:
   - name: ollama
     url: http://127.0.0.1:11434/v1  # llama.cpp: http://127.0.0.1:8080/v1, LM Studio: http://127.0.0.1:1234/v1
     api_key: ""
+    # timeout_s: 600                # Zeitgrenze je Aufruf; mehr für langsame Reasoning-Modelle
     models:
       - name: qwen2.5-coder:7b
         family: qwen
@@ -106,6 +107,7 @@ tasks:
   privacy_class: trusted            # local | trusted | reduced | public
   max_tokens: 8192                  # Reasoning-Modelle denken zuerst; der Anbieter begrenzt auf den Kontext des Modells
   deadline_s: 300
+  decompose_deadline_s: 900         # Frist für decompose (Planer, Teilaufgaben in Wellen, Synthese)
   job_deadline_s: 3600              # Frist asynchroner Aufträge (POST /v1/jobs)
   max_subtasks: 8
   # Bei privacy_class reduced für fremde Knoten immer ersetzt, zusätzlich zur

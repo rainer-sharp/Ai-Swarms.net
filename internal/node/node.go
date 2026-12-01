@@ -232,6 +232,21 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 	return n.net(a.Network).Execute(ctx, a, t)
 }
 
+// taskDeadline: Frist eines eigenen Auftrags. decompose (angefordert oder als
+// Standardmuster) bekommt decompose_deadline_s, weil Planer, Teilaufgaben in
+// Wellen und Synthese nacheinander laufen; 0 heißt jeweils ohne eigene Frist
+// bzw. wie deadline_s.
+func taskDeadline(t config.Tasks, p orchestrator.Pattern) time.Duration {
+	s := t.DeadlineS
+	if p == "" {
+		p = orchestrator.Pattern(t.Pattern)
+	}
+	if p == orchestrator.PatternDecompose && t.DecomposeDeadlineS > 0 {
+		s = t.DecomposeDeadlineS
+	}
+	return time.Duration(s) * time.Second
+}
+
 // Ask bearbeitet einen eigenen Auftrag mit den Standardgrenzen aus der Konfiguration.
 func (n *Node) Ask(ctx context.Context, req orchestrator.Request) (*orchestrator.Answer, error) {
 	a := n.Cfg.Tasks // ohne Muster wählt der Orchestrator (Regel oder Bandit)
@@ -241,8 +256,10 @@ func (n *Node) Ask(ctx context.Context, req orchestrator.Request) (*orchestrator
 	if req.Limits.MaxTokens == 0 {
 		req.Limits.MaxTokens = a.MaxTokens
 	}
-	if req.Limits.Deadline.IsZero() && a.DeadlineS > 0 {
-		req.Limits.Deadline = time.Now().Add(time.Duration(a.DeadlineS) * time.Second)
+	if req.Limits.Deadline.IsZero() {
+		if d := taskDeadline(a, req.Pattern); d > 0 {
+			req.Limits.Deadline = time.Now().Add(d)
+		}
 	}
 	if req.Limits.MaxSubtasks == 0 {
 		req.Limits.MaxSubtasks = a.MaxSubtasks

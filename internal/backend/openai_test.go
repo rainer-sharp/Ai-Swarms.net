@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 )
@@ -333,5 +334,23 @@ func TestGenerateImages(t *testing.T) {
 	defer empty.Close()
 	if _, err := New(empty.URL, "").GenerateImages(context.Background(), "m", protocol.ImageRequest{Prompt: "x"}); err == nil {
 		t.Fatal("leere antwort angenommen")
+	}
+}
+
+func TestNewWithTimeout(t *testing.T) {
+	block := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-block }))
+	defer srv.Close()
+	defer close(block)
+	c := NewWithTimeout(srv.URL, "", 100*time.Millisecond)
+	start := time.Now()
+	if _, err := c.Chat(context.Background(), ChatRequest{Model: "m"}); err == nil {
+		t.Fatal("kein fehler trotz überschrittener zeitgrenze")
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Fatalf("zeitgrenze nicht beachtet: %v", d)
+	}
+	if New(srv.URL, "").HTTP.Timeout != DefaultTimeout || NewWithTimeout(srv.URL, "", 0).HTTP.Timeout != DefaultTimeout {
+		t.Fatal("ohne eigene zeitgrenze nicht der standard")
 	}
 }

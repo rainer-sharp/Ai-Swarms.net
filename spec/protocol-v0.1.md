@@ -147,7 +147,7 @@ Coordinator                         Provider
                ◀───────────────────  TASK_RECEIPT (signed by both)
 ```
 
-If the coordinator aborts, it sends `TASK_CANCEL` and resets the stream; the provider aborts the inference. If the stream ends before the result, the subtask counts as aborted.
+The lease (`lease_expiry`) runs until the deadline of the subtask, at most 5 minutes for other peers and at most 30 minutes for trusted peers (slow reasoning models, `decompose`); without a deadline, 5 minutes. If the coordinator aborts, it sends `TASK_CANCEL` and resets the stream; the provider aborts the inference. If the stream ends before the result, the subtask counts as aborted.
 
 ## 6. States
 

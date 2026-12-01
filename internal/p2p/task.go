@@ -30,7 +30,26 @@ const (
 	handshakeTimeout = 30 * time.Second
 	receiptTimeout   = 30 * time.Second
 	defaultTaskTTL   = 5 * time.Minute
+	// maxTrustedLease: längste Laufzeit eines Teilauftrags für vertraute
+	// Peers, wenn deren Frist länger ist als defaultTaskTTL (langsame
+	// Reasoning-Modelle, decompose). Fremde bekommen höchstens defaultTaskTTL.
+	maxTrustedLease = 30 * time.Minute
 )
+
+// leaseFor: Laufzeit eines angenommenen Teilauftrags. Ohne Frist oder für
+// Fremde höchstens defaultTaskTTL; für vertraute Peers bis zur Frist des
+// Auftraggebers, höchstens maxTrustedLease.
+func leaseFor(now, deadline time.Time, trusted bool) time.Time {
+	limit := defaultTaskTTL
+	if trusted && !deadline.IsZero() {
+		limit = maxTrustedLease
+	}
+	lease := now.Add(limit)
+	if !deadline.IsZero() && deadline.Before(lease) {
+		lease = deadline
+	}
+	return lease
+}
 
 func digest(s string) string {
 	h := sha256.Sum256([]byte(s))
@@ -212,10 +231,7 @@ func (n *Node) handleTask(s network.Stream) {
 	}
 	defer slot.Release()
 
-	lease := time.Now().Add(defaultTaskTTL)
-	if !p.Limits.Deadline.IsZero() && p.Limits.Deadline.Before(lease) {
-		lease = p.Limits.Deadline
-	}
+	lease := leaseFor(time.Now(), p.Limits.Deadline, trusted)
 	if err := n.send(s, protocol.TaskAccept, env.TaskID, protocol.AcceptPayload{SubtaskID: p.SubtaskID, LeaseExpiry: lease}); err != nil {
 		return
 	}

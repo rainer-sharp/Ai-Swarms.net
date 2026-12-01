@@ -33,11 +33,22 @@ type Client struct {
 	noFormat atomic.Bool
 }
 
+// DefaultTimeout: Zeitgrenze eines Aufrufs, wenn keine eigene gesetzt ist.
+const DefaultTimeout = 10 * time.Minute
+
 func New(baseURL, apiKey string) *Client {
+	return NewWithTimeout(baseURL, apiKey, 0)
+}
+
+// NewWithTimeout: wie New mit eigener Zeitgrenze je Aufruf; 0: DefaultTimeout.
+func NewWithTimeout(baseURL, apiKey string, timeout time.Duration) *Client {
+	if timeout <= 0 {
+		timeout = DefaultTimeout
+	}
 	return &Client{
 		BaseURL: strings.TrimRight(baseURL, "/"),
 		APIKey:  apiKey,
-		HTTP:    &http.Client{Timeout: 10 * time.Minute},
+		HTTP:    &http.Client{Timeout: timeout},
 	}
 }
 

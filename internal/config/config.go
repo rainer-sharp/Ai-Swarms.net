@@ -306,10 +306,13 @@ var hostnameRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-
 var NetworkIDRe = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
 
 type Backend struct {
-	Name   string  `yaml:"name"`
-	URL    string  `yaml:"url"` // OpenAI-kompatibel, z. B. http://127.0.0.1:11434/v1
-	APIKey string  `yaml:"api_key"`
-	Models []Model `yaml:"models"`
+	Name   string `yaml:"name"`
+	URL    string `yaml:"url"` // OpenAI-kompatibel, z. B. http://127.0.0.1:11434/v1
+	APIKey string `yaml:"api_key"`
+	// TimeoutS: Zeitgrenze eines einzelnen Aufrufs dieses Backends in
+	// Sekunden; 0: 600. Langsame Reasoning-Modelle brauchen mehr.
+	TimeoutS int     `yaml:"timeout_s"`
+	Models   []Model `yaml:"models"`
 }
 
 type Model struct {
@@ -388,6 +391,9 @@ type Tasks struct {
 	PrivacyClass string `yaml:"privacy_class"`
 	MaxTokens    int    `yaml:"max_tokens"`
 	DeadlineS    int    `yaml:"deadline_s"`
+	// DecomposeDeadlineS: Frist für Aufträge mit dem Muster decompose, deren
+	// Teilaufgaben nacheinander in Wellen laufen; 0: wie DeadlineS.
+	DecomposeDeadlineS int `yaml:"decompose_deadline_s"`
 	// JobDeadlineS: Frist asynchroner Aufträge (POST /v1/jobs); 0: eine Stunde.
 	JobDeadlineS int `yaml:"job_deadline_s"`
 	MaxSubtasks  int `yaml:"max_subtasks"`
@@ -451,12 +457,13 @@ func Default() Config {
 			},
 		},
 		Tasks: Tasks{
-			Pattern:      "draft_verify_synthesize",
-			PrivacyClass: "trusted",
-			MaxTokens:    8192,
-			DeadlineS:    300,
-			JobDeadlineS: 3600,
-			MaxSubtasks:  8,
+			Pattern:            "draft_verify_synthesize",
+			PrivacyClass:       "trusted",
+			MaxTokens:          8192,
+			DeadlineS:          300,
+			DecomposeDeadlineS: 900,
+			JobDeadlineS:       3600,
+			MaxSubtasks:        8,
 		},
 		Cooperation: Cooperation{Selection: "rules", Exploration: 0.05},
 	}
@@ -546,6 +553,9 @@ func (c Config) Validate() error {
 		return fmt.Errorf("gateway %q: verwaltungsport darf nur auf localhost lauschen", c.Node.Gateway)
 	}
 	for i, b := range c.Backends {
+		if b.TimeoutS < 0 {
+			return fmt.Errorf("backends[%d].timeout_s %d: erlaubt sind 0 (standard) oder mehr", i, b.TimeoutS)
+		}
 		for j, m := range b.Models {
 			if m.Strength < 0 || m.Strength > 10 {
 				return fmt.Errorf("backends[%d].models[%d].strength %d: erlaubt sind 0 (unbekannt) bis 10", i, j, m.Strength)
@@ -554,6 +564,9 @@ func (c Config) Validate() error {
 	}
 	if err := c.validateNetworks(); err != nil {
 		return err
+	}
+	if c.Tasks.DeadlineS < 0 || c.Tasks.DecomposeDeadlineS < 0 || c.Tasks.JobDeadlineS < 0 {
+		return fmt.Errorf("tasks: fristen (deadline_s, decompose_deadline_s, job_deadline_s) dürfen nicht negativ sein")
 	}
 	if c.Resources.Hardware.MaxParallelJobs < 0 {
 		return fmt.Errorf("max_parallel_jobs < 0")
