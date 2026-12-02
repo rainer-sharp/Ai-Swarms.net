@@ -692,7 +692,7 @@ func imageReadPrompt(msgs []protocol.ChatMessage) []protocol.ChatMessage {
 // erfassen und ersetzt die Bilder im Gespräch durch diesen Text (als Daten
 // begrenzt). Danach gilt der Auftrag als Auftrag ohne Bilder.
 func (r *run) readImages(ctx context.Context) error {
-	readers := r.rank("general", true, false, nil) // r.images: nur Agenten mit Bildern
+	readers := r.rank("general", true, false, nil, nil) // r.images: nur Agenten mit Bildern
 	res, _, err := r.exec(ctx, protocol.RoleSpecialist, readers, imageReadPrompt, "", out{label: "Bildinhalt"})
 	if err != nil {
 		return err

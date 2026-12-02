@@ -667,6 +667,54 @@ func TestUnavailableRetry(t *testing.T) {
 	}
 }
 
+// TestCastByProfile: Mit Cast entscheidet unter gleich geeigneten Agenten die
+// Ziehung aus dem Profil, für Ersteller und Prüfer getrennt; ausgelastete
+// Agenten bleiben hinten, und die Eignung für die Fähigkeit geht vor.
+func TestCastByProfile(t *testing.T) {
+	dir := staticDir{
+		{ID: "a", PeerID: "p1", Trusted: true, Family: "qwen", Skills: []string{"code.python"}, Strength: 9},
+		{ID: "b", PeerID: "p2", Trusted: true, Family: "qwen", Skills: []string{"code.python"}, Strength: 3},
+		{ID: "g", PeerID: "p3", Trusted: true, Family: "llama", Skills: []string{"general"}, Strength: 9},
+		{ID: "v1", PeerID: "p4", Trusted: true, Family: "gemma", Skills: []string{"code.review", "code.python"}, Strength: 9},
+		{ID: "v2", PeerID: "p5", Trusted: true, Family: "mistral", Skills: []string{"code.review", "code.python"}, Strength: 2},
+	}
+	creator := map[string]float64{"a": 1400, "b": 1700, "g": 2000, "v1": 1000, "v2": 1000}
+	verifier := map[string]float64{"v1": 0.3, "v2": 0.9, "a": 0.1, "b": 0.1, "g": 0.1}
+	o := &Orchestrator{Dir: dir, Cast: func(a Agent, _ string, v bool) float64 {
+		if v {
+			return verifier[a.ID]
+		}
+		return creator[a.ID]
+	}}
+	r := &run{o: o, req: Request{Skill: "code.python", Privacy: protocol.PrivacyTrusted}}
+	ids := func(as []Agent) string {
+		var out []string
+		for _, a := range as {
+			out = append(out, a.ID)
+		}
+		return strings.Join(out, ",")
+	}
+	// Ersteller: unter den exakt Geeigneten (a, b, v1, v2) nach Ziehung,
+	// der Generalist g trotz höchster Ziehung erst danach.
+	if got := ids(r.candidates("code.python", false, nil)); got != "b,a,v1,v2,g" {
+		t.Fatalf("ersteller: %s", got)
+	}
+	// Prüfer nach Prüferbewertung, nicht nach Stärke.
+	if got := ids(r.verifierCandidates(func(a Agent) bool { return a.Family == "qwen" })); got != "v2,v1,g" {
+		t.Fatalf("prüfer: %s", got)
+	}
+	// Ausgelastet bleibt hinten, auch mit der besten Ziehung.
+	dir[1].Busy = true
+	if got := ids(r.candidates("code.python", false, nil)); got != "a,v1,v2,b,g" {
+		t.Fatalf("ersteller mit ausgelastetem b: %s", got)
+	}
+	// Ohne Cast gelten die Regeln: Prüfer nach Stärke.
+	r.o = &Orchestrator{Dir: dir}
+	if got := ids(r.verifierCandidates(func(a Agent) bool { return a.Family == "qwen" })); got != "v1,v2,g" {
+		t.Fatalf("prüfer ohne profil: %s", got)
+	}
+}
+
 // TestToolsOnlyCapableSingle: Mit Werkzeugen gilt das Muster single, und nur
 // werkzeugfähige Agenten kommen in Frage.
 func TestToolsOnlyCapableSingle(t *testing.T) {

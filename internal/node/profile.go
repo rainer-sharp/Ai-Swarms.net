@@ -10,7 +10,8 @@ import (
 )
 
 // recordProfile übergibt einen abgeschlossenen Auftrag an das Kompetenzprofil
-// (spec/cooperation.md § 2). Die Auswahl der Agenten nutzt es noch nicht.
+// (spec/cooperation.md § 2). Mit cooperation.selection: bandit besetzt der
+// Orchestrator die Rollen danach (cast).
 func (n *Node) recordProfile(ans *orchestrator.Answer) {
 	if n.Profile == nil || ans == nil {
 		return
@@ -39,6 +40,16 @@ func (n *Node) rate(a orchestrator.Agent, skill string) (float64, bool) {
 		return 0, false
 	}
 	return n.Profile.Rating(profile.AgentKey(a.PeerID, a.ID), skill)
+}
+
+// cast: Ziehung aus dem Kompetenzprofil für die Besetzung einer Rolle,
+// als Ersteller (Glicko-2-Bewertung) oder als Prüfer (Trefferquote).
+func (n *Node) cast(a orchestrator.Agent, skill string, verifier bool) float64 {
+	key := profile.AgentKey(a.PeerID, a.ID)
+	if verifier {
+		return n.Profile.SampleVerifier(key, skill, a.Strength, nil)
+	}
+	return n.Profile.SampleCreator(key, skill, a.Strength, nil)
 }
 
 // selection: Einstellungen für Bandit und Regler aus cooperation.

@@ -167,6 +167,8 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 	if cfg.Cooperation.Selection == "bandit" {
 		// Regler wirken nur mit dem Bandit (spec/cooperation.md § 4).
 		n.Orch.Choose, n.Orch.Theta = n.choose, n.Profile.Theta
+		// Rollen nach Kompetenzprofil besetzen (spec/cooperation.md § 3.1).
+		n.Orch.Cast = n.cast
 	}
 	return n, nil
 }

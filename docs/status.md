@@ -42,7 +42,7 @@ Hypothesis 2 (team of small specialists), probe run of 29 Nov 2026 ([report](../
 
 **Collaboration of the models**
 
-- The router is a keyword heuristic, not a model. The competence profile rates agents, but agent selection does not use it yet; the bandit (opt-in) only chooses the pattern.
+- The router is a keyword heuristic, not a model. With `cooperation.selection: bandit` (opt-in), the bandit chooses the pattern and the competence profile casts creators and verifiers; planner and synthesis still go to the strongest model, and without the opt-in fixed rules apply.
 - Privacy class `reduced` shortens and pseudonymises for foreign nodes, but both are done by a model: shortening can lose something needed, and recognising names is not complete. Tested on hardware with two nodes on one computer (history with nine personal details, none reached the foreign node); not yet across sites with foreign nodes on other hardware.
 - Streaming shows the answer live only where no further review follows; with review, the draft streams into the thinking phase.
 - Images in requests only as embedded data URLs and only to models with `vision: true`; tested on hardware with a foreign node and Qwen3.8-Flash. Audio only as a transcription (`/v1/audio/transcriptions`, only up to `trusted`); the gateway splits long recordings into overlapping pieces with `ffmpeg`. Tested on hardware: a 57-minute recording in a single request, seven pieces from the VM via a node with Nemotron-Transcribe in 143 s, without doubled or lost words at the seams. The pieces run in parallel, but the gain depends on how many providers are free; with only one model, they run one after another.

@@ -246,6 +246,12 @@ type Orchestrator struct {
 	// Rate liefert die gemessene Bewertung eines Agenten in einer Fähigkeit
 	// (Kompetenzprofil); ok=false, wenn noch keine vorliegt.
 	Rate func(a Agent, skill string) (r float64, ok bool)
+	// Cast besetzt Rollen nach Kompetenzprofil (spec/cooperation.md § 3.1):
+	// eine Ziehung aus der Bewertung des Agenten als Ersteller oder, mit
+	// verifier, als Prüfer; höher ist besser. Sie entscheidet unter gleich
+	// geeigneten, nicht ausgelasteten Agenten. nil: bisherige Regeln
+	// (Ersteller nach Auslastung im Wechsel, Prüfer nach Stärke).
+	Cast func(a Agent, skill string, verifier bool) float64
 	// Theta liefert die Konfidenzschwelle der Kaskade (Regler, spec/
 	// cooperation.md § 4.1); nil oder 0: Kriterium 3 ist aus.
 	Theta func(skill string) float64
@@ -582,7 +588,15 @@ func (r *run) runPattern(ctx context.Context) error {
 
 // candidates filtert hart (Freigabeklasse) und sortiert nach Eignung.
 func (r *run) candidates(skill string, preferLocal bool, exclude func(Agent) bool) []Agent {
-	return r.rank(skill, preferLocal, true, exclude)
+	return r.rank(skill, preferLocal, true, exclude, r.cast(skill, false))
+}
+
+// cast: Ziehung je Agent für die Besetzung nach Profil; nil ohne Profil.
+func (r *run) cast(skill string, verifier bool) func(Agent) float64 {
+	if r.o.Cast == nil {
+		return nil
+	}
+	return func(a Agent) float64 { return r.o.Cast(a, skill, verifier) }
 }
 
 // coordinators: Kandidaten für Planer und Synthese (Fähigkeit general,
@@ -591,20 +605,22 @@ func (r *run) candidates(skill string, preferLocal bool, exclude func(Agent) boo
 // Modell verdirbt dort die Arbeit der anderen; bei gleicher Eignung
 // entscheidet die Stärke.
 func (r *run) coordinators() []Agent {
-	return r.rank("general", true, false, nil)
+	return r.rank("general", true, false, nil, nil)
 }
 
 // verifierCandidates sortiert Prüfer ohne Rotation: Bei gleicher Eignung
 // zählt die Modellstärke mehr als die Auslastung, denn ein schwacher Prüfer,
 // der vorschnell "ok" meldet, entwertet die Prüfung.
 func (r *run) verifierCandidates(exclude func(Agent) bool) []Agent {
-	return r.rank(r.req.Skill, false, false, exclude)
+	return r.rank(r.req.Skill, false, false, exclude, r.cast(r.req.Skill, true))
 }
 
 // rank filtert und sortiert. balance: bei Gleichstand nach Auslastung im
 // Wechsel verteilen; sonst nach Stärke, Kontextgröße, eigene vor entfernten.
-// Ausgelastete Peers kommen in beiden Fällen nach hinten.
-func (r *run) rank(skill string, preferLocal, balance bool, exclude func(Agent) bool) []Agent {
+// Ausgelastete Peers kommen in beiden Fällen nach hinten. Mit score (Profil)
+// entscheidet unter gleich geeigneten, nicht ausgelasteten Agenten die
+// Ziehung; einmal je Aufruf gezogen, damit die Reihenfolge stimmig bleibt.
+func (r *run) rank(skill string, preferLocal, balance bool, exclude func(Agent) bool, score func(Agent) float64) []Agent {
 	var out []Agent
 	for _, a := range r.o.Dir.Agents() {
 		if r.admits(a) && (exclude == nil || !exclude(a)) {
@@ -613,8 +629,12 @@ func (r *run) rank(skill string, preferLocal, balance bool, exclude func(Agent) 
 	}
 	out = fitting(out, skill)
 	loads := make(map[string]agentLoad, len(out))
+	scores := make(map[string]float64, len(out))
 	for _, a := range out {
 		loads[a.key()] = r.o.load.get(a)
+		if score != nil {
+			scores[a.key()] = score(a)
+		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		si, sj := skillScore(out[i], skill), skillScore(out[j], skill)
@@ -633,6 +653,11 @@ func (r *run) rank(skill string, preferLocal, balance bool, exclude func(Agent) 
 		li, lj := loads[out[i].key()], loads[out[j].key()]
 		if bi, bj := out[i].Busy || li.full, out[j].Busy || lj.full; bi != bj {
 			return !bi
+		}
+		if score != nil {
+			if ci, cj := scores[out[i].key()], scores[out[j].key()]; ci != cj {
+				return ci > cj
+			}
 		}
 		if !balance {
 			if out[i].Strength != out[j].Strength {
