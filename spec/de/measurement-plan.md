@@ -72,7 +72,7 @@ Kein Gate von Phase 3, aber eine Aussage der [README](../../de/README.md#warum-e
 
 **Kriterium:** erfüllt, wenn für *k* = 2 und 3 die Untergrenze des 95-%-Intervalls des beantworteten Anteils höchstens 2 Prozentpunkte unter 1 − *u*<sup>*k*</sup> liegt (96 % und 99,2 % bei *u* = 0,2) und jeder neu gestartete Anbieter innerhalb von 30 Sekunden wieder genutzt wird.
 
-**Stand (1.12.2026):** Simulation erfüllt (96,6 % [95,1; 97,7] mit zwei, 99,2 % [98,4; 99,7] mit drei Anbietern, wieder genutzt nach höchstens 0,3 s). Hardware auf einem Rechner mit Qwen3.8 Flash in der festgelegten Form verfehlt (92,7 % und 98,0 %), weil der kurze Plan öfter als geplant alle Anbieter zugleich ausfallen ließ; solange mindestens einer verfügbar war, wurden 98,6 % und 99,3 % beantwortet, wieder genutzt nach höchstens 3,1 s ([Bericht](../../bench/de/report-failover.md)).
+**Stand (1.12.2026):** Simulation erfüllt (96,6 % [95,1; 97,7] mit zwei, 99,2 % [98,4; 99,7] mit drei Anbietern, wieder genutzt nach höchstens 0,3 s). Hardware auf einem Rechner mit Qwen3.8 Flash in der festgelegten Form verfehlt (92,7 % und 98,0 %), weil der kurze Plan öfter als geplant alle Anbieter zugleich ausfallen ließ; solange mindestens einer verfügbar war, wurden 98,6 % und 99,3 % beantwortet, wieder genutzt nach höchstens 3,1 s ([Bericht](../../bench/de/report-failover.md)). Seit der Koordinator auch bei nur vorübergehend weggefallenen Anbietern erneut versucht, ist das Kriterium in beiden Stufen erfüllt: Simulation 99,8 % und 100 %, Hardware 100 % mit zwei und drei Anbietern.
 
 ## Kennzahlen
 

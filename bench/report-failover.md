@@ -38,6 +38,23 @@
 
 **Hardware: criterion missed as formulated.** The lower bounds (87.3 % and 94.3 %) lie further below the target. The cause is the short run, not the failover: the schedule left all providers down at once more often than planned, and when at least one was available the swarm answered 98.6 % and 99.3 %. The rejoin criterion (30 s) is met with at most 3.1 s.
 
-The claim of the README is thus supported: **with several providers of the same ability, the swarm stays available as far as redundancy allows.** It does not make a single provider more reliable.
+The claim of the README is thus supported: **with several providers of the same ability, the swarm stays available as far as redundancy allows.** It does not make a single provider more reliable. After the improvement described below, the swarm also bridges short outages by waiting, and redundancy keeps the answers fast.
 
-**Limits:** one seed, one machine for all nodes on hardware (no network between sites), a fast model with short answers; outages are independent of each other, which a power cut or a common backend would not be. A longer hardware run (e.g. 30 minutes per setup) would narrow the intervals. Two possible improvements: waiting briefly for a provider that has just gone, when it is the only one; and retrying a task whose provider failed during the run on a provider that has come back.
+**Limits:** one seed, one machine for all nodes on hardware (no network between sites), a fast model with short answers; outages are independent of each other, which a power cut or a common backend would not be. A longer hardware run (e.g. 30 minutes per setup) would narrow the intervals.
+
+## After the improvement: retry when providers are gone
+
+The run showed two gaps: with a single provider, the coordinator did not wait for one that had just gone, and a task whose provider crashed while it ran was lost if no other one was free at that moment. Since then, the coordinator also waits briefly and tries again when every candidate was only busy *or temporarily unavailable* (not reachable, connection lost during the task, backend error at the provider), for at most 30 seconds or until the deadline. Both runs were repeated unchanged (same schedule, same seed). Results: [`results-failover-sim-retry.jsonl`](results-failover-sim-retry.jsonl), [`results-failover-hw-retry.jsonl`](results-failover-hw-retry.jsonl).
+
+| Stage | *k* | Answered before | Answered after | 95 % after | Latency with an outage at the start, median / P95 (after) | Back in use (max) |
+|---|---|---|---|---|---|---|
+| Simulation (deadline 5 s) | 1 | 79.1 % | **90.4 %** | [88.1; 92.2] | 1.8 / 4.5 s | 0.1 s |
+| Simulation | 2 | 96.6 % | **99.8 %** | [99.1; 99.9] | 0.3 / 1.9 s | 0.2 s |
+| Simulation | 3 | 99.2 % | **100 %** | [99.5; 100] | 0.3 / 0.6 s | 0.3 s |
+| Hardware (deadline 60 s) | 1 | 84.0 % | **100 %** | [97.5; 100] | 10.4 / 50.2 s | 0.7 s |
+| Hardware | 2 | 92.7 % | **100 %** | [97.5; 100] | 0.7 / 9.9 s | 1.7 s |
+| Hardware | 3 | 98.0 % | **100 %** | [97.5; 100] | 0.7 / 2.5 s | 3.1 s |
+
+- **The answered share now lies above the limit 1 − *u*<sup>*k*</sup>,** because the coordinator bridges short outages within the deadline, even when all providers are down at once: with two providers in the simulation, all 24 requests that started in such a moment were answered, on hardware all 9.
+- **Redundancy now shows in the latency.** On hardware, with a deadline of 60 s, even a single provider answered every request – but during an outage the answer took 10 s in the median and up to 50 s. With two providers it took 0.7 s in the median, with three 0.7 s and at most 2.5 s in 95 % of the cases.
+- **The criterion of the measurement plan is now met in both stages:** the lower bounds (simulation 99.1 % and 99.5 %, hardware 97.5 % each) lie above the targets of 96 % and 99.2 % minus 2 percentage points, and every restarted provider was used again within 3.1 s.

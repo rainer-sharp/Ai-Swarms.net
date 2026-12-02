@@ -72,7 +72,7 @@ Not a gate of phase 3, but a claim of the [README](../README.md#why-a-swarm): wi
 
 **Criterion:** met if, for *k* = 2 and 3, the lower bound of the 95 % interval of the answered share is at most 2 percentage points below 1 − *u*<sup>*k*</sup> (96 % and 99.2 % for *u* = 0.2), and every restarted provider is used again within 30 seconds.
 
-**Status (1 Dec 2026):** simulation met (96.6 % [95.1; 97.7] with two, 99.2 % [98.4; 99.7] with three providers, back in use after at most 0.3 s). Hardware on one machine with Qwen3.8 Flash missed as formulated (92.7 % and 98.0 %), because the short schedule left all providers down at once more often than planned; while at least one was available, 98.6 % and 99.3 % were answered, back in use after at most 3.1 s ([report](../bench/report-failover.md)).
+**Status (1 Dec 2026):** simulation met (96.6 % [95.1; 97.7] with two, 99.2 % [98.4; 99.7] with three providers, back in use after at most 0.3 s). Hardware on one machine with Qwen3.8 Flash missed as formulated (92.7 % and 98.0 %), because the short schedule left all providers down at once more often than planned; while at least one was available, 98.6 % and 99.3 % were answered, back in use after at most 3.1 s ([report](../bench/report-failover.md)). Since the coordinator also retries when providers are only temporarily gone, the criterion is met in both stages: simulation 99.8 % and 100 %, hardware 100 % with two and three providers.
 
 ## Metrics
 

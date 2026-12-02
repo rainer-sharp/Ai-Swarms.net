@@ -51,7 +51,7 @@
 
 **Hardware: Kriterium in der festgelegten Form verfehlt.** Die Untergrenzen (87,3 % und 94,3 %) liegen weiter unter dem Ziel. Ursache ist der kurze Lauf, nicht das Ausweichen: Der Plan ließ öfter als geplant alle Anbieter zugleich ausfallen. Solange mindestens einer verfügbar war, beantwortete der Schwarm 98,6 % und 99,3 %. Das Kriterium der Wiederaufnahme (30 s) ist mit höchstens 3,1 s erfüllt.
 
-Die Aussage der README ist damit belegt: **Mit mehreren Anbietern derselben Fähigkeit bleibt der Schwarm so weit verfügbar, wie Redundanz es zulässt.** Einen einzelnen Anbieter macht er nicht zuverlässiger.
+Die Aussage der README ist damit belegt: **Mit mehreren Anbietern derselben Fähigkeit bleibt der Schwarm so weit verfügbar, wie Redundanz es zulässt.** Einen einzelnen Anbieter macht er nicht zuverlässiger. Nach der unten beschriebenen Verbesserung überbrückt der Schwarm kurze Ausfälle zusätzlich durch Warten, und Redundanz hält die Antworten schnell.
 
 **Grenzen:**
 - Ein Startwert.
@@ -61,6 +61,23 @@ Die Aussage der README ist damit belegt: **Mit mehreren Anbietern derselben Fäh
 
 Ein längerer Hardware-Lauf, etwa 30 Minuten je Aufbau, würde die Intervalle verengen.
 
-Zwei mögliche Verbesserungen:
-- Kurz auf einen gerade weggefallenen Anbieter warten, wenn er der einzige ist.
-- Einen Auftrag, dessen Anbieter während des Laufs ausfiel, bei einem zurückgekehrten Anbieter wiederholen.
+## Nach der Verbesserung: neuer Versuch, wenn Anbieter weg sind
+
+Der Lauf zeigte zwei Lücken:
+- Bei einem einzigen Anbieter wartete der Koordinator nicht auf einen, der gerade weggefallen war.
+- Ein Auftrag, dessen Anbieter während des Laufs abstürzte, ging verloren, wenn in dem Moment kein anderer frei war.
+
+Seitdem wartet der Koordinator auch dann kurz und versucht es erneut, wenn jeder Kandidat nur ausgelastet *oder vorübergehend nicht verfügbar* war: nicht erreichbar, Verbindung während des Auftrags verloren, Fehler des Backends beim Anbieter. Das gilt höchstens 30 Sekunden oder bis zur Frist. Beide Läufe wurden unverändert wiederholt, mit demselben Plan und demselben Startwert. Rohdaten: [`results-failover-sim-retry.jsonl`](../results-failover-sim-retry.jsonl) und [`results-failover-hw-retry.jsonl`](../results-failover-hw-retry.jsonl).
+
+| Stufe | *k* | beantwortet vorher | beantwortet nachher | 95 % nachher | Latenz mit Ausfall zu Beginn, Median / P95 (nachher) | wieder genutzt (max) |
+|---|---|---|---|---|---|---|
+| Simulation (Frist 5 s) | 1 | 79,1 % | **90,4 %** | [88,1; 92,2] | 1,8 / 4,5 s | 0,1 s |
+| Simulation | 2 | 96,6 % | **99,8 %** | [99,1; 99,9] | 0,3 / 1,9 s | 0,2 s |
+| Simulation | 3 | 99,2 % | **100 %** | [99,5; 100] | 0,3 / 0,6 s | 0,3 s |
+| Hardware (Frist 60 s) | 1 | 84,0 % | **100 %** | [97,5; 100] | 10,4 / 50,2 s | 0,7 s |
+| Hardware | 2 | 92,7 % | **100 %** | [97,5; 100] | 0,7 / 9,9 s | 1,7 s |
+| Hardware | 3 | 98,0 % | **100 %** | [97,5; 100] | 0,7 / 2,5 s | 3,1 s |
+
+- **Der beantwortete Anteil liegt jetzt über der Grenze 1 − *u*<sup>*k*</sup>.** Der Koordinator überbrückt kurze Ausfälle innerhalb der Frist, auch wenn alle Anbieter zugleich weg sind. Mit zwei Anbietern wurden in der Simulation alle 24 Anfragen beantwortet, die in einem solchen Moment begannen, auf Hardware alle 9.
+- **Redundanz zeigt sich jetzt in der Latenz.** Auf Hardware mit einer Frist von 60 s beantwortete sogar ein einzelner Anbieter jede Anfrage. Während eines Ausfalls dauerte die Antwort aber im Median 10 s und bis zu 50 s. Mit zwei Anbietern waren es im Median 0,7 s, mit drei ebenfalls 0,7 s und in 95 % der Fälle höchstens 2,5 s.
+- **Das Kriterium des Messplans ist jetzt in beiden Stufen erfüllt.** Die Untergrenzen (Simulation 99,1 % und 99,5 %, Hardware je 97,5 %) liegen über den Zielen von 96 % und 99,2 % abzüglich 2 Prozentpunkten. Jeder neu gestartete Anbieter wurde binnen 3,1 s wieder genutzt.

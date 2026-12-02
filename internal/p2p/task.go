@@ -290,7 +290,7 @@ func (n *Node) handleTask(s network.Stream) {
 	if err != nil {
 		slog.Info("teilauftrag nicht ausgeführt", "peer", from, "agent", p.AgentID, "err", err)
 		// Nur Gründe ohne Inhalte gehen an den Auftraggeber.
-		reason := "ausführung fehlgeschlagen"
+		reason := reasonExecFailed
 		switch {
 		case context.Cause(slot.Context()) != nil:
 			reason = "abbruch durch anbieter"
@@ -378,6 +378,19 @@ func (p *progress) flush() {
 
 var ErrRejected = errors.New("teilauftrag abgelehnt")
 
+// reasonExecFailed: Abbruchgrund, wenn das Backend des Anbieters scheiterte.
+const reasonExecFailed = "ausführung fehlgeschlagen"
+
+// unavailable kennzeichnet einen Ausfall des Anbieters (Verbindung, Absturz,
+// Backend) als vorübergehend, damit der Orchestrator es später erneut
+// versucht; ein Abbruch durch den Auftraggeber selbst bleibt, was er ist.
+func unavailable(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return err
+	}
+	return fmt.Errorf("%w: %w", err, orchestrator.ErrUnavailable)
+}
+
 // Absagegründe, die nur vorübergehende Auslastung bedeuten.
 const (
 	rejectNoCapacity = "keine kapazität" // Ressourcenmanager
@@ -415,7 +428,7 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 	}
 	s, err := n.newTaskStream(ctx, pid)
 	if err != nil {
-		return protocol.Result{}, err
+		return protocol.Result{}, unavailable(ctx, err)
 	}
 	defer s.Close()
 	var wmu sync.Mutex // Abbruch und Quittung können gleichzeitig schreiben wollen
@@ -442,7 +455,7 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 		Messages: t.Messages, Limits: limits, JSONSchema: t.JSONSchema,
 		Tools: t.Tools, ToolChoice: t.ToolChoice, Audio: t.Audio, ImageGen: t.ImageGen, Stream: t.OnDelta != nil, Job: t.Job,
 	}); err != nil {
-		return protocol.Result{}, err
+		return protocol.Result{}, unavailable(ctx, err)
 	}
 	in := n.incoming(s, pid)
 	state := protocol.StateOffered
@@ -454,7 +467,7 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 			return protocol.Result{}, ctx.Err()
 		}
 		if env == nil {
-			return protocol.Result{}, fmt.Errorf("verbindung zu %s beendet (zustand %s)", pid, state)
+			return protocol.Result{}, unavailable(ctx, fmt.Errorf("verbindung zu %s beendet (zustand %s)", pid, state))
 		}
 		if env.TaskID != t.TaskID {
 			return protocol.Result{}, errors.New("antwort zu fremdem auftrag")
@@ -488,6 +501,10 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 			_ = env.Decode(&c)
 			if c.Reason == protocol.ReasonTokenLimit {
 				return protocol.Result{}, fmt.Errorf("anbieter brach ab: %w", protocol.ErrTokenLimit)
+			}
+			if c.Reason == reasonExecFailed {
+				// Fehler des Backends beim Anbieter, oft vorübergehend
+				return protocol.Result{}, unavailable(ctx, fmt.Errorf("anbieter brach ab: %s", c.Reason))
 			}
 			return protocol.Result{}, fmt.Errorf("anbieter brach ab: %s", c.Reason)
 		case protocol.TaskResult:

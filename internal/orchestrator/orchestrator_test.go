@@ -592,6 +592,81 @@ func TestBusyRetry(t *testing.T) {
 	}
 }
 
+// TestUnavailableRetry: Ist kein Kandidat erreichbar (Verbindung, Absturz,
+// Backend), wartet exec kurz und versucht es erneut, ohne das Budget
+// aufzuzehren; ein Mix aus nicht erreichbar und ausgelastet zählt ebenso.
+// Endgültige Fehler werden nicht wiederholt, und das Warten endet nach
+// unavailMaxWait.
+func TestUnavailableRetry(t *testing.T) {
+	defer func(f, s, u time.Duration) { busyFirstWait, busyMaxStep, unavailMaxWait = f, s, u }(busyFirstWait, busyMaxStep, unavailMaxWait)
+	busyFirstWait, busyMaxStep, unavailMaxWait = 10*time.Millisecond, 20*time.Millisecond, 200*time.Millisecond
+	ask := func(dir Directory, ex *fakeExec) (*Answer, error) {
+		o := &Orchestrator{Dir: dir, Exec: ex}
+		return o.Run(context.Background(), Request{
+			Messages: []protocol.ChatMessage{{Role: "user", Content: "Hallo"}},
+			Pattern:  PatternSingle, Privacy: protocol.PrivacyTrusted,
+			Limits: protocol.Limits{MaxSubtasks: 2, Deadline: time.Now().Add(5 * time.Second)},
+		})
+	}
+	one := staticDir{{ID: "a", PeerID: "p1", Trusted: true, Family: "qwen", Skills: []string{"general"}}}
+
+	// Einziger Anbieter startet gerade neu: drei Fehlversuche, dann Antwort.
+	var mu sync.Mutex
+	tries := 0
+	ex := &fakeExec{fn: map[string]func(Task) (string, error){"a": func(Task) (string, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		if tries++; tries <= 3 {
+			return "", fmt.Errorf("failed to dial: %w", ErrUnavailable)
+		}
+		return "antwort", nil
+	}}}
+	ans, err := ask(one, ex)
+	if err != nil || ans.Content != "antwort" {
+		t.Fatalf("einziger anbieter nicht erneut versucht: %v", err)
+	}
+
+	// Absturz mitten im Auftrag beim einen, der andere ausgelastet: neuer Versuch.
+	two := staticDir{
+		{ID: "a", PeerID: "p1", Trusted: true, Family: "qwen", Skills: []string{"general"}},
+		{ID: "b", PeerID: "p2", Trusted: true, Family: "llama", Skills: []string{"general"}},
+	}
+	tries = 0
+	mixed := func(Task) (string, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		tries++
+		switch {
+		case tries == 1:
+			return "", fmt.Errorf("verbindung beendet (zustand RUNNING): %w", ErrUnavailable)
+		case tries == 2:
+			return "", ErrBusy
+		}
+		return "antwort", nil
+	}
+	ans, err = ask(two, &fakeExec{fn: map[string]func(Task) (string, error){"a": mixed, "b": mixed}})
+	if err != nil || ans.Content != "antwort" {
+		t.Fatalf("nach absturz und auslastung nicht erneut versucht: %v", err)
+	}
+
+	// Endgültiger Fehler: kein neuer Versuch.
+	ex = &fakeExec{fn: map[string]func(Task) (string, error){"a": func(Task) (string, error) {
+		return "", errors.New("agent beherrscht keine werkzeuge")
+	}}}
+	if _, err := ask(one, ex); err == nil || len(ex.calls) != 1 {
+		t.Fatalf("endgültiger fehler wiederholt: %v, aufrufe %v", err, ex.calls)
+	}
+
+	// Bleibt der Anbieter weg, endet das Warten nach unavailMaxWait.
+	ex = &fakeExec{fn: map[string]func(Task) (string, error){"a": func(Task) (string, error) {
+		return "", fmt.Errorf("failed to dial: %w", ErrUnavailable)
+	}}}
+	start := time.Now()
+	if _, err := ask(one, ex); !errors.Is(err, ErrUnavailable) || time.Since(start) > 2*time.Second {
+		t.Fatalf("warten nicht begrenzt: %v nach %s", err, time.Since(start))
+	}
+}
+
 // TestToolsOnlyCapableSingle: Mit Werkzeugen gilt das Muster single, und nur
 // werkzeugfähige Agenten kommen in Frage.
 func TestToolsOnlyCapableSingle(t *testing.T) {

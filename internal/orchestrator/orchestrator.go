@@ -339,12 +339,23 @@ func hasTools(req Request) bool {
 // Ratenlimit). Anders als andere Absagen lohnt hier ein späterer Versuch.
 var ErrBusy = errors.New("anbieter ausgelastet")
 
+// ErrUnavailable: Der Anbieter war vorübergehend nicht erreichbar oder fiel
+// während des Teilauftrags aus (Verbindung, Absturz, Fehler seines Backends).
+// Sind alle Kandidaten so ausgefallen oder ausgelastet, wartet exec kurz und
+// versucht es erneut – ein Knoten, der gerade neu startet, ist oft nach
+// Sekunden zurück.
+var ErrUnavailable = errors.New("anbieter nicht erreichbar")
+
 // Warten auf ausgelastete Anbieter: wachsende Abstände mit Zufall, insgesamt
 // höchstens busyMaxWait und nie über die Deadline des Auftrags hinaus.
 var (
 	busyFirstWait = time.Second
 	busyMaxStep   = 8 * time.Second
 	busyMaxWait   = 2 * time.Minute
+	// unavailMaxWait: höchstens so lange auf Anbieter warten, die nur
+	// ausgefallen sind (nicht ausgelastet); ein dauerhafter Fehler soll den
+	// Auftrag nicht lange aufhalten.
+	unavailMaxWait = 30 * time.Second
 )
 
 // maxVerifyTries begrenzt die Prüfversuche, wenn Urteile unbrauchbar sind.
@@ -750,14 +761,19 @@ func (r *run) exec(ctx context.Context, role protocol.Role, cands []Agent, msgs 
 	wait := busyFirstWait
 	for {
 		res, a, err := r.tryCandidates(ctx, role, cands, msgs, schema, o)
-		if err == nil || !errors.Is(err, ErrBusy) {
+		busy := errors.Is(err, ErrBusy)
+		if err == nil || !busy && !errors.Is(err, ErrUnavailable) {
 			return res, a, err
+		}
+		limit := busyMaxWait
+		if !busy {
+			limit = unavailMaxWait
 		}
 		pause := wait + time.Duration(mrand.Int64N(int64(wait/2)+1))
-		if d, ok := ctx.Deadline(); time.Since(start)+pause > busyMaxWait || ok && time.Until(d) < pause {
+		if d, ok := ctx.Deadline(); time.Since(start)+pause > limit || ok && time.Until(d) < pause {
 			return res, a, err
 		}
-		slog.Info("alle kandidaten ausgelastet, neuer versuch", "role", role, "in", pause.Round(100*time.Millisecond))
+		slog.Info("kein kandidat verfügbar, neuer versuch", "role", role, "ausgelastet", busy, "in", pause.Round(100*time.Millisecond))
 		select {
 		case <-ctx.Done():
 			return protocol.Result{}, Agent{}, ctx.Err()
@@ -773,6 +789,7 @@ func (r *run) exec(ctx context.Context, role protocol.Role, cands []Agent, msgs 
 func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Agent, msgs prompt, schema string, o out) (protocol.Result, Agent, error) {
 	var lastErr error
 	allBusy := true
+	allRetry := true // alle nur ausgelastet oder vorübergehend nicht erreichbar
 	for _, a := range cands {
 		if ctx.Err() != nil {
 			return protocol.Result{}, Agent{}, ctx.Err()
@@ -793,7 +810,7 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 			m, min, err := r.pseudonymizer(ctx)
 			if err != nil {
 				r.budget.give() // keine Arbeit angefallen
-				lastErr, allBusy = err, false
+				lastErr, allBusy, allRetry = err, false, false
 				continue
 			}
 			pz, conv = m, min
@@ -867,6 +884,11 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 		allBusy = false
 		step := Step{Role: role, AgentID: a.ID, PeerID: a.PeerID, Family: a.Family, DurationMs: time.Since(start).Milliseconds()}
 		if err != nil {
+			if errors.Is(err, ErrUnavailable) {
+				r.budget.give() // kein Ergebnis; der neue Versuch soll das Budget nicht aufzehren
+			} else {
+				allRetry = false
+			}
 			step.Status, step.Error = protocol.StatusFailed, err.Error()
 			r.addStep(step)
 			slog.Info("teilauftrag fehlgeschlagen, nächster kandidat", "role", role, "agent", a.ID, "peer", short(a.PeerID), "err", err)
@@ -883,6 +905,12 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 	}
 	if allBusy {
 		return protocol.Result{}, Agent{}, fmt.Errorf("alle kandidaten für %s ausgelastet: %w", role, lastErr)
+	}
+	if allRetry {
+		if !errors.Is(lastErr, ErrUnavailable) {
+			lastErr = fmt.Errorf("%w: %w", lastErr, ErrUnavailable)
+		}
+		return protocol.Result{}, Agent{}, fmt.Errorf("alle kandidaten für %s nicht erreichbar: %w", role, lastErr)
 	}
 	return protocol.Result{}, Agent{}, fmt.Errorf("alle kandidaten für %s fehlgeschlagen: %w", role, lastErr)
 }

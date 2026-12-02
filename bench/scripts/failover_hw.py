@@ -94,7 +94,13 @@ class Proxy:
             def do_POST(self):
                 self.forward("POST")
 
-        self.srv = http.server.ThreadingHTTPServer(("127.0.0.1", port), H)
+        class Server(http.server.ThreadingHTTPServer):
+            def handle_error(self, request, client_address):
+                # Ein Anbieter, der per kill -9 wegfällt, reißt die Verbindung ab;
+                # das ist gewollt und kein Fehler des Proxys.
+                pass
+
+        self.srv = Server(("127.0.0.1", port), H)
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
 
 

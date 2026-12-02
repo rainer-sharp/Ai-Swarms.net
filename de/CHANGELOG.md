@@ -15,6 +15,7 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ### Geändert
 
+- **Neuer Versuch, wenn Anbieter weg sind:** War kein Kandidat erreichbar oder fiel jeder während des Teilauftrags aus (Verbindung verloren, Absturz, Fehler des Backends beim Anbieter) oder war ausgelastet, wartet der Koordinator jetzt kurz und versucht es erneut, höchstens 30 Sekunden oder bis zur Frist – wie bisher schon, wenn alle ausgelastet waren. Ein einzelner Anbieter, der gerade neu startet, oder ein Auftrag, dessen Anbieter während des Laufs abstürzte, scheitert damit nicht mehr sofort. Solche Versuche zählen nicht gegen `max_subtasks`. In der Messung der Verfügbarkeit beantworteten zwei Anbieter damit 99,8 % statt 96,6 % der Anfragen, drei 100 % statt 99,2 %. ([Protokoll](../spec/de/protocol-v0.1.md) § 7, [Bericht](../bench/de/report-failover.md#nach-der-verbesserung-neuer-versuch-wenn-anbieter-weg-sind))
 - Ein Anbieter lässt den Teilauftrag eines vertrauten Peers jetzt bis zu dessen Deadline laufen, höchstens 30 Minuten; bisher endete jeder Teilauftrag nach 5 Minuten. Für andere Peers bleibt es bei 5 Minuten. ([Protokoll](../spec/de/protocol-v0.1.md) § 5)
 
 ## [0.9.0] – 2026-11-30

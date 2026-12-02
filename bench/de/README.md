@@ -17,7 +17,7 @@ Aufgaben und Lauf-Pläne für den Benchmark aus [`spec/de/benchmark.md`](../../s
 | `tasks-mix-gen.jsonl`, `plan-mix-gen-full.yaml` | Voller Satz für die Abdeckung mit Bilderzeugung: 30 Aufgaben, der Entwurf plus 24 mit schwereren Code-, Rechen- und Bildteilen |
 | `results-mix-gen.jsonl`, `report-mix-gen.md`, `img/mix-gen-images.jpg` | Lauf mit Bilderzeugung (29.11.2026): Das Team mit Flash als Koordinator löst 6 von 6, die Generalisten keine |
 | `results-mix-gen-full.jsonl`, `report-mix-gen-full.md` | Voller Satz mit Bilderzeugung (29.11.2026): Das Team mit Flash als Koordinator löst 27 von 30, die Generalisten keine |
-| `results-failover-sim.jsonl`, `results-failover-hw.jsonl`, `report-failover.md`, `scripts/failover_hw.py` | Verfügbarkeit beim Ausfall von Anbietern (1.12.2026): zwei Anbieter beantworten 96,6 %, drei 99,2 %, einer 79 % |
+| `results-failover-sim.jsonl`, `results-failover-hw.jsonl`, `results-failover-*-retry.jsonl`, `report-failover.md`, `scripts/failover_hw.py` | Verfügbarkeit beim Ausfall von Anbietern (1./2.12.2026): zwei Anbieter beantworten 96,6 %, drei 99,2 %, einer 79 %; mit neuem Versuch 99,8 %, 100 % und 90 % |
 | `tasks-mix-images-draft.jsonl`, `plan-mix-images.yaml` | Entwurf für die Abdeckung: 6 gemischte Aufgaben mit je einem erzeugten Bild, erzeugt von `scripts/make_tasks_mix_images.py` |
 
 ## Ablauf

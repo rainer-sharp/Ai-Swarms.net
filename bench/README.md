@@ -17,7 +17,7 @@ Tasks and run plans for the benchmark from [`spec/benchmark.md`](../spec/benchma
 | `tasks-mix-gen.jsonl`, `plan-mix-gen-full.yaml` | Full set for coverage with image generation: 30 tasks, the draft plus 24 with harder code, calculation and image parts |
 | `results-mix-gen.jsonl`, `report-mix-gen.md`, `img/mix-gen-images.jpg` | Run with image generation (29 Nov 2026): the team with Flash as coordinator solves 6 of 6, the generalists none |
 | `results-mix-gen-full.jsonl`, `report-mix-gen-full.md` | Full set with image generation (29 Nov 2026): the team with Flash as coordinator solves 27 of 30, the generalists none |
-| `results-failover-sim.jsonl`, `results-failover-hw.jsonl`, `report-failover.md`, `scripts/failover_hw.py` | Availability when providers fail (1 Dec 2026): two providers answer 96.6 %, three 99.2 %, one 79 % |
+| `results-failover-sim.jsonl`, `results-failover-hw.jsonl`, `results-failover-*-retry.jsonl`, `report-failover.md`, `scripts/failover_hw.py` | Availability when providers fail (1/2 Dec 2026): two providers answer 96.6 %, three 99.2 %, one 79 %; with retry 99.8 %, 100 % and 90 % |
 | `tasks-mix-images-draft.jsonl`, `plan-mix-images.yaml` | Draft for coverage: 6 mixed tasks with a generated image each, created by `scripts/make_tasks_mix_images.py` |
 
 ## Procedure

@@ -15,6 +15,7 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ### Changed
 
+- **Retry when providers are gone:** if no candidate could be reached or every one failed during the subtask (connection lost, crash, backend error at the provider) or was busy, the coordinator now waits briefly and tries again, for at most 30 seconds or until the deadline – as it already did when all were busy. A single provider that is restarting, or a task whose provider crashed while it ran, no longer fails right away. Such attempts do not count against `max_subtasks`. In the availability measurement, two providers then answered 99.8 % instead of 96.6 % of the requests, three 100 % instead of 99.2 %. ([protocol](spec/protocol-v0.1.md) § 7, [report](bench/report-failover.md#after-the-improvement-retry-when-providers-are-gone))
 - A provider now keeps a subtask of a trusted peer running until its deadline, at most 30 minutes; previously every subtask ended after 5 minutes. For other peers it stays at 5 minutes. ([protocol](spec/protocol-v0.1.md) § 5)
 
 ## [0.9.0] – 2026-11-30
