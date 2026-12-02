@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.11.0] – 2026-12-02
+
+The competence profile now checks itself: with `cooperation.selection: bandit`, the node now and then sends tasks with a known solution to the agents that worked for it, and the result counts as an objective signal. In simulation, a creator that overstated its strength was pushed aside after a few dozen tasks, and a verifier that always objects never gained influence; on hardware, canaries matched real tasks (Qwen3.8 Flash 14/14 and 37/37, small models mostly wrong). The privacy class `reduced` now covers the whole subtask including tools and schema, name recognition is checked strictly, and a damaged state file no longer lifts an emergency stop. Availability was also confirmed across sites. The protocol stays at version 0.1 without new fields, so nodes with 0.11.0 and 0.10.0 work together. Existing configurations keep working without changes.
+
 ### Added
 
 - **Canary tasks and manipulation tests (cooperation stage 6):** with `cooperation.selection: bandit`, the node now and then sends tasks with a known solution to agents that worked on its tasks – calculations for creators, drafts that are right or wrong for verifiers – at most `cooperation.canary_rate` (default 5 %) per agent and role, 20 % for newcomers, only to own and trusted agents. The result is an objective signal for the competence profile. In simulations, a creator that claims to be strong but is mostly wrong was detected after 6 to 85 tasks; a verifier that only gives false alarms never gained weight. ([cooperation](spec/cooperation.md) § 2.3, § 10)
@@ -21,6 +25,13 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 - **`reduced` covers the whole subtask:** for foreign agents, tool definitions (descriptions, `enum`, defaults …) and the response schema are now pseudonymised too, not only messages; only their frame (keys, types, tool names, `required`, formats) stays. Tool arguments and JSON tool results are processed as JSON, so escaped characters such as `M\u00fcller` are found and replaced, and arguments come back as valid JSON even if an original contains quotes. Invalid JSON in arguments, tools or schema keeps the subtask away from strangers. Name recognition also sees the texts of tool definitions and arguments.
 - **Name recognition is checked strictly:** an answer without the `entities` list, or with an entry missing `text` or `kind` or with an unknown kind, counts as failed recognition (strangers get nothing); previously it counted as “no names found”. Long texts are split at line or word boundaries, never inside a UTF-8 character, with an overlap so that a name at a boundary stands complete in one section.
 - **State file checked at start:** a `control.json` with valid JSON that records neither pause nor emergency stop (or contains unknown fields) was read as a release; since `resume` deletes the file, such content is now treated like an unreadable file and the node starts in emergency stop.
+
+### Upgrade notes
+
+- Canaries only run with `cooperation.selection: bandit` and only go to own and trusted agents; they use the providers' computing time and appear in receipts like normal tasks. `cooperation.canary_rate: 0` turns them off.
+- With `reduced`, name recognition is now checked strictly: a weak own model that answers outside the schema means strangers get nothing for that request. Use an own or trusted model that answers in JSON reliably.
+- With `reduced` and tools, foreign agents now see tool descriptions and enums with placeholders; tool and parameter names stay unchanged. Subtasks with invalid JSON in tool arguments stay in the trusted circle.
+- A `control.json` in the data directory that records neither pause nor emergency stop now makes the node start in emergency stop; `swarmainet resume` lifts it and deletes the file.
 
 ## [0.10.0] – 2026-12-02
 
@@ -231,6 +242,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.11.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.7.0...v0.8.0

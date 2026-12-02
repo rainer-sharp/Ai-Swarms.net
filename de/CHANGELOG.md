@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+## [0.11.0] – 2026-12-02
+
+Das Kompetenzprofil prüft sich jetzt selbst: Mit `cooperation.selection: bandit` schickt der Knoten den Agenten, die für ihn gearbeitet haben, gelegentlich Aufgaben mit bekannter Lösung, und das Ergebnis zählt als objektives Signal. In der Simulation wurde ein Ersteller, der seine Stärke übertrieb, nach einigen Dutzend Aufgaben verdrängt, und ein Prüfer, der immer etwas bemängelt, bekam nie Einfluss; auf Hardware passten die Kanarien zu den echten Aufgaben (Qwen3.8 Flash 14/14 und 37/37, kleine Modelle meist falsch). Die Freigabeklasse `reduced` gilt jetzt für den ganzen Teilauftrag einschließlich Werkzeugen und Schema, die Namenserkennung wird streng geprüft, und eine beschädigte Steuerdatei hebt keinen Sofort-Stopp mehr auf. Außerdem ist die Verfügbarkeit über Standorte bestätigt. Das Protokoll bleibt bei Version 0.1 ohne neue Felder, Knoten mit 0.11.0 und 0.10.0 arbeiten also zusammen. Bestehende Konfigurationen laufen ohne Änderung weiter.
+
 ### Hinzugefügt
 
 - **Kanarienaufgaben und Manipulationstests (Kooperation Stufe 6):** Mit `cooperation.selection: bandit` schickt der Knoten den Agenten, die an seinen Aufträgen gearbeitet haben, gelegentlich Aufgaben mit bekannter Lösung – Rechenaufgaben für Ersteller, richtige oder falsche Entwürfe für Prüfer –, höchstens `cooperation.canary_rate` (Standard 5 %) je Agent und Rolle, 20 % für Neulinge, nur an eigene und vertraute Agenten. Das Ergebnis ist ein objektives Signal für das Kompetenzprofil. In Simulationen war ein Ersteller, der sich als stark ausgibt, aber meist falsch liegt, nach 6 bis 85 Aufgaben erkannt; ein Prüfer, der nur Fehlalarme gibt, bekam nie Gewicht. ([Kooperation](../spec/de/cooperation.md) § 2.3, § 10)
@@ -21,6 +25,13 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 - **`reduced` gilt für den ganzen Teilauftrag:** Für fremde Agenten werden jetzt auch Werkzeugdefinitionen (Beschreibungen, `enum`, Vorgaben …) und das Antwortschema pseudonymisiert, nicht nur die Nachrichten; nur ihr Gerüst (Schlüssel, Typen, Namen der Werkzeuge, `required`, Formate) bleibt. Werkzeug-Argumente und JSON-Ergebnisse von Werkzeugen werden als JSON verarbeitet, so dass auch maskierte Zeichen wie `M\u00fcller` gefunden und ersetzt werden, und Argumente kommen als gültiges JSON zurück, auch wenn ein Original Anführungszeichen enthält. Ungültiges JSON in Argumenten, Werkzeugen oder Schema hält den Teilauftrag von Fremden fern. Die Namenserkennung sieht auch die Texte aus Werkzeugdefinitionen und Argumenten.
 - **Namenserkennung wird streng geprüft:** Eine Antwort ohne die Liste `entities` oder mit einem Eintrag ohne `text` oder `kind` oder mit unbekannter Art gilt als gescheiterte Erkennung (Fremde bekommen nichts); bisher galt sie als „keine Namen gefunden“. Lange Texte werden an Zeilen- oder Wortgrenzen geteilt, nie in einem UTF-8-Zeichen, mit Überlappung, damit ein Name an einer Grenze in einem Abschnitt vollständig steht.
 - **Steuerdatei beim Start geprüft:** Eine `control.json` mit gültigem JSON, die weder Pause noch Sofort-Stopp vermerkt (oder unbekannte Felder enthält), galt als Freigabe; da `resume` die Datei löscht, wird solcher Inhalt jetzt wie eine unlesbare Datei behandelt, und der Knoten startet im Sofort-Stopp.
+
+### Hinweise zum Umstieg
+
+- Kanarien laufen nur mit `cooperation.selection: bandit` und gehen nur an eigene und vertraute Agenten; sie kosten Rechenzeit der Anbieter und erscheinen in den Quittungen wie normale Aufträge. `cooperation.canary_rate: 0` schaltet sie ab.
+- Bei `reduced` wird die Namenserkennung jetzt streng geprüft: Antwortet ein schwaches eigenes Modell nicht nach Schema, bekommen Fremde für diese Anfrage nichts. Ein eigenes oder vertrautes Modell nehmen, das zuverlässig JSON liefert.
+- Bei `reduced` mit Werkzeugen sehen fremde Agenten Beschreibungen und `enum`-Werte der Werkzeuge jetzt mit Platzhaltern; Namen von Werkzeugen und Parametern bleiben unverändert. Teilaufträge mit ungültigem JSON in Werkzeug-Argumenten bleiben im vertrauten Kreis.
+- Eine `control.json` im Datenverzeichnis, die weder Pause noch Sofort-Stopp vermerkt, lässt den Knoten jetzt im Sofort-Stopp starten; `swarmainet resume` hebt ihn auf und löscht die Datei.
 
 ## [0.10.0] – 2026-12-02
 
@@ -232,6 +243,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.11.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.7.0...v0.8.0
