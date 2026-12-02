@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+## [0.10.0] – 2026-12-02
+
+Der Schwarm bleibt jetzt verfügbar, wenn Anbieter ausfallen, und das ist gemessen: Ist jeder Anbieter ein Fünftel der Zeit nicht verfügbar, beantworteten zwei Anbieter desselben Modells 99,8 % der Anfragen und drei alle; ein Anbieter, der zurückkommt, wird binnen Sekunden wieder genutzt. Dafür versucht es der Koordinator jetzt auch erneut, wenn Anbieter nur vorübergehend weg sind. Langsame Modelle und lange Aufträge mit `decompose` bekommen einstellbare Zeitgrenzen, und mit `cooperation.selection: bandit` besetzt das Kompetenzprofil Ersteller und Prüfer. Das Protokoll bleibt bei Version 0.1; das neue Feld ist optional, Knoten mit 0.10.0 und 0.9.0 arbeiten also zusammen. Bestehende Konfigurationen laufen ohne Änderung weiter.
+
 ### Hinzugefügt
 
 - **Agenten nach Kompetenzprofil besetzt:** Mit `cooperation.selection: bandit` entscheidet das Kompetenzprofil jetzt auch, wer die Arbeit macht: Unter gleich geeigneten, nicht ausgelasteten Agenten werden Ersteller nach einer Ziehung aus ihrer Glicko-2-Bewertung gewählt und Prüfer nach einer Ziehung aus ihrer Trefferquote (Thompson Sampling). Gut bewertete Agenten kommen meist zuerst, neue und unsichere erhalten Gelegenheiten. Planer und Synthese bleiben beim stärksten Modell; ohne Opt-in gelten wie bisher feste Regeln. ([Kooperation](../spec/de/cooperation.md) § 3.2)
@@ -19,6 +23,13 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 - **Neuer Versuch, wenn Anbieter weg sind:** War kein Kandidat erreichbar oder fiel jeder während des Teilauftrags aus (Verbindung verloren, Absturz, Fehler des Backends beim Anbieter) oder war ausgelastet, wartet der Koordinator jetzt kurz und versucht es erneut, höchstens 30 Sekunden oder bis zur Frist – wie bisher schon, wenn alle ausgelastet waren. Ein einzelner Anbieter, der gerade neu startet, oder ein Auftrag, dessen Anbieter während des Laufs abstürzte, scheitert damit nicht mehr sofort. Solche Versuche zählen nicht gegen `max_subtasks`. In der Messung der Verfügbarkeit beantworteten zwei Anbieter damit 99,8 % statt 96,6 % der Anfragen, drei 100 % statt 99,2 %. ([Protokoll](../spec/de/protocol-v0.1.md) § 7, [Bericht](../bench/de/report-failover.md#nach-der-verbesserung-neuer-versuch-wenn-anbieter-weg-sind))
 - Ein Anbieter lässt den Teilauftrag eines vertrauten Peers jetzt bis zu dessen Deadline laufen, höchstens 30 Minuten; bisher endete jeder Teilauftrag nach 5 Minuten. Für andere Peers bleibt es bei 5 Minuten. ([Protokoll](../spec/de/protocol-v0.1.md) § 5)
+
+### Hinweise zum Umstieg
+
+- Aufträge mit `decompose` haben jetzt standardmäßig 900 s statt 300 s; mit `tasks.decompose_deadline_s` lässt sich das ändern.
+- Der neue Versuch bei weggefallenen Anbietern wirkt mit Anbietern jeder Version. Längere Teilaufträge für vertraute Peers (bis 30 Minuten) und der Grund einer Ablehnung (`detail`) brauchen 0.10.0 beim Anbieter.
+- Auf einem Rechner mit gemeinsamem Speicher, dessen Modelle geladen bleiben (z. B. vLLM auf einer DGX Spark), an diesem Backend `preloaded: true` setzen oder `ram_reserve_gib` senken; sonst kann die Reserve jeden Auftrag ablehnen.
+- Die Besetzung nach Profil gilt nur mit `cooperation.selection: bandit`; mit dem Standard `rules` werden Agenten wie bisher gewählt.
 
 ## [0.9.0] – 2026-11-30
 
@@ -205,6 +216,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.10.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.6.0...v0.7.0

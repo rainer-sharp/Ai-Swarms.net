@@ -6,10 +6,13 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.10.0] – 2026-12-02
+
+The swarm now stays available when providers fail, and it is measured: with each provider unavailable a fifth of the time, two providers of the same model answered 99.8 % of the requests and three all of them; a provider that comes back is used again within seconds. For this, the coordinator now also retries when providers are only temporarily gone. Slow models and long tasks with `decompose` get adjustable time limits, and with `cooperation.selection: bandit` the competence profile casts creators and verifiers. The protocol stays at version 0.1; the new field is optional, so nodes with 0.10.0 and 0.9.0 work together. Existing configurations keep working without changes.
+
 ### Added
 
 - **Agents cast by competence profile:** with `cooperation.selection: bandit`, the competence profile now also decides who does the work: among equally suited agents that are not busy, creators are chosen by a draw from their Glicko-2 rating and verifiers by a draw from their hit rate (Thompson sampling). Well-rated agents usually come first, new and uncertain ones get chances. Planner and synthesis stay with the strongest model; without the opt-in, fixed rules apply as before. ([cooperation](spec/cooperation.md) § 3.2)
-
 - **Time limits for slow models:** `timeout_s` per backend sets the time limit of a single call (default 600 s as before); `tasks.decompose_deadline_s` gives tasks with `decompose` their own deadline (default 900 s instead of 300 s), because planner, subtasks and synthesis run one after another. `swarmainet bench` accepts `timeout_s` per run. ([configuration](docs/configuration.md))
 - **`preloaded` per backend:** for servers that keep their models loaded (e.g. vLLM), the RAM reserve (`ram_reserve_gib`) no longer blocks tasks; it protects against loading a model, which does not happen there. On machines with unified memory, the loaded model otherwise eats into the reserve. ([configuration](docs/configuration.md))
 - **Reason of a refusal for trusted peers:** if a provider's resource manager refuses a subtask, a trusted requester now learns why (new optional field `detail` in `TASK_REJECT`, e.g. “ram-reserve unterschritten”); strangers still only see “keine kapazität”. ([protocol](spec/protocol-v0.1.md) § 4)
@@ -19,6 +22,13 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 - **Retry when providers are gone:** if no candidate could be reached or every one failed during the subtask (connection lost, crash, backend error at the provider) or was busy, the coordinator now waits briefly and tries again, for at most 30 seconds or until the deadline – as it already did when all were busy. A single provider that is restarting, or a task whose provider crashed while it ran, no longer fails right away. Such attempts do not count against `max_subtasks`. In the availability measurement, two providers then answered 99.8 % instead of 96.6 % of the requests, three 100 % instead of 99.2 %. ([protocol](spec/protocol-v0.1.md) § 7, [report](bench/report-failover.md#after-the-improvement-retry-when-providers-are-gone))
 - A provider now keeps a subtask of a trusted peer running until its deadline, at most 30 minutes; previously every subtask ended after 5 minutes. For other peers it stays at 5 minutes. ([protocol](spec/protocol-v0.1.md) § 5)
+
+### Upgrade notes
+
+- Tasks with `decompose` now have 900 s instead of 300 s by default; set `tasks.decompose_deadline_s` to change this.
+- The retry when providers are gone works with providers of any version. Longer subtasks for trusted peers (up to 30 minutes) and the reason of a refusal (`detail`) need 0.10.0 on the provider.
+- On a machine with unified memory whose models stay loaded (e.g. vLLM on a DGX Spark), set `preloaded: true` on that backend or lower `ram_reserve_gib`; otherwise the reserve can refuse every task.
+- Casting by profile only applies with `cooperation.selection: bandit`; with the default `rules`, agents are chosen as before.
 
 ## [0.9.0] – 2026-11-30
 
@@ -205,6 +215,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.10.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.6.0...v0.7.0
