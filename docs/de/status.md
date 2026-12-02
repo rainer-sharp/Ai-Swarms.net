@@ -49,7 +49,7 @@ Hypothese 2 (Team kleiner Spezialisten), Probelauf vom 29.11.2026 ([Bericht](../
 
 **Ressourcen**
 
-- `vram_budget_gib` und `extra_power_max_w` werden noch nicht durchgesetzt; GPU-Messung nur über `nvidia-smi` (ROCm und macOS folgen).
+- `vram_budget_gib` und `extra_power_max_w` (standardmäßig aus) zählen, was Fremdaufträge über den Wert ohne sie hinaus belegen; messbar nur über `nvidia-smi`, ohne greifen sie nicht (auch nicht für den Grafikspeicher bei gemeinsamem Speicher). Eigene Nutzung während eines Fremdauftrags zählt mit. GPU-Messung nur über `nvidia-smi` (ROCm und macOS folgen).
 - Energiequelle nur Home Assistant (REST, lesend); MQTT und Modbus/SunSpec folgen.
 
 **Netz**

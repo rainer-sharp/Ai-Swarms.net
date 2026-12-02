@@ -34,6 +34,7 @@ type Manager struct {
 	nextID   int
 	foreign  map[int]*Slot
 	lastDeny string
+	extra    extraState // Zusatzlast durch Fremdaufträge (extra.go)
 }
 
 type Slot struct {
@@ -76,7 +77,7 @@ func New(cfg config.Resources, hw HWSensor, energy EnergySource, usage *UsageCou
 	return &Manager{
 		cfg: cfg, hw: hw, energy: energy, usage: usage, now: time.Now,
 		pv: NewPVController(cfg.Energy), hwWin: &window{span: span},
-		foreign: make(map[int]*Slot),
+		foreign: make(map[int]*Slot), extra: newExtraState(),
 	}, nil
 }
 
@@ -112,10 +113,12 @@ func (m *Manager) pollHW(ctx context.Context) {
 func (m *Manager) ObserveHW(s HWSample) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	s.Foreign = len(m.foreign)
 	m.hwWin.add(s)
 	if lim := m.cfg.Hardware.TemperatureStopC; lim > 0 && s.GPUTempC >= lim {
 		m.cancelForeignLocked(fmt.Errorf("gpu-temperatur %.0f °C ≥ %.0f °C", s.GPUTempC, lim))
 	}
+	m.observeExtraLocked(s)
 }
 
 func (m *Manager) pollEnergy(ctx context.Context) {
@@ -220,6 +223,9 @@ func (m *Manager) denyLocked(req AdmitRequest) string {
 			return fmt.Sprintf("ram-reserve unterschritten (%.1f GiB frei)", s.RAMAvailGiB)
 		}
 	}
+	if reason := m.denyExtraLocked(now); reason != "" {
+		return reason
+	}
 	if ok, reason := m.pv.Decide(now); !ok {
 		return reason
 	}
@@ -281,6 +287,13 @@ type Status struct {
 	GPUUtilMean    float64    `json:"gpu_util_mean"`
 	PVOn           bool       `json:"pv_on"`
 	Blocked        string     `json:"blocked,omitempty"`
+	// Zusatzlast durch laufende Fremdaufträge; fehlt ohne Messung oder
+	// wenn keiner läuft.
+	ExtraPowerW  *float64 `json:"extra_power_w,omitempty"`
+	ExtraVRAMGiB *float64 `json:"extra_vram_gib,omitempty"`
+	// Unmeasurable: gesetzte Grenzen, die dieser Rechner nicht messen kann
+	// und die deshalb nicht greifen.
+	Unmeasurable []string `json:"unmeasurable,omitempty"`
 }
 
 // Status ist nur für die lokale Oberfläche bestimmt.
@@ -297,7 +310,15 @@ func (m *Manager) Status() Status {
 		s := m.since
 		since = &s
 	}
+	var extraPower, extraVRAM *float64
+	if e, ok := m.extraPowerLocked(); ok && len(m.foreign) > 0 {
+		extraPower = &e
+	}
+	if e, ok := m.extraVRAMLocked(); ok && len(m.foreign) > 0 {
+		extraVRAM = &e
+	}
 	return Status{
+		ExtraPowerW: extraPower, ExtraVRAMGiB: extraVRAM, Unmeasurable: m.unmeasurableLocked(),
 		Paused: m.paused, Stopped: m.stopped, Since: since, OwnUse: m.ownUse > 0,
 		ForeignRunning: len(m.foreign), SlotsNow: slots,
 		GPUMinutesUsed: m.usage.Used(m.now()).Minutes(),

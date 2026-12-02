@@ -353,10 +353,13 @@ type Resources struct {
 }
 
 type Hardware struct {
-	MaxParallelJobs  int     `yaml:"max_parallel_jobs"`
-	GPUUtilMeanMax   float64 `yaml:"gpu_util_mean_max"`
-	GPUWindowS       int     `yaml:"gpu_window_s"`
-	RAMReserveGiB    float64 `yaml:"ram_reserve_gib"`
+	MaxParallelJobs int     `yaml:"max_parallel_jobs"`
+	GPUUtilMeanMax  float64 `yaml:"gpu_util_mean_max"`
+	GPUWindowS      int     `yaml:"gpu_window_s"`
+	RAMReserveGiB   float64 `yaml:"ram_reserve_gib"`
+	// VRAMBudgetGiB und ExtraPowerMaxW: was Fremdaufträge zusätzlich zum
+	// Grundwert ohne sie belegen dürfen (Grafikspeicher in GiB, GPU-Leistung
+	// in W); 0 = keine Grenze. Ohne Messung (nvidia-smi) greifen sie nicht.
 	VRAMBudgetGiB    float64 `yaml:"vram_budget_gib"`
 	ExtraPowerMaxW   float64 `yaml:"extra_power_max_w"`
 	TemperatureStopC float64 `yaml:"temperature_stop_c"`
@@ -441,8 +444,6 @@ func Default() Config {
 				GPUUtilMeanMax:   60,
 				GPUWindowS:       120,
 				RAMReserveGiB:    16,
-				VRAMBudgetGiB:    24,
-				ExtraPowerMaxW:   180,
 				TemperatureStopC: 85,
 			},
 			Schedule: Schedule{
@@ -581,6 +582,9 @@ func (c Config) Validate() error {
 	}
 	if c.Resources.Hardware.MaxParallelJobs < 0 {
 		return fmt.Errorf("max_parallel_jobs < 0")
+	}
+	if h := c.Resources.Hardware; h.VRAMBudgetGiB < 0 || h.ExtraPowerMaxW < 0 {
+		return fmt.Errorf("resources.hardware: vram_budget_gib und extra_power_max_w dürfen nicht negativ sein (0 = keine grenze)")
 	}
 	switch c.Resources.Energy.Mode {
 	case "off", "pv_preferred", "pv_only", "price_only":

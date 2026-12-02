@@ -228,7 +228,7 @@ Ein lokaler Ressourcen- und Energiemanager (REM) lässt fremde Aufträge nur inn
 
 | Dimension | Einstellbar | Durchsetzung | Stand |
 |---|---|---|---|
-| Hardware | Parallel-Jobs, mittlere GPU-Auslastung über ein Zeitfenster, RAM-Reserve, VRAM-Budget, Zusatzleistung in W, Temperaturgrenze | Zulassungskontrolle, Slots, Abbrechen | umgesetzt bis auf VRAM-Budget und Zusatzleistung; GPU-Messung über `nvidia-smi` |
+| Hardware | Parallel-Jobs, mittlere GPU-Auslastung über ein Zeitfenster, RAM-Reserve, VRAM-Budget, Zusatzleistung in W, Temperaturgrenze | Zulassungskontrolle, Slots, Abbrechen | umgesetzt; VRAM-Budget und Zusatzleistung zählen, was Fremdaufträge über den Wert ohne sie hinaus belegen (standardmäßig aus); GPU-Messung über `nvidia-smi` |
 | Zeit | Zeitfenster pro Wochentag, GPU-Minuten pro Tag, manuelle Pause | Zeitplan, Laufzeitzähler, Leases mit Ablaufzeit | umgesetzt; Pause und Sofort-Stopp gelten auch nach einem Neustart |
 | Energie | PV-Überschuss, Mindest-Ladestand des Hausakkus, optional Strompreisgrenze | lokale Messwerte, Schwellen mit Hysterese, sicherer Rückfall | umgesetzt über Home Assistant; MQTT und Modbus/SunSpec folgen |
 
@@ -260,8 +260,8 @@ resources:
     gpu_util_mean_max: 60           # % gemittelt über gpu_window_s
     gpu_window_s: 120
     ram_reserve_gib: 16
-    vram_budget_gib: 24
-    extra_power_max_w: 180
+    # vram_budget_gib: 24           # zusätzlicher Grafikspeicher durch Fremdaufträge, 0 = keine Grenze
+    # extra_power_max_w: 180        # zusätzliche GPU-Leistung in W, 0 = keine Grenze
     temperature_stop_c: 85
   schedule:
     windows:

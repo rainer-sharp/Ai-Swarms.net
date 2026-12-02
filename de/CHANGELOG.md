@@ -6,6 +6,15 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **Grenzen für zusätzlichen Grafikspeicher und zusätzliche GPU-Leistung:** `resources.hardware.vram_budget_gib` und `extra_power_max_w` werden jetzt durchgesetzt. Sie zählen, was Fremdaufträge über den Wert hinaus belegen, der ohne sie gemessen wurde (GPU-Leistung gemittelt über `gpu_window_s`, summiert über alle GPUs). Über einer Grenze werden laufende Fremdaufträge abgebrochen, und eine Stunde lang lehnt der Knoten Fremdaufträge ab, die sie nach dem, was einer brauchte, wieder überschreiten würden. Ohne Messung (kein `nvidia-smi`, Grafikspeicher bei gemeinsamem Speicher) greift eine Grenze nicht; das steht einmal im Log, und `swarmainet status` nennt sie unter `unmeasurable` und zeigt die aktuelle Zusatzlast. ([Konfiguration](../docs/de/configuration.md))
+
+### Geändert
+
+- Die Standardwerte von `vram_budget_gib` und `extra_power_max_w` sind jetzt 0 (aus) statt 24 GiB und 180 W, die nie durchgesetzt wurden; bestehende Knoten verhalten sich wie bisher, solange sie die Grenzen nicht selbst setzen.
+- `swarmainet status` (Ressourcen): Die GPU-Leistung ist jetzt die Summe über alle GPUs.
+
 ## [0.11.0] – 2026-12-02
 
 Das Kompetenzprofil prüft sich jetzt selbst: Mit `cooperation.selection: bandit` schickt der Knoten den Agenten, die für ihn gearbeitet haben, gelegentlich Aufgaben mit bekannter Lösung, und das Ergebnis zählt als objektives Signal. In der Simulation wurde ein Ersteller, der seine Stärke übertrieb, nach einigen Dutzend Aufgaben verdrängt, und ein Prüfer, der immer etwas bemängelt, bekam nie Einfluss; auf Hardware passten die Kanarien zu den echten Aufgaben (Qwen3.8 Flash 14/14 und 37/37, kleine Modelle meist falsch). Die Freigabeklasse `reduced` gilt jetzt für den ganzen Teilauftrag einschließlich Werkzeugen und Schema, die Namenserkennung wird streng geprüft, und eine beschädigte Steuerdatei hebt keinen Sofort-Stopp mehr auf. Außerdem ist die Verfügbarkeit über Standorte bestätigt. Das Protokoll bleibt bei Version 0.1 ohne neue Felder, Knoten mit 0.11.0 und 0.10.0 arbeiten also zusammen. Bestehende Konfigurationen laufen ohne Änderung weiter.

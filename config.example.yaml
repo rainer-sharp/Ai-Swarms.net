@@ -76,8 +76,10 @@ resources:
     gpu_util_mean_max: 60           # % gemittelt über gpu_window_s
     gpu_window_s: 120
     ram_reserve_gib: 16
-    vram_budget_gib: 24             # noch nicht durchgesetzt
-    extra_power_max_w: 180          # noch nicht durchgesetzt
+    # Zusätzlich durch Fremdaufträge (über dem Wert ohne sie), 0 = keine Grenze;
+    # Überschreitung bricht Fremdaufträge ab. Nur mit nvidia-smi messbar.
+    # vram_budget_gib: 24           # Grafikspeicher in GiB
+    # extra_power_max_w: 180        # GPU-Leistung in W, gemittelt über gpu_window_s
     temperature_stop_c: 85
   schedule:
     windows:

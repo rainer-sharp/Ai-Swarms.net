@@ -49,7 +49,7 @@ Hypothesis 2 (team of small specialists), probe run of 29 Nov 2026 ([report](../
 
 **Resources**
 
-- `vram_budget_gib` and `extra_power_max_w` are not enforced yet; GPU measurement only via `nvidia-smi` (ROCm and macOS to follow).
+- `vram_budget_gib` and `extra_power_max_w` (off by default) count what foreign tasks use beyond the value without them; they can only be measured via `nvidia-smi` and do not apply without it (also not for VRAM on machines with unified memory). Own use during a foreign task counts too. GPU measurement only via `nvidia-smi` (ROCm and macOS to follow).
 - Energy source only Home Assistant (REST, read-only); MQTT and Modbus/SunSpec to follow.
 
 **Network**

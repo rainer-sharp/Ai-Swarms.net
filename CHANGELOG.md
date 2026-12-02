@@ -6,6 +6,15 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Added
+
+- **Limits for additional VRAM and GPU power:** `resources.hardware.vram_budget_gib` and `extra_power_max_w` are now enforced. They count what foreign tasks use beyond the value measured without them (GPU power averaged over `gpu_window_s`, summed over all GPUs). Above a limit, running foreign tasks are aborted, and for an hour the node refuses foreign tasks that would exceed it again, based on what one needed. Without a measurement (no `nvidia-smi`, VRAM on unified memory) a limit does not apply; the log says so once, and `swarmainet status` lists it under `unmeasurable` and shows the current additional load. ([configuration](docs/configuration.md))
+
+### Changed
+
+- The defaults of `vram_budget_gib` and `extra_power_max_w` are now 0 (off) instead of 24 GiB and 180 W, which were never enforced; existing nodes keep their behaviour unless they set the limits themselves.
+- `swarmainet status` (resources): GPU power is now the sum over all GPUs.
+
 ## [0.11.0] – 2026-12-02
 
 The competence profile now checks itself: with `cooperation.selection: bandit`, the node now and then sends tasks with a known solution to the agents that worked for it, and the result counts as an objective signal. In simulation, a creator that overstated its strength was pushed aside after a few dozen tasks, and a verifier that always objects never gained influence; on hardware, canaries matched real tasks (Qwen3.8 Flash 14/14 and 37/37, small models mostly wrong). The privacy class `reduced` now covers the whole subtask including tools and schema, name recognition is checked strictly, and a damaged state file no longer lifts an emergency stop. Availability was also confirmed across sites. The protocol stays at version 0.1 without new fields, so nodes with 0.11.0 and 0.10.0 work together. Existing configurations keep working without changes.

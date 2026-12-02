@@ -228,7 +228,7 @@ A local resource and energy manager (REM) only admits foreign tasks within the l
 
 | Dimension | Configurable | Enforcement | Status |
 |---|---|---|---|
-| Hardware | parallel jobs, mean GPU utilisation over a time window, RAM reserve, VRAM budget, additional power in W, temperature limit | admission control, slots, abort | implemented except VRAM budget and additional power; GPU measurement via `nvidia-smi` |
+| Hardware | parallel jobs, mean GPU utilisation over a time window, RAM reserve, VRAM budget, additional power in W, temperature limit | admission control, slots, abort | implemented; VRAM budget and additional power count what foreign tasks use beyond the value without them (off by default); GPU measurement via `nvidia-smi` |
 | Time | time windows per weekday, GPU minutes per day, manual pause | schedule, runtime counter, leases with expiry | implemented; pause and emergency stop also apply after a restart |
 | Energy | PV surplus, minimum charge of the home battery, optionally an electricity price limit | local measurements, thresholds with hysteresis, safe fallback | implemented via Home Assistant; MQTT and Modbus/SunSpec to follow |
 
@@ -260,8 +260,8 @@ resources:
     gpu_util_mean_max: 60           # % averaged over gpu_window_s
     gpu_window_s: 120
     ram_reserve_gib: 16
-    vram_budget_gib: 24
-    extra_power_max_w: 180
+    # vram_budget_gib: 24           # additional VRAM by foreign tasks, 0 = no limit
+    # extra_power_max_w: 180        # additional GPU power in W, 0 = no limit
     temperature_stop_c: 85
   schedule:
     windows:
