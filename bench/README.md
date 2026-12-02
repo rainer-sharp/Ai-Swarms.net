@@ -18,6 +18,7 @@ Tasks and run plans for the benchmark from [`spec/benchmark.md`](../spec/benchma
 | `results-mix-gen.jsonl`, `report-mix-gen.md`, `img/mix-gen-images.jpg` | Run with image generation (29 Nov 2026): the team with Flash as coordinator solves 6 of 6, the generalists none |
 | `results-mix-gen-full.jsonl`, `report-mix-gen-full.md` | Full set with image generation (29 Nov 2026): the team with Flash as coordinator solves 27 of 30, the generalists none |
 | `results-failover-sim.jsonl`, `results-failover-hw.jsonl`, `results-failover-*-retry.jsonl`, `results-failover-sites.jsonl`, `report-failover.md`, `scripts/failover_hw.py`, `scripts/failover_sites.py` | Availability when providers fail (1/2 Dec 2026): two providers answer 96.6 %, three 99.2 %, one 79 %; with retry 99.8 %, 100 % and 90 % |
+| `results-canary.jsonl`, `results-canary-tasks.jsonl`, `report-canary.md`, `scripts/canary_hw.py` | Canary tasks on hardware (2 Dec 2026): Qwen3.8 Flash solved 14/14 canaries and 37/37 real word problems, the small models mostly failed both; a weak verifier stayed without influence |
 | `tasks-mix-images-draft.jsonl`, `plan-mix-images.yaml` | Draft for coverage: 6 mixed tasks with a generated image each, created by `scripts/make_tasks_mix_images.py` |
 
 ## Procedure

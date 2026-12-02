@@ -10,6 +10,7 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 - **Canary tasks and manipulation tests (cooperation stage 6):** with `cooperation.selection: bandit`, the node now and then sends tasks with a known solution to agents that worked on its tasks – calculations for creators, drafts that are right or wrong for verifiers – at most `cooperation.canary_rate` (default 5 %) per agent and role, 20 % for newcomers, only to own and trusted agents. The result is an objective signal for the competence profile. In simulations, a creator that claims to be strong but is mostly wrong was detected after 6 to 85 tasks; a verifier that only gives false alarms never gained weight. ([cooperation](spec/cooperation.md) § 2.3, § 10)
 - **Availability across sites:** script `bench/scripts/failover_sites.py` runs the availability measurement with providers on several machines and a common outage schedule. With a notebook on a mobile network (reached via relay), a model server and a VM, two and three providers answered all requests, the notebook alone 98 %. ([report](bench/report-failover.md#across-sites))
+- **Canaries on hardware:** script `bench/scripts/canary_hw.py` runs a private test network with bandit casting and real models and compares canaries with real word problems; the node logs one line per canary. With Qwen3.8 Flash and four small Ollama models, canaries and real tasks agreed (Flash 14/14 and 37/37) ([report](bench/report-canary.md)).
 
 ### Changed
 

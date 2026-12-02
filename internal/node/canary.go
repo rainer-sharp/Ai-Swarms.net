@@ -18,6 +18,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	mrand "math/rand/v2"
 	"regexp"
 	"slices"
@@ -183,6 +184,7 @@ func (n *Node) runCanary(a orchestrator.Agent, key, slot string, k canary, verif
 			MaxDepth: 1, Deadline: time.Now().Add(canaryTimeout)}}
 	res, err := n.Execute(ctx, a, t)
 	if err != nil || res.Result.Status == protocol.StatusFailed {
+		slog.Info("kanarie ohne antwort", "agent", key, "prüfer", verifier, "err", err)
 		return // kein Signal: Ausfälle bewertet das Profil nicht als Fehler
 	}
 	st.mu.Lock()
@@ -192,12 +194,17 @@ func (n *Node) runCanary(a orchestrator.Agent, key, slot string, k canary, verif
 	if verifier {
 		v, err := orchestrator.ParseVerdict(res.Result.Content)
 		if err != nil {
+			slog.Info("kanarie: urteil unlesbar", "agent", key, "skill", k.skill, "err", err)
 			return
 		}
 		r.Verdict, r.DraftCorrect = v, k.draftCorrect
+		slog.Info("kanarie", "agent", key, "skill", k.skill, "prüfer", true, "urteil", v,
+			"entwurf_richtig", k.draftCorrect, "richtig", (v == "ok") == k.draftCorrect)
 	} else {
 		got, ok := lastNumber(res.Result.Content)
 		r.Correct = ok && got == k.answer
+		slog.Info("kanarie", "agent", key, "skill", k.skill, "prüfer", false, "erwartet", k.answer,
+			"antwort", got, "richtig", r.Correct)
 	}
 	n.Profile.RecordCanary(r)
 }
