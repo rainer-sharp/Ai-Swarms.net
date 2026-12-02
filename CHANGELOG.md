@@ -8,7 +8,12 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ### Added
 
+- **Canary tasks and manipulation tests (cooperation stage 6):** with `cooperation.selection: bandit`, the node now and then sends tasks with a known solution to agents that worked on its tasks – calculations for creators, drafts that are right or wrong for verifiers – at most `cooperation.canary_rate` (default 5 %) per agent and role, 20 % for newcomers, only to own and trusted agents. The result is an objective signal for the competence profile. In simulations, a creator that claims to be strong but is mostly wrong was detected after 6 to 85 tasks; a verifier that only gives false alarms never gained weight. ([cooperation](spec/cooperation.md) § 2.3, § 10)
 - **Availability across sites:** script `bench/scripts/failover_sites.py` runs the availability measurement with providers on several machines and a common outage schedule. With a notebook on a mobile network (reached via relay), a model server and a VM, two and three providers answered all requests, the notebook alone 98 %. ([report](bench/report-failover.md#across-sites))
+
+### Changed
+
+- A verifier's verdicts now count once its **balanced hit rate** (mean of “error found” on wrong and “confirmed” on correct results) reaches 60 % over at least 5 checked verdicts; previously the plain hit rate, which a verifier that always reports `issues` could reach by chance. ([cooperation](spec/cooperation.md) § 2.2)
 
 ## [0.10.0] – 2026-12-02
 

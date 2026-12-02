@@ -44,6 +44,13 @@ type Cooperation struct {
 	// koordinieren (spec/cooperation.md § 7). Der Koordinator sieht den
 	// Auftrag im Klartext.
 	CoordinateForOthers bool `yaml:"coordinate_for_others"`
+	// CanaryRate: Anteil der Teilaufträge je Agent, zu denen der Knoten eine
+	// Kanarienaufgabe mit bekannter Lösung nachschickt (spec/cooperation.md
+	// § 2.3); nur mit selection: bandit, nur an eigene und vertraute Agenten.
+	// 0 schaltet sie ab.
+	CanaryRate float64 `yaml:"canary_rate"`
+	// CanaryNewcomerRate: Anteil für Agenten in der Neulingsphase.
+	CanaryNewcomerRate float64 `yaml:"canary_newcomer_rate"`
 }
 
 // Target: Sollwerte einer Aufgabenkategorie (spec/cooperation.md § 4.1).
@@ -469,7 +476,7 @@ func Default() Config {
 			JobDeadlineS:       3600,
 			MaxSubtasks:        8,
 		},
-		Cooperation: Cooperation{Selection: "rules", Exploration: 0.05},
+		Cooperation: Cooperation{Selection: "rules", Exploration: 0.05, CanaryRate: 0.05, CanaryNewcomerRate: 0.2},
 	}
 }
 
@@ -596,6 +603,12 @@ func (c Config) Validate() error {
 	}
 	if e := c.Cooperation.Exploration; e < 0 || e > 0.5 {
 		return fmt.Errorf("cooperation.exploration %v: erlaubt ist 0 bis 0.5", e)
+	}
+	if r := c.Cooperation.CanaryRate; r < 0 || r > 1 {
+		return fmt.Errorf("cooperation.canary_rate %v: erlaubt ist 0 bis 1", r)
+	}
+	if r := c.Cooperation.CanaryNewcomerRate; r < 0 || r > 1 {
+		return fmt.Errorf("cooperation.canary_newcomer_rate %v: erlaubt ist 0 bis 1", r)
 	}
 	for cat, tg := range c.Cooperation.Targets {
 		if tg.Quality <= 0 || tg.Quality > 1 {

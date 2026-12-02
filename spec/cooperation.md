@@ -48,7 +48,7 @@ Storage: `<data_dir>/profile.json`, local only, written atomically. Agents are k
 |---|---|---|---|
 | 1 | **objective**: unit tests passed, exact solution hit | match against a fixed reference (win/loss) with full weight | benchmark (`swarmainet bench`), canary tasks (§ 2.3), later code execution in the sandbox (phase 4) |
 | 2 | **canary**: task with a known solution, inconspicuously interspersed | like objective | § 2.3 |
-| 3 | **verifier verdict** of an agent of another family (`ok` / `issues`) | match with half weight; only if the verifier's own verifier rating is sufficient: at least 5 objectively checked verdicts, at least 60 % of them correct | every task with a verifier |
+| 3 | **verifier verdict** of an agent of another family (`ok` / `issues`) | match with half weight; only if the verifier's own verifier rating is sufficient: at least 5 objectively checked verdicts and a **balanced hit rate** of at least 60 % – the mean of “error found” on wrong and “confirmed” on correct results, so that a verifier that always says the same never reaches it | every task with a verifier |
 | 4 | **user feedback** on the final result (good / bad) | match with weight ¼ for all participating creators | gateway, § 8 |
 | – | self-declaration (`strength`, `confidence`) | starting value only, never a signal | capability announcement |
 
@@ -68,6 +68,8 @@ A node MAY occasionally test foreign agents with tasks of known solution, e.g. f
 - At most 5 % of the subtasks to an agent, more for new agents in the **newcomer phase** (until the RD threshold).
 - Canaries consume foreign computing time: they count in the balance (receipts) like normal tasks, and a node SHOULD only send them to peers for which it computes itself or which it trusts.
 - The shared benchmark pool with commit-reveal is phase 4; in phase 3 a local set is sufficient.
+
+**Implementation (stage 6):** with `cooperation.selection: bandit`, the node follows its own tasks with canaries to the agents that worked on them: at most `cooperation.canary_rate` of the subtasks per agent and role (default 5 %), in the newcomer phase `canary_newcomer_rate` (default 20 %; creators until RD ≤ 150, verifiers until 5 checked verdicts), only to own and trusted agents. Creators get a calculation with a fresh random result, in the form of an ordinary request; verifiers get such a calculation with a draft that is wrong in half of the cases, with the same prompt and schema as a real review. The result enters the profile with full weight (creator: match; verifier: hit, false alarm, confirmation or miss), but not the bandit or the controllers. A failed canary gives no signal. Canaries only test agents with `general` or `reasoning.math`; code needs the sandbox of phase 4.
 
 ### 2.4 Sharing ratings
 
@@ -282,6 +284,8 @@ The gate is the core hypothesis (measurement plan). It is tested with the experi
 
 Metrics in addition to the measurement plan: convergence of the bandit (how many tasks until a stable choice), control stability (oscillation of the effort), share of exploration, time to detect a manipulating agent.
 
+**Manipulation tests (simulation, stage 6):** artificial agents, casting by profile, canaries at 5 % (newcomers 20 %) as the only objective signal, five seeds of 1,500 tasks each (`internal/profile/manipulation_test.go`). A creator that claims `strength` 9 but is right only 10 % of the time was detected after 6 to 85 tasks – from then on it got at most 10 % of the tasks in every window of 50 – and got 15 to 42 of 1,500 tasks in total. A verifier that claims `strength` 9 but always reports `issues` never became trusted, so its verdicts never moved a rating; as verifier it was pushed back after 82 to 495 tasks. The first version of the rule (60 % plain hit rate) let such a verifier become trusted by chance; hence the balanced hit rate (§ 2.2).
+
 **Note on the status:** with the models currently available (two families without model switching), stage 3 is not meaningful. The mechanisms can still be built and tested with simulations (artificial agents with known quality); measuring the gate follows as soon as more diverse models are available.
 
 **Hypothesis 2 (team of small specialists)** is measured with its own setups (measurement plan, [hypothesis 2](measurement-plan.md#hypothesis-2-team-of-small-specialists)): the specialists with `decompose` against a large generalist and against each specialist alone, on mixed, multi-part tasks ([draft](../bench/tasks-mix-draft.jsonl)). Small specialists of different families are easier to come by than large models, so this measurement also eases the lack of diversity. For it to work well, two things are still missing: a router that assigns more than code, maths and `general` (so far a heuristic), and a planner that sees the competence profile of the agents and not only the names of their skills.
@@ -293,7 +297,7 @@ Metrics in addition to the measurement plan: convergence of the bandit (how many
 3. ✅ **PI controller** for the review effort per category, and the controller for `θ` with criterion 3 of the cascade (§ 4.2, § 5). Not yet: latency loop.
 4. ✅ **Task graph:** planner, decompose and distribute, synthesis. Pattern `decompose`, only on request (§ 6). Not yet: selection by the bandit, nested decomposition.
 5. ✅ **Asynchronous tasks and lease coordinator**, failure tests (§ 7.4): failure and return of the coordinator over three nodes in tests, failure on hardware with real lease times. Not yet: idempotence over subtask IDs.
-6. **Canary tasks** and manipulation tests.
+6. ✅ **Canary tasks** and manipulation tests (§ 2.3, § 10): canaries for creators and verifiers, manipulation tests as simulation; verifier trust by balanced hit rate. Not yet: canaries for code (sandbox, phase 4), manipulation tests on hardware.
 
 Every stage can be switched off with `cooperation.selection: rules`, so that the previous behaviour is kept for comparison.
 

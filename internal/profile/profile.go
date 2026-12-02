@@ -88,9 +88,21 @@ func (v VerifierStats) Accuracy() float64 {
 	return float64(v.Hit+v.CorrectOK) / float64(v.Checks())
 }
 
+// Balanced: ausgewogene Trefferquote, der Mittelwert aus „Fehler erkannt“
+// bei falschen und „bestätigt“ bei richtigen Ergebnissen, je mit einem
+// halben Urteil Vorwissen. Ein Prüfer, der immer dasselbe sagt, kommt so nie
+// über 50 %, wie schief die Mischung auch ist; die einfache Trefferquote
+// belohnte einen, der immer „issues“ meldet, sobald viele Ergebnisse falsch
+// waren.
+func (v VerifierStats) Balanced() float64 {
+	catch := (float64(v.Hit) + 0.5) / float64(v.Hit+v.Miss+1)
+	accept := (float64(v.CorrectOK) + 0.5) / float64(v.CorrectOK+v.FalseAlarm+1)
+	return (catch + accept) / 2
+}
+
 // Trusted: Das Urteil dieses Prüfers zählt als Signal.
 func (v VerifierStats) Trusted() bool {
-	return v.Checks() >= verifierMinChecks && v.Accuracy() >= verifierMinAccuracy
+	return v.Checks() >= verifierMinChecks && v.Balanced() >= verifierMinAccuracy
 }
 
 type agentProfile struct {

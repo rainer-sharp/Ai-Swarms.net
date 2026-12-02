@@ -28,25 +28,29 @@ func (p *Profile) SampleCreator(agent, skill string, strength int, rng *rand.Ran
 	return r.R + r.RD*normal(rng)
 }
 
-// SampleVerifier zieht die Trefferquote des Agenten als Prüfer in skill aus
-// Beta(a, b): beobachtete richtige und falsche Urteile plus Vorwissen aus
-// strength im Umfang von drei Urteilen (unbekannte Stärke: 50 %). Ein Prüfer,
-// der oft danebenlag, rückt nach hinten, ein unbekannter bekommt Gelegenheiten.
+// SampleVerifier zieht die ausgewogene Trefferquote des Agenten als Prüfer
+// in skill: je eine Ziehung für „Fehler erkannt“ (Beta über erkannte und
+// übersehene Fehler) und „richtig bestätigt“ (Beta über Bestätigungen und
+// Fehlalarme), gemittelt wie in Balanced. Vorwissen aus strength zählt in
+// jeder der beiden wie anderthalb Urteile (unbekannte Stärke: 50 %). Ein
+// Prüfer, der oft danebenlag oder immer dasselbe sagt, rückt nach hinten,
+// ein unbekannter bekommt Gelegenheiten.
 func (p *Profile) SampleVerifier(agent, skill string, strength int, rng *rand.Rand) float64 {
-	right, wrong := 0.0, 0.0
+	var v VerifierStats
 	p.mu.Lock()
-	if a := p.agents[agent]; a != nil && a.Verifier != nil {
-		if v := a.Verifier[skill]; v != nil {
-			right, wrong = float64(v.Hit+v.CorrectOK), float64(v.FalseAlarm+v.Miss)
-		}
+	if a := p.agents[agent]; a != nil && a.Verifier != nil && a.Verifier[skill] != nil {
+		v = *a.Verifier[skill]
 	}
 	p.mu.Unlock()
 	prior := 0.5
 	if strength > 0 {
 		prior = float64(min(strength, 10)) / 10
 	}
-	const priorWeight = 3
-	return sampleBeta(rngOr(rng), 1+priorWeight*prior+right, 1+priorWeight*(1-prior)+wrong)
+	const priorWeight = 1.5
+	r := rngOr(rng)
+	catch := sampleBeta(r, 1+priorWeight*prior+float64(v.Hit), 1+priorWeight*(1-prior)+float64(v.Miss))
+	accept := sampleBeta(r, 1+priorWeight*prior+float64(v.CorrectOK), 1+priorWeight*(1-prior)+float64(v.FalseAlarm))
+	return (catch + accept) / 2
 }
 
 func normal(rng *rand.Rand) float64 {

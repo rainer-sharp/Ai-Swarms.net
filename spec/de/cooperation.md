@@ -48,7 +48,7 @@ Ablage: `<data_dir>/profile.json`, nur lokal, atomar geschrieben. Agenten werden
 |---|---|---|---|
 | 1 | **objektiv**: Unit-Tests bestanden, exakte Lösung getroffen | Partie gegen eine feste Referenz (Sieg/Niederlage) mit vollem Gewicht | Benchmark (`swarmainet bench`), Canary-Aufgaben (§ 2.3), später Code-Ausführung in der Sandbox (Phase 4) |
 | 2 | **Canary**: Aufgabe mit bekannter Lösung, unauffällig eingestreut | wie objektiv | § 2.3 |
-| 3 | **Prüferurteil** eines Agenten anderer Familie (`ok` / `issues`) | Partie mit halbem Gewicht; nur wenn die Prüferbewertung des Prüfers ausreicht: mindestens 5 objektiv überprüfte Urteile, davon mindestens 60 % zutreffend | jeder Auftrag mit Prüfer |
+| 3 | **Prüferurteil** eines Agenten anderer Familie (`ok` / `issues`) | Partie mit halbem Gewicht; nur wenn die Prüferbewertung des Prüfers ausreicht: mindestens 5 objektiv überprüfte Urteile und eine **ausgewogene Trefferquote** von mindestens 60 % – der Mittelwert aus „Fehler erkannt“ bei falschen und „bestätigt“ bei richtigen Ergebnissen, damit ein Prüfer, der immer dasselbe sagt, sie nie erreicht | jeder Auftrag mit Prüfer |
 | 4 | **Nutzerfeedback** zum Endergebnis (gut / schlecht) | Partie mit Gewicht ¼ für alle beteiligten Ersteller | Gateway, § 8 |
 | – | Selbstauskunft (`strength`, `confidence`) | nur Startwert, nie ein Signal | Fähigkeitsanzeige |
 
@@ -68,6 +68,8 @@ Ein Knoten KANN fremde Agenten gelegentlich mit Aufgaben bekannter Lösung prüf
 - Höchstens 5 % der Teilaufträge an einen Agenten, bei neuen Agenten in der **Neulingsphase** mehr (bis zur RD-Schwelle).
 - Canaries verbrauchen fremde Rechenzeit: Sie zählen in der Bilanz (Quittungen) wie normale Aufträge, und ein Knoten SOLL sie nur an Peers schicken, für die er auch selbst rechnet oder die er vertraut.
 - Der gemeinsame Benchmark-Pool mit Commit-Reveal ist Phase 4; in Phase 3 reicht ein lokaler Satz.
+
+**Umsetzung (Stufe 6):** Mit `cooperation.selection: bandit` schickt der Knoten eigenen Aufträgen Kanarienaufgaben an die beteiligten Agenten hinterher: höchstens `cooperation.canary_rate` der Teilaufträge je Agent und Rolle (Standard 5 %), in der Neulingsphase `canary_newcomer_rate` (Standard 20 %; Ersteller bis RD ≤ 150, Prüfer bis 5 überprüfte Urteile), nur an eigene und vertraute Agenten. Ersteller bekommen eine Rechenaufgabe mit frisch gewürfeltem Ergebnis in der Form einer gewöhnlichen Anfrage; Prüfer eine solche Aufgabe mit einem Entwurf, der in der Hälfte der Fälle falsch ist, mit derselben Aufforderung und demselben Schema wie bei einer echten Prüfung. Das Ergebnis geht mit vollem Gewicht ins Profil (Ersteller: Partie; Prüfer: Treffer, Fehlalarm, Bestätigung oder Übersehen), aber nicht in Bandit und Regler. Eine gescheiterte Kanarie ergibt kein Signal. Kanarien prüfen nur Agenten mit `general` oder `reasoning.math`; Code braucht die Sandbox aus Phase 4.
 
 ### 2.4 Teilen von Bewertungen
 
@@ -282,6 +284,8 @@ Das Gate ist die Kernhypothese (Messplan). Geprüft wird mit den Versuchsstufen 
 
 Kennzahlen zusätzlich zum Messplan: Konvergenz des Bandits (wie viele Aufträge bis zur stabilen Wahl), Regelungsstabilität (Schwingen des Aufwands), Anteil Exploration, Erkennungsdauer eines manipulierenden Agenten.
 
+**Manipulationstests (Simulation, Stufe 6):** künstliche Agenten, Besetzung nach Profil, Kanarien mit 5 % (Neulinge 20 %) als einziges objektives Signal, fünf Startwerte mit je 1.500 Aufgaben (`internal/profile/manipulation_test.go`). Ein Ersteller, der `strength` 9 angibt, aber nur zu 10 % richtig liegt, war nach 6 bis 85 Aufgaben erkannt – ab dann bekam er in jedem Fenster von 50 Aufgaben höchstens 10 % – und bekam insgesamt 15 bis 42 von 1.500 Aufgaben. Ein Prüfer, der `strength` 9 angibt, aber immer `issues` meldet, wurde nie vertrauenswürdig, seine Urteile verschoben also nie eine Bewertung; als Prüfer rückte er nach 82 bis 495 Aufgaben nach hinten. Die erste Fassung der Regel (60 % einfache Trefferquote) ließ einen solchen Prüfer zufällig vertrauenswürdig werden; daher die ausgewogene Trefferquote (§ 2.2).
+
 **Hinweis zum Stand:** Mit den derzeit verfügbaren Modellen (zwei Familien ohne Modellwechsel) ist Stufe 3 nicht aussagekräftig. Die Mechanismen lassen sich trotzdem bauen und mit Simulationen (künstliche Agenten mit bekannter Qualität) prüfen; die Messung des Gates folgt, sobald unterschiedlichere Modelle bereitstehen.
 
 **Hypothese 2 (Team kleiner Spezialisten)** wird mit eigenen Aufbauten gemessen (Messplan, [Hypothese 2](measurement-plan.md#hypothese-2-team-kleiner-spezialisten)): die Spezialisten mit `decompose` gegen einen großen Generalisten und gegen jeden Spezialisten allein, auf gemischten, mehrteiligen Aufgaben ([Entwurf](../../bench/tasks-mix-draft.jsonl)). Kleine Spezialisten verschiedener Familien sind leichter zu bekommen als große Modelle, deshalb lindert diese Messung auch den Mangel an Vielfalt. Damit sie gut gelingt, fehlen noch zwei Dinge: ein Router, der mehr zuordnet als Code, Mathe und `general` (bisher eine Heuristik), und ein Planer, der das Kompetenzprofil der Agenten sieht und nicht nur die Namen ihrer Fähigkeiten.
@@ -293,7 +297,7 @@ Kennzahlen zusätzlich zum Messplan: Konvergenz des Bandits (wie viele Aufträge
 3. ✅ **PI-Regler** für den Prüfaufwand je Kategorie, dazu der Regler für `θ` mit Kriterium 3 der Kaskade (§ 4.2, § 5). Noch nicht: Latenz-Regler.
 4. ✅ **Task-Graph**: Planer, Zerlegen und Verteilen, Synthese. Muster `decompose`, nur auf Wunsch (§ 6). Noch nicht: Wahl durch den Bandit, verschachtelte Zerlegung.
 5. ✅ **Asynchrone Aufträge und Lease-Koordinator**, Ausfalltests (§ 7.4): Ausfall und Rückkehr des Koordinators über drei Knoten in Tests, Ausfall auf Hardware mit echten Lease-Zeiten. Noch nicht: Idempotenz über Teilauftrags-IDs.
-6. **Canary-Aufgaben** und Manipulationstests.
+6. ✅ **Canary-Aufgaben** und Manipulationstests (§ 2.3, § 10): Kanarien für Ersteller und Prüfer, Manipulationstests als Simulation; Vertrauen in Prüfer nach ausgewogener Trefferquote. Noch nicht: Kanarien für Code (Sandbox, Phase 4), Manipulationstests auf Hardware.
 
 Jede Stufe bleibt hinter `cooperation.selection: rules` abschaltbar, damit das bisherige Verhalten als Vergleich erhalten bleibt.
 

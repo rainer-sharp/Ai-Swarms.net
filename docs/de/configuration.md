@@ -21,6 +21,8 @@ Geheimnisse gehören nicht in die Datei: Der Home-Assistant-Token kommt aus eine
 | `selection` | `rules` | `rules`: es gilt `tasks.pattern`; `bandit`: der Knoten wählt das Muster je Aufgabenkategorie und besetzt Ersteller und Prüfer nach seinem Kompetenzprofil ([Kooperation](../../spec/de/cooperation.md) § 3). Eine Anfrage mit `swarmainet/<muster>` bekommt immer dieses Muster |
 | `coordinate_for_others` | `false` | [asynchrone Aufträge](usage.md#asynchrone-aufträge) vertrauter Peers koordinieren und ihre Prüfpunkte als Ersatzkoordinator halten; dieser Knoten sieht deren Aufträge dann im Klartext |
 | `exploration` | `0.05` | Anteil zufälliger Wahl unter den besetzbaren Mustern (0 bis 0,5) |
+| `canary_rate` | `0.05` | Mit `bandit`: Anteil der Teilaufträge je Agent, denen eine Kanarienaufgabe mit bekannter Lösung folgt, nur an eigene und vertraute Agenten; `0` schaltet Kanarien ab ([Kooperation](../../spec/de/cooperation.md) § 2.3) |
+| `canary_newcomer_rate` | `0.2` | Dasselbe für Agenten in der Neulingsphase |
 | `targets` | code 0,9, math 0,95, sonst 0,85 | Sollwerte je Kategorie, z. B. `code: { quality: 0.9, cascade_error: 0.05 }`. Mit `bandit` halten Regler die Erfolgsquote bei `quality` (über einen Mindestaufwand) und die Fehlerquote der günstigen Stufe der Kaskade bei `cascade_error` (Standard 0,05, über die Schwelle `θ`) ([Kooperation](../../spec/de/cooperation.md) § 4.2); `latency_p90_s` ist für den Latenz-Regler vorgesehen |
 
 ## Netz-Schlüssel (`node.…`)

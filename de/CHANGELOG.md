@@ -8,7 +8,12 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ### Hinzugefügt
 
+- **Kanarienaufgaben und Manipulationstests (Kooperation Stufe 6):** Mit `cooperation.selection: bandit` schickt der Knoten den Agenten, die an seinen Aufträgen gearbeitet haben, gelegentlich Aufgaben mit bekannter Lösung – Rechenaufgaben für Ersteller, richtige oder falsche Entwürfe für Prüfer –, höchstens `cooperation.canary_rate` (Standard 5 %) je Agent und Rolle, 20 % für Neulinge, nur an eigene und vertraute Agenten. Das Ergebnis ist ein objektives Signal für das Kompetenzprofil. In Simulationen war ein Ersteller, der sich als stark ausgibt, aber meist falsch liegt, nach 6 bis 85 Aufgaben erkannt; ein Prüfer, der nur Fehlalarme gibt, bekam nie Gewicht. ([Kooperation](../spec/de/cooperation.md) § 2.3, § 10)
 - **Verfügbarkeit über Standorte:** Das Skript `bench/scripts/failover_sites.py` führt die Messung der Verfügbarkeit mit Anbietern auf mehreren Rechnern und gemeinsamem Ausfallplan aus. Mit einem Notebook im Mobilfunk (über Relay erreicht), einem Modellserver und einer VM beantworteten zwei und drei Anbieter alle Anfragen, das Notebook allein 98 %. ([Bericht](../bench/de/report-failover.md#über-standorte))
+
+### Geändert
+
+- Die Urteile eines Prüfers zählen jetzt, sobald seine **ausgewogene Trefferquote** (Mittelwert aus „Fehler erkannt“ bei falschen und „bestätigt“ bei richtigen Ergebnissen) über mindestens 5 überprüfte Urteile 60 % erreicht; bisher die einfache Trefferquote, die ein Prüfer, der immer `issues` meldet, zufällig erreichen konnte. ([Kooperation](../spec/de/cooperation.md) § 2.2)
 
 ## [0.10.0] – 2026-12-02
 

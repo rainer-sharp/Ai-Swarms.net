@@ -53,6 +53,9 @@ type Node struct {
 	// Prüfpunkte, die dieser Knoten als Ersatzkoordinator hält (lease.go).
 	heldMu sync.Mutex
 	held   map[string]*heldLease
+	// Kanarienaufgaben (canary.go).
+	canaryOnce sync.Once
+	canaries   *canaryState
 }
 
 // Options erlaubt Tests, Sensoren und Energiequelle zu ersetzen.
@@ -286,6 +289,7 @@ func (n *Node) Ask(ctx context.Context, req orchestrator.Request) (*orchestrator
 	}
 	if err == nil {
 		n.recordProfile(ans)
+		n.canaryAfter(ans)
 	}
 	if ans != nil {
 		slog.Info("auftrag", "task", ans.TaskID, "muster", ans.Pattern, "skill", ans.Skill, "urteil", ans.Verdict, "schritte", len(ans.Steps),
