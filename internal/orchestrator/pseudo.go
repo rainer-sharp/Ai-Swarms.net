@@ -4,12 +4,14 @@
 package orchestrator
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/pseudo"
@@ -86,6 +88,10 @@ func (r *run) pseudonymizer(ctx context.Context) (*pseudo.Mapping, []protocol.Ch
 	if len(conv) != len(r.req.Messages) {
 		src += messagesText(conv)
 	}
+	// Werkzeugdefinitionen gehen mit: auch ihre Beschreibungen prüfen.
+	if hasTools(r.req) {
+		src += jsonText(string(r.req.Tools)) + "\n"
+	}
 	if err := r.detectEntities(ctx, m, agents, src); err != nil {
 		return fail(err)
 	}
@@ -117,13 +123,20 @@ func (r *run) ownModels() []Agent {
 	return agents
 }
 
+// messagesText: Text des Gesprächs für Kürzen und Erkennung; aus Werkzeug-
+// Argumenten und JSON-Ergebnissen die Zeichenketten mit ausgeschriebenen
+// Zeichen, damit ein Name wie M\u00fcller als Müller gefunden wird.
 func messagesText(msgs []protocol.ChatMessage) string {
 	var text strings.Builder
 	for _, msg := range msgs {
-		text.WriteString(msg.Content)
+		if msg.Role == "tool" && jsonValue(msg.Content) {
+			text.WriteString(jsonText(msg.Content))
+		} else {
+			text.WriteString(msg.Content)
+		}
 		text.WriteString("\n")
 		for _, c := range msg.ToolCalls {
-			text.WriteString(c.Function.Arguments)
+			text.WriteString(jsonText(c.Function.Arguments))
 			text.WriteString("\n")
 		}
 	}
@@ -181,24 +194,18 @@ func (r *run) detectEntities(ctx context.Context, m *pseudo.Mapping, agents []Ag
 	if len(agents) == 0 {
 		return errors.New("kein eigenes oder vertrautes modell erkennt namen")
 	}
-	for _, chunk := range chunks(src, entityChunk) {
+	for _, chunk := range chunks(src, entityChunk, entityOverlap) {
 		res, _, err := r.exec(ctx, protocol.RoleRouter, agents, fixed(entityPrompt(chunk)), entitySchema, out{label: "Pseudonymisierung"})
 		if err != nil {
 			return fmt.Errorf("erkennung fehlgeschlagen: %w", err)
 		}
-		var found struct {
-			Entities []struct {
-				Text string `json:"text"`
-				Kind string `json:"kind"`
-			} `json:"entities"`
+		found, err := parseEntities(res.Result.Content)
+		if err != nil {
+			return fmt.Errorf("erkennung lieferte kein auswertbares ergebnis: %w", err)
 		}
-		raw := jsonObjRe.FindString(res.Result.Content)
-		if raw == "" || json.Unmarshal([]byte(raw), &found) != nil {
-			return errors.New("erkennung lieferte kein auswertbares ergebnis")
-		}
-		for _, e := range found.Entities {
-			if k := pseudo.Kind(e.Kind); pseudo.ValidNamedKind(k) && k != pseudo.Term && strings.Contains(chunk, strings.TrimSpace(e.Text)) {
-				m.Add(k, e.Text)
+		for _, e := range found {
+			if strings.Contains(chunk, e.text) {
+				m.Add(e.kind, e.text)
 			}
 		}
 	}
@@ -207,37 +214,150 @@ func (r *run) detectEntities(ctx context.Context, m *pseudo.Mapping, agents []Ag
 	return nil
 }
 
-// chunks teilt Text an Zeilengrenzen in Stücke von höchstens n Bytes.
-func chunks(s string, n int) []string {
+type entity struct {
+	kind pseudo.Kind
+	text string
+}
+
+// parseEntities prüft die Antwort der Erkennung streng gegen entitySchema:
+// ein JSON-Objekt mit dem Feld entities als Liste, jeder Eintrag mit text
+// (Zeichenkette) und kind (PERSON, ORG oder LOCATION). Fehlt etwas oder hat
+// es den falschen Typ, ist die Erkennung gescheitert – eine leere Liste
+// dagegen heißt „nichts gefunden“. So wird aus einer kaputten Antwort nie
+// stillschweigend eine Freigabe für fremde Knoten.
+func parseEntities(content string) ([]entity, error) {
+	raw := jsonObjRe.FindString(content)
+	if raw == "" {
+		return nil, errors.New("kein json-objekt")
+	}
+	var got struct {
+		Entities *[]struct {
+			Text *string `json:"text"`
+			Kind *string `json:"kind"`
+		} `json:"entities"`
+	}
+	if err := json.Unmarshal([]byte(raw), &got); err != nil {
+		return nil, err
+	}
+	if got.Entities == nil {
+		return nil, errors.New("feld entities fehlt")
+	}
+	var out []entity
+	for i, e := range *got.Entities {
+		if e.Text == nil || e.Kind == nil {
+			return nil, fmt.Errorf("eintrag %d ohne text oder kind", i+1)
+		}
+		k := pseudo.Kind(*e.Kind)
+		if !pseudo.ValidNamedKind(k) || k == pseudo.Term {
+			return nil, fmt.Errorf("eintrag %d: unbekannte art %q", i+1, *e.Kind)
+		}
+		if t := strings.TrimSpace(*e.Text); t != "" {
+			out = append(out, entity{kind: k, text: t})
+		}
+	}
+	return out, nil
+}
+
+// entityOverlap: So viel Text wiederholt der nächste Erkennungsabschnitt vom
+// Ende des vorigen, damit ein Name an der Grenze in einem Abschnitt ganz steht.
+const entityOverlap = 300
+
+// chunks teilt Text in Abschnitte von höchstens n Bytes, bevorzugt an
+// Zeilengrenzen, sonst an Leerraum, nie mitten in einem UTF-8-Zeichen. Jeder
+// Abschnitt nach dem ersten beginnt bis zu overlap Bytes vor dem Ende des
+// vorigen (an einer Wortgrenze), damit Namen über eine Grenze hinweg in
+// einem Abschnitt vollständig vorkommen.
+func chunks(s string, n, overlap int) []string {
 	var out []string
 	for len(s) > n {
-		i := strings.LastIndex(s[:n], "\n")
-		if i <= 0 {
-			i = n
+		cut := cutPoint(s, n)
+		out = append(out, s[:cut])
+		next := cut
+		if overlap > 0 && overlap < cut {
+			next = runeStart(s, cut-overlap)
+			if i := strings.IndexAny(s[next:cut], " \t\n"); i >= 0 {
+				next += i + 1 // an einer Wortgrenze beginnen
+			}
+			if next <= 0 || next >= cut {
+				next = cut
+			}
 		}
-		out = append(out, s[:i])
-		s = s[i:]
+		s = s[next:]
 	}
 	return append(out, s)
 }
 
+// cutPoint: Ende des ersten Abschnitts – letzte Zeilengrenze, sonst letzter
+// Leerraum, jeweils in der zweiten Hälfte (damit jeder Abschnitt ein gutes
+// Stück weiterkommt), sonst die letzte Zeichengrenze vor n.
+func cutPoint(s string, n int) int {
+	if i := strings.LastIndex(s[:n], "\n"); i > n/2 {
+		return i + 1
+	}
+	if i := strings.LastIndexAny(s[:n], " \t"); i > n/2 {
+		return i + 1
+	}
+	if c := runeStart(s, n); c > 0 {
+		return c
+	}
+	return n
+}
+
+// runeStart: größte Position ≤ i, an der ein UTF-8-Zeichen beginnt.
+func runeStart(s string, i int) int {
+	for i > 0 && i < len(s) && !utf8.RuneStart(s[i]) {
+		i--
+	}
+	return i
+}
+
 // pseudoTask ersetzt in einem Teilauftrag für einen fremden Agenten alle
-// erkannten Angaben und hängt den Hinweis zu den Platzhaltern an. Die
-// Platzhalter sind je Teilauftrag ab 1 nummeriert (pseudo.View); mit der
-// zurückgegebenen Sicht wird die Antwort zurückgetauscht.
-func pseudoTask(pz *pseudo.Mapping, t *Task) *pseudo.View {
+// erkannten Angaben und hängt den Hinweis zu den Platzhaltern an. Das gilt
+// für den ganzen Teilauftrag, nicht nur für die Nachrichten: Werkzeug-
+// Argumente und JSON-Ergebnisse von Werkzeugen werden als JSON verarbeitet
+// (auch maskierte Zeichen wie \u00fc), Werkzeugdefinitionen und das
+// Antwortschema ebenso, wobei nur ihr Gerüst (Schlüssel, Typen, Namen der
+// Werkzeuge, Pflichtfelder, Formate) unverändert bleibt. Ungültiges JSON in
+// Argumenten, Werkzeugen oder Schema ist ein Fehler: Ein solcher Teilauftrag
+// geht nicht an Fremde. Die Platzhalter sind je Teilauftrag ab 1 nummeriert
+// (pseudo.View); mit der zurückgegebenen Sicht wird die Antwort
+// zurückgetauscht.
+func pseudoTask(pz *pseudo.Mapping, t *Task) (*pseudo.View, error) {
 	m := pz.View()
 	msgs := make([]protocol.ChatMessage, len(t.Messages))
 	for i, msg := range t.Messages {
-		msg.Content = m.Apply(msg.Content)
+		if msg.Role == "tool" && jsonValue(msg.Content) {
+			c, err := pseudoJSON(m.Apply, []byte(msg.Content), nil)
+			if err != nil {
+				return nil, fmt.Errorf("werkzeug-ergebnis: %w", err)
+			}
+			msg.Content = string(c)
+		} else {
+			msg.Content = m.Apply(msg.Content)
+		}
 		if len(msg.ToolCalls) > 0 {
 			calls := slices.Clone(msg.ToolCalls)
 			for j := range calls {
-				calls[j].Function.Arguments = m.Apply(calls[j].Function.Arguments)
+				args, err := pseudoJSON(m.Apply, []byte(calls[j].Function.Arguments), nil)
+				if err != nil {
+					return nil, fmt.Errorf("argumente von %s: %w", calls[j].Function.Name, err)
+				}
+				calls[j].Function.Arguments = string(args)
 			}
 			msg.ToolCalls = calls
 		}
 		msgs[i] = msg
+	}
+	var err error
+	if t.Tools, err = pseudoJSON(m.Apply, t.Tools, schemaFrame); err != nil {
+		return nil, fmt.Errorf("werkzeugdefinitionen: %w", err)
+	}
+	if t.JSONSchema != "" {
+		sc, err := pseudoJSON(m.Apply, []byte(t.JSONSchema), schemaFrame)
+		if err != nil {
+			return nil, fmt.Errorf("antwortschema: %w", err)
+		}
+		t.JSONSchema = string(sc)
 	}
 	if len(msgs) > 0 && msgs[0].Role == "system" {
 		msgs[0].Content += "\n\n" + pseudo.Hint
@@ -245,19 +365,151 @@ func pseudoTask(pz *pseudo.Mapping, t *Task) *pseudo.View {
 		msgs = append([]protocol.ChatMessage{{Role: "system", Content: pseudo.Hint}}, msgs...)
 	}
 	t.Messages = msgs
+	return m, nil
+}
+
+// pseudoStream tauscht Platzhalter auch im Stream zurück; aufzurufen, nachdem
+// t.OnDelta gesetzt ist.
+func pseudoStream(m *pseudo.View, t *Task) {
 	if t.OnDelta != nil {
 		content, reasoning, next := m.Stream(), m.Stream(), t.OnDelta
 		t.OnDelta = func(c, rs string) { next(content.Write(c), reasoning.Write(rs)) }
 		t.flush = func() { next(content.Flush(), reasoning.Flush()) }
 	}
-	return m
 }
 
-// revertResult tauscht die Platzhalter in der Antwort eines fremden Agenten zurück.
+// schemaFrame: Felder von Werkzeugdefinitionen und JSON-Schemas, deren
+// Zeichenketten das Gerüst bilden und unverändert bleiben müssen – sonst
+// passt etwa required nicht mehr zu den Schlüsseln oder der Name eines
+// Werkzeugs nicht mehr zu seinem Aufruf. Freitexte (description, title, enum,
+// default, examples …) werden ersetzt.
+func schemaFrame(key string) bool {
+	switch key {
+	case "type", "name", "required", "format", "pattern", "$ref", "$schema", "$id", "$anchor", "contentEncoding", "contentMediaType":
+		return true
+	}
+	return false
+}
+
+// pseudoJSON wendet f auf alle Zeichenketten in raw an, ausgenommen Schlüssel
+// und Zeichenketten (auch Listen davon) unter Schlüsseln, für die frame true
+// liefert. Leere Eingabe und null bleiben, ungültiges JSON ist ein Fehler.
+func pseudoJSON(f func(string) string, raw []byte, frame func(string) bool) ([]byte, error) {
+	if len(bytes.TrimSpace(raw)) == 0 || string(bytes.TrimSpace(raw)) == "null" {
+		return raw, nil
+	}
+	v, err := decodeJSON(raw)
+	if err != nil {
+		return nil, fmt.Errorf("kein gültiges json: %w", err)
+	}
+	var walk func(v any) any
+	walk = func(v any) any {
+		switch x := v.(type) {
+		case string:
+			return f(x)
+		case []any:
+			for i := range x {
+				x[i] = walk(x[i])
+			}
+		case map[string]any:
+			for k, val := range x {
+				if frame != nil && frame(k) && onlyStrings(val) {
+					continue
+				}
+				x[k] = walk(val)
+			}
+		}
+		return v
+	}
+	return encodeJSON(walk(v))
+}
+
+// decodeJSON liest genau einen JSON-Wert; Zahlen bleiben unverändert.
+func decodeJSON(raw []byte) (any, error) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil {
+		return nil, err
+	}
+	if dec.More() {
+		return nil, errors.New("daten nach dem json-wert")
+	}
+	return v, nil
+}
+
+func encodeJSON(v any) ([]byte, error) {
+	var b bytes.Buffer
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(v); err != nil {
+		return nil, err
+	}
+	return bytes.TrimRight(b.Bytes(), "\n"), nil
+}
+
+func onlyStrings(v any) bool {
+	switch x := v.(type) {
+	case string:
+		return true
+	case []any:
+		for _, e := range x {
+			if _, ok := e.(string); !ok {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+// jsonValue: Ist s ein JSON-Objekt oder eine JSON-Liste?
+func jsonValue(s string) bool {
+	t := strings.TrimSpace(s)
+	return (strings.HasPrefix(t, "{") || strings.HasPrefix(t, "[")) && json.Valid([]byte(t))
+}
+
+// jsonText: alle Zeichenketten eines JSON-Werts (ohne Schlüssel), für die
+// Erkennung; maskierte Zeichen sind dann ausgeschrieben. Kein gültiges
+// JSON: der Text selbst.
+func jsonText(raw string) string {
+	v, err := decodeJSON([]byte(raw))
+	if err != nil {
+		return raw
+	}
+	var b strings.Builder
+	var walk func(v any)
+	walk = func(v any) {
+		switch x := v.(type) {
+		case string:
+			b.WriteString(x)
+			b.WriteString("\n")
+		case []any:
+			for _, e := range x {
+				walk(e)
+			}
+		case map[string]any:
+			for _, e := range x {
+				walk(e)
+			}
+		}
+	}
+	walk(v)
+	return b.String()
+}
+
+// revertResult tauscht die Platzhalter in der Antwort eines fremden Agenten
+// zurück; in Werkzeug-Argumenten als JSON, damit Anführungszeichen oder
+// Backslashes im Original das JSON nicht zerbrechen.
 func revertResult(m *pseudo.View, res *protocol.Result) {
 	res.Result.Content = m.Revert(res.Result.Content)
 	res.Result.Summary = m.Revert(res.Result.Summary)
 	for i := range res.Result.ToolCalls {
-		res.Result.ToolCalls[i].Function.Arguments = m.Revert(res.Result.ToolCalls[i].Function.Arguments)
+		args := res.Result.ToolCalls[i].Function.Arguments
+		if out, err := pseudoJSON(m.Revert, []byte(args), nil); err == nil {
+			res.Result.ToolCalls[i].Function.Arguments = string(out)
+		} else {
+			res.Result.ToolCalls[i].Function.Arguments = m.Revert(args)
+		}
 	}
 }

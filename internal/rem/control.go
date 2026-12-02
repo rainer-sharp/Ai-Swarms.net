@@ -4,6 +4,7 @@
 package rem
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -37,17 +38,34 @@ func (m *Manager) Persist(path string) error {
 	}
 	var c control
 	if err == nil {
-		err = json.Unmarshal(data, &c)
+		c, err = parseControl(data)
 	}
 	if err != nil {
 		m.stopped, m.since = true, m.now()
 		return fmt.Errorf("%w (%s): %v", ErrControlUnreadable, path, err)
 	}
 	m.paused, m.stopped, m.since = c.Paused, c.Stopped, c.Since
-	if !c.Paused && !c.Stopped {
-		m.since = time.Time{}
-	}
 	return nil
+}
+
+// parseControl liest die Steuerdatei streng: genau ein JSON-Objekt ohne
+// unbekannte Felder, und Pause oder Sofort-Stopp muss gelten. Die Datei gibt
+// es nur in diesem Fall – resume löscht sie –, jeder andere Inhalt ist also
+// unerwartet und darf einen Stopp nicht stillschweigend aufheben.
+func parseControl(data []byte) (control, error) {
+	var c control
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&c); err != nil {
+		return control{}, err
+	}
+	if dec.More() {
+		return control{}, errors.New("daten nach dem json-objekt")
+	}
+	if !c.Paused && !c.Stopped {
+		return control{}, errors.New("weder pause noch sofort-stopp vermerkt")
+	}
+	return c, nil
 }
 
 // saveLocked schreibt den Bedienzustand atomar oder löscht die Datei, wenn

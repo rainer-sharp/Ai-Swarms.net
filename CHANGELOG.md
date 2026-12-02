@@ -16,6 +16,12 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 - A verifier's verdicts now count once its **balanced hit rate** (mean of “error found” on wrong and “confirmed” on correct results) reaches 60 % over at least 5 checked verdicts; previously the plain hit rate, which a verifier that always reports `issues` could reach by chance. ([cooperation](spec/cooperation.md) § 2.2)
 
+### Fixed
+
+- **`reduced` covers the whole subtask:** for foreign agents, tool definitions (descriptions, `enum`, defaults …) and the response schema are now pseudonymised too, not only messages; only their frame (keys, types, tool names, `required`, formats) stays. Tool arguments and JSON tool results are processed as JSON, so escaped characters such as `M\u00fcller` are found and replaced, and arguments come back as valid JSON even if an original contains quotes. Invalid JSON in arguments, tools or schema keeps the subtask away from strangers. Name recognition also sees the texts of tool definitions and arguments.
+- **Name recognition is checked strictly:** an answer without the `entities` list, or with an entry missing `text` or `kind` or with an unknown kind, counts as failed recognition (strangers get nothing); previously it counted as “no names found”. Long texts are split at line or word boundaries, never inside a UTF-8 character, with an overlap so that a name at a boundary stands complete in one section.
+- **State file checked at start:** a `control.json` with valid JSON that records neither pause nor emergency stop (or contains unknown fields) was read as a release; since `resume` deletes the file, such content is now treated like an unreadable file and the node starts in emergency stop.
+
 ## [0.10.0] – 2026-12-02
 
 The swarm now stays available when providers fail, and it is measured: with each provider unavailable a fifth of the time, two providers of the same model answered 99.8 % of the requests and three all of them; a provider that comes back is used again within seconds. For this, the coordinator now also retries when providers are only temporarily gone. Slow models and long tasks with `decompose` get adjustable time limits, and with `cooperation.selection: bandit` the competence profile casts creators and verifiers. The protocol stays at version 0.1; the new field is optional, so nodes with 0.10.0 and 0.9.0 work together. Existing configurations keep working without changes.

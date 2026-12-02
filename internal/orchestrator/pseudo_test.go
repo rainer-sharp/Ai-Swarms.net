@@ -5,9 +5,11 @@ package orchestrator
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/pseudo"
@@ -118,6 +120,215 @@ func TestReducedAudioStaysTrusted(t *testing.T) {
 	}}}
 	_, err := o.Run(context.Background(), Request{Privacy: protocol.PrivacyReduced,
 		Audio: &protocol.Audio{Data: []byte("RIFF"), Filename: "a.wav"}})
+	if called || !errors.Is(err, ErrPrivacy) {
+		t.Fatalf("fremd aufgerufen %v, fehler %v", called, err)
+	}
+}
+
+// TestParseEntitiesStrict: Nur eine Antwort nach Schema zählt; fehlt
+// entities oder hat ein Pflichtfeld den falschen Typ, gilt die Erkennung als
+// gescheitert. Eine leere Liste heißt „nichts gefunden“.
+func TestParseEntitiesStrict(t *testing.T) {
+	for in, want := range map[string]int{
+		`{"entities":[]}`: 0,
+		`Hier: {"entities":[{"text":" Anna Berg ","kind":"PERSON"},{"text":"Ulm","kind":"LOCATION"}]}`: 2,
+		`{"entities":[{"text":"","kind":"ORG"}]}`:                                                      0,
+	} {
+		got, err := parseEntities(in)
+		if err != nil || len(got) != want {
+			t.Errorf("%s: %v %v", in, got, err)
+		}
+	}
+	for _, in := range []string{
+		`{}`, `{"entities":null}`, `{"entities":"Anna"}`, `{"entities":{"text":"Anna"}}`, `{"names":[]}`,
+		`{"entities":[{"text":"Anna"}]}`, `{"entities":[{"kind":"PERSON"}]}`, `{"entities":[{"text":3,"kind":"PERSON"}]}`,
+		`{"entities":[{"text":"Anna","kind":"DATE"}]}`, `{"entities":[{"text":"Anna","kind":"TERM"}]}`,
+		`{"entities":["Anna"]}`, `kein json`,
+	} {
+		if got, err := parseEntities(in); err == nil {
+			t.Errorf("%s angenommen: %v", in, got)
+		}
+	}
+}
+
+// TestReducedMissingEntitiesStaysTrusted: Eine Erkennung ohne entities ist
+// keine Freigabe – Fremde bekommen nichts.
+func TestReducedMissingEntitiesStaysTrusted(t *testing.T) {
+	called := false
+	fn := map[string]func(Task) (string, error){
+		"eigen": func(Task) (string, error) { return `{"result":"keine namen"}`, nil },
+		"fremd": func(Task) (string, error) { called = true; return "x", nil },
+	}
+	_, err := reducedRun(t, fn, []string{"fremd"}, nil)
+	if called || !errors.Is(err, ErrPrivacy) {
+		t.Fatalf("fremd aufgerufen %v, fehler %v", called, err)
+	}
+}
+
+// TestChunks: Abschnitte sind höchstens n Bytes lang, gültiges UTF-8, decken
+// den ganzen Text ab, und jeder Name an einer Grenze steht in einem
+// Abschnitt vollständig.
+func TestChunks(t *testing.T) {
+	name := "Jürgen Ölmüller-Straßenkötter"
+	var b strings.Builder
+	for i := 0; b.Len() < 5000; i++ {
+		switch i % 3 {
+		case 0:
+			b.WriteString("äöü€𝄞 ") // Mehrbyte-Zeichen
+		case 1:
+			b.WriteString(name + " ")
+		default:
+			b.WriteString(strings.Repeat("x", i%40) + "\n")
+		}
+	}
+	long := strings.Repeat("ß", 3000) // ohne Leerraum und Zeilenumbruch
+	for _, s := range []string{b.String(), long, long + " " + name + " " + long} {
+		for _, n := range []int{97, 500, 1200} {
+			cs := chunks(s, n, 60)
+			for i, c := range cs {
+				if len(c) > n || !utf8.ValidString(c) || c == "" {
+					t.Fatalf("n=%d abschnitt %d: länge %d, utf-8 %v", n, i, len(c), utf8.ValidString(c))
+				}
+			}
+			// alles abgedeckt: der Text ergibt sich aus den Abschnitten
+			if !strings.HasPrefix(s, cs[0]) || !strings.HasSuffix(s, cs[len(cs)-1]) {
+				t.Fatalf("n=%d: anfang oder ende fehlt", n)
+			}
+			pos := 0
+			for _, c := range cs {
+				i := strings.Index(s[pos:], c)
+				if i < 0 {
+					t.Fatalf("n=%d: abschnitt nicht in folge", n)
+				}
+				pos += i + 1
+			}
+			// jedes Vorkommen des Namens steht ganz in einem Abschnitt
+			want, got := strings.Count(s, name), 0
+			for _, c := range cs {
+				got += strings.Count(c, name)
+			}
+			if got < want {
+				t.Fatalf("n=%d: name %d-mal im text, nur %d-mal ganz in abschnitten", n, want, got)
+			}
+		}
+	}
+	if cs := chunks("kurz", 100, 30); len(cs) != 1 || cs[0] != "kurz" {
+		t.Fatalf("%q", cs)
+	}
+}
+
+// resultExec: Ausführung, die ein ganzes Ergebnis liefert (mit Aufrufen).
+type resultExec map[string]func(Task) protocol.Result
+
+func (x resultExec) Execute(_ context.Context, a Agent, t Task) (protocol.Result, error) {
+	res := x[a.ID](t)
+	res.Role = t.Role
+	return res, nil
+}
+
+// TestReducedToolsWholeSubtask: Bei reduced mit Werkzeugen sieht ein Fremder
+// weder in den Werkzeugdefinitionen noch in Argumenten (auch maskiert) oder
+// JSON-Ergebnissen ein Original. Das Gerüst der Werkzeuge bleibt gültig, und
+// Argumente seiner Aufrufe kommen als gültiges JSON mit den Originalen zurück,
+// auch wenn ein Original Anführungszeichen enthält.
+func TestReducedToolsWholeSubtask(t *testing.T) {
+	tools := json.RawMessage(`[{"type":"function","function":{"name":"send_mail",` +
+		`"description":"Schickt Post im Auftrag von Anna Berg.","parameters":{"type":"object","required":["name","team"],` +
+		`"properties":{"name":{"type":"string","description":"Empfänger, etwa Anna Berg","enum":["Anna Berg","Ulm"]},` +
+		`"team":{"type":"string"}}}}}]`)
+	msgs := []protocol.ChatMessage{
+		{Role: "user", Content: "Schick die Unterlagen weiter."},
+		{Role: "assistant", ToolCalls: []protocol.ToolCall{{ID: "c1", Type: "function", Function: protocol.ToolFunction{
+			Name: "lookup", Arguments: `{"who":"J\u00fcrgen M\u00fcller","team":"Team \"Nord\""}`}}}},
+		{Role: "tool", ToolCallID: "c1", Content: `{"mail":"juergen@example.org","boss":"Anna Berg"}`},
+	}
+	var seen Task
+	ex := resultExec{
+		"eigen": func(Task) protocol.Result {
+			return protocol.Result{Result: protocol.ResultBody{Status: protocol.StatusOK,
+				Content: `{"entities":[{"text":"Anna Berg","kind":"PERSON"},{"text":"Jürgen Müller","kind":"PERSON"},{"text":"Ulm","kind":"LOCATION"}]}`}}
+		},
+		"fremd": func(t Task) protocol.Result {
+			seen = t
+			// Der Fremde ruft das Werkzeug mit den Platzhaltern auf, die er sah.
+			return protocol.Result{Result: protocol.ResultBody{Status: protocol.StatusOK, ToolCalls: []protocol.ToolCall{{
+				ID: "c2", Type: "function", Function: protocol.ToolFunction{Name: "send_mail", Arguments: t.Messages[2].ToolCalls[0].Function.Arguments}}}}}
+		},
+	}
+	dir := staticDir{
+		{ID: "eigen", Local: true, Family: "mistral", Skills: []string{"general"}},
+		{ID: "fremd", PeerID: "p9", Family: "qwen", Skills: []string{"general"}, Tools: true, ToolsAllow: []string{"send_mail", "lookup"}},
+	}
+	o := &Orchestrator{Dir: dir, Exec: ex}
+	ans, err := o.Run(context.Background(), Request{Messages: msgs, Tools: tools, Pattern: PatternSingle,
+		Privacy: protocol.PrivacyReduced, Agents: []string{"fremd"}, PseudonymizeTerms: []string{`Team "Nord"`}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all strings.Builder
+	all.Write(seen.Tools)
+	all.WriteString(seen.JSONSchema)
+	for _, m := range seen.Messages {
+		all.WriteString(m.Content)
+		for _, c := range m.ToolCalls {
+			all.WriteString(c.Function.Arguments)
+		}
+	}
+	for _, leak := range []string{"Anna Berg", "Müller", `M\u00fcller`, "Ulm", "juergen@example.org", "Nord"} {
+		if strings.Contains(all.String(), leak) {
+			t.Fatalf("fremder sieht %q:\n%s", leak, all.String())
+		}
+	}
+	// Gerüst unverändert: Name, Typen, Pflichtfelder
+	var def []struct {
+		Function struct {
+			Name       string `json:"name"`
+			Parameters struct {
+				Type       string                     `json:"type"`
+				Required   []string                   `json:"required"`
+				Properties map[string]json.RawMessage `json:"properties"`
+			} `json:"parameters"`
+		} `json:"function"`
+	}
+	if err := json.Unmarshal(seen.Tools, &def); err != nil || len(def) != 1 || def[0].Function.Name != "send_mail" ||
+		def[0].Function.Parameters.Type != "object" || strings.Join(def[0].Function.Parameters.Required, ",") != "name,team" ||
+		len(def[0].Function.Parameters.Properties) != 2 {
+		t.Fatalf("werkzeug verändert: %v %s", err, seen.Tools)
+	}
+	if !strings.Contains(string(seen.Tools), `"enum":["[PERSON_`) {
+		t.Fatalf("enum nicht ersetzt: %s", seen.Tools)
+	}
+	// Rücktausch als gültiges JSON mit den Originalen
+	if len(ans.ToolCalls) != 1 {
+		t.Fatalf("aufrufe %+v", ans.ToolCalls)
+	}
+	var back map[string]string
+	if err := json.Unmarshal([]byte(ans.ToolCalls[0].Function.Arguments), &back); err != nil ||
+		back["who"] != "Jürgen Müller" || back["team"] != `Team "Nord"` {
+		t.Fatalf("rücktausch %q: %v", ans.ToolCalls[0].Function.Arguments, err)
+	}
+}
+
+// TestReducedInvalidToolArgsStayTrusted: Ungültiges JSON in Argumenten lässt
+// sich nicht sicher ersetzen; der Teilauftrag geht nicht an Fremde.
+func TestReducedInvalidToolArgsStayTrusted(t *testing.T) {
+	called := false
+	ex := resultExec{
+		"eigen": func(Task) protocol.Result {
+			return protocol.Result{Result: protocol.ResultBody{Status: protocol.StatusOK, Content: `{"entities":[]}`}}
+		},
+		"fremd": func(Task) protocol.Result { called = true; return protocol.Result{} },
+	}
+	dir := staticDir{
+		{ID: "eigen", Local: true, Family: "mistral", Skills: []string{"general"}},
+		{ID: "fremd", PeerID: "p9", Family: "qwen", Skills: []string{"general"}, Tools: true, ToolsAllow: []string{"send_mail", "lookup"}},
+	}
+	o := &Orchestrator{Dir: dir, Exec: ex}
+	_, err := o.Run(context.Background(), Request{Pattern: PatternSingle, Privacy: protocol.PrivacyReduced, Agents: []string{"fremd"},
+		Tools: json.RawMessage(`[{"type":"function","function":{"name":"lookup"}}]`),
+		Messages: []protocol.ChatMessage{{Role: "user", Content: "weiter"},
+			{Role: "assistant", ToolCalls: []protocol.ToolCall{{ID: "c1", Type: "function", Function: protocol.ToolFunction{Name: "lookup", Arguments: `{"who": Anna`}}}},
+			{Role: "tool", ToolCallID: "c1", Content: "nichts"}}})
 	if called || !errors.Is(err, ErrPrivacy) {
 		t.Fatalf("fremd aufgerufen %v, fehler %v", called, err)
 	}

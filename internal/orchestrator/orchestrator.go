@@ -841,6 +841,17 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 			pz, conv = m, min
 		}
 		t.Messages = msgs(conv)
+		var view *pseudo.View
+		if pz != nil {
+			var err error
+			if view, err = pseudoTask(pz, &t); err != nil {
+				// nicht sicher zu ersetzen: nicht an diesen Fremden
+				r.budget.give()
+				r.limit("teilauftrag nicht pseudonymisierbar, nicht an fremde knoten: " + err.Error())
+				lastErr, allBusy, allRetry = fmt.Errorf("%w: %v", ErrNotPseudonymized, err), false, false
+				continue
+			}
+		}
 		streamed := false // schon Antworttext gestreamt
 		if r.streaming() {
 			if o.label != "" {
@@ -865,9 +876,8 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 				}
 			}
 		}
-		var view *pseudo.View
-		if pz != nil {
-			view = pseudoTask(pz, &t)
+		if view != nil {
+			pseudoStream(view, &t)
 		}
 		start := time.Now()
 		done := r.o.load.begin(a)

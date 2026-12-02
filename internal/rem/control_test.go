@@ -93,6 +93,59 @@ func TestUnreadableControlStops(t *testing.T) {
 	}
 }
 
+// TestUnexpectedControlStops: Auch gültiges JSON zählt als unlesbar, wenn
+// es weder Pause noch Sofort-Stopp vermerkt oder Unerwartetes enthält – die
+// Datei gibt es sonst nicht, resume löscht sie.
+func TestUnexpectedControlStops(t *testing.T) {
+	for _, content := range []string{`{}`, `null`, `[]`, `{"paused":false,"stopped":false}`,
+		`{"stopped":false,"resumed":true}`, `{"paused":true}{"stopped":false}`, `{"paused":"ja"}`, ``} {
+		path := filepath.Join(t.TempDir(), "control.json")
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		m, err := restart(t, path)
+		if !errors.Is(err, ErrControlUnreadable) || !m.Status().Stopped {
+			t.Fatalf("%q: %v %+v", content, err, m.Status())
+		}
+		if _, err := m.Admit(AdmitRequest{}); err == nil {
+			t.Fatalf("%q: annahme trotz unerwarteter steuerdatei", content)
+		}
+		// resume hebt den Stopp auf und löscht die Datei
+		if err := m.Resume(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+			t.Fatalf("%q: steuerdatei nach resume: %v", content, err)
+		}
+	}
+}
+
+// TestResumeRemoveFails: Lässt sich die Steuerdatei bei resume nicht
+// löschen, meldet resume den Fehler, und nach einem Neustart gilt der Stopp
+// weiter – der Fehler geht in die sichere Richtung.
+func TestResumeRemoveFails(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("als root greifen Verzeichnisrechte nicht")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "control.json")
+	m, _ := restart(t, path)
+	if err := m.EmergencyStop(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	if err := m.Resume(); err == nil {
+		t.Fatal("löschfehler nicht gemeldet")
+	}
+	m, err := restart(t, path)
+	if err != nil || !m.Status().Stopped {
+		t.Fatalf("nach neustart: %v %+v", err, m.Status())
+	}
+}
+
 // TestControlSaveFails: Lässt sich der Zustand nicht speichern, gilt er
 // trotzdem sofort; der Fehler sagt nur, dass er keinen Neustart übersteht.
 func TestControlSaveFails(t *testing.T) {
