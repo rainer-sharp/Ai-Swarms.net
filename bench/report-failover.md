@@ -58,3 +58,21 @@ The run showed two gaps: with a single provider, the coordinator did not wait fo
 - **The answered share now lies above the limit 1 − *u*<sup>*k*</sup>,** because the coordinator bridges short outages within the deadline, even when all providers are down at once: with two providers in the simulation, all 24 requests that started in such a moment were answered, on hardware all 9.
 - **Redundancy now shows in the latency.** On hardware, with a deadline of 60 s, even a single provider answered every request – but during an outage the answer took 10 s in the median and up to 50 s. With two providers it took 0.7 s in the median, with three 0.7 s and at most 2.5 s in 95 % of the cases.
 - **The criterion of the measurement plan is now met in both stages:** the lower bounds (simulation 99.1 % and 99.5 %, hardware 97.5 % each) lie above the targets of 96 % and 99.2 % minus 2 percentage points, and every restarted provider was used again within 3.1 s.
+
+## Across sites
+
+2 Dec 2026, with the retry. Three providers on three machines, each offering Qwen3.8 Flash: a notebook on a mobile hotspot (behind the carrier's NAT, reaching the model through an SSH tunnel), the model server itself and a VM in the home network; the coordinator on the VM. The nodes formed a test network of their own and found each other through a temporary helper on a VPS; the notebook was reached **via the relay** of the helper. Every machine ran its provider with the same outage schedule (seed 1, *u* = 0.2) and a common start time, [`scripts/failover_sites.py`](scripts/failover_sites.py). Three phases of 300 s, one request every 2 s, deadline 60 s: phase 1 only the notebook, phase 2 notebook and model server, phase 3 all three. Results: [`results-failover-sites.jsonl`](results-failover-sites.jsonl).
+
+| Phase | Providers | Answered | 95 % | Time with all gone | Latency without outage, median / P95 | With outage, median / P95 | Answers per provider |
+|---|---|---|---|---|---|---|---|
+| 1 | notebook (mobile, relay) | **98.0 %** | [94.3; 99.3] | 22.7 % | 0.9 / 7.7 s | 14.8 / 49.8 s | 147 |
+| 2 | + model server | **100 %** | [97.5; 100] | 5.3 % | 0.8 / 4.1 s | 1.0 / 9.3 s | 84 / 66 |
+| 3 | + VM | **100 %** | [97.5; 100] | 0.7 % | 0.8 / 1.5 s | 0.8 / 9.1 s | 41 / 47 / 62 |
+
+- **The result of the single machine holds across sites.** With a second and third provider, all requests were answered; the three lost requests of phase 1 were tasks whose only provider – the notebook behind mobile NAT – broke off the connection while working.
+- **Redundancy again shows in the latency:** alone, the notebook answered during its outages only after 15 s in the median and up to 50 s (waiting for its restart and the new relay connection). With the model server as second provider, the median during an outage fell to 1 s.
+- **The mobile link costs little in normal operation** (median 0.9 s against 0.7 s on one machine), but more in the 95th percentile (7.7 s), mostly from restarts and the reconnection through the relay.
+- A first attempt was discarded: a VPN on the notebook had switched itself back on, so the nodes talked directly through the home network.
+
+**Limits:** one run per setup, a single seed, one carrier; the model server was shared by all providers, so its outages were not part of the test.
+

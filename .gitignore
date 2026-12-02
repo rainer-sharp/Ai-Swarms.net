@@ -2,3 +2,7 @@
 *.key
 /dist/
 /todo.md
+
+# Python
+__pycache__/
+*.pyc

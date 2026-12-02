@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Added
+
+- **Availability across sites:** script `bench/scripts/failover_sites.py` runs the availability measurement with providers on several machines and a common outage schedule. With a notebook on a mobile network (reached via relay), a model server and a VM, two and three providers answered all requests, the notebook alone 98 %. ([report](bench/report-failover.md#across-sites))
+
 ## [0.10.0] – 2026-12-02
 
 The swarm now stays available when providers fail, and it is measured: with each provider unavailable a fifth of the time, two providers of the same model answered 99.8 % of the requests and three all of them; a provider that comes back is used again within seconds. For this, the coordinator now also retries when providers are only temporarily gone. Slow models and long tasks with `decompose` get adjustable time limits, and with `cooperation.selection: bandit` the competence profile casts creators and verifiers. The protocol stays at version 0.1; the new field is optional, so nodes with 0.10.0 and 0.9.0 work together. Existing configurations keep working without changes.

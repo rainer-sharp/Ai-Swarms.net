@@ -81,3 +81,37 @@ Seitdem wartet der Koordinator auch dann kurz und versucht es erneut, wenn jeder
 - **Der beantwortete Anteil liegt jetzt über der Grenze 1 − *u*<sup>*k*</sup>.** Der Koordinator überbrückt kurze Ausfälle innerhalb der Frist, auch wenn alle Anbieter zugleich weg sind. Mit zwei Anbietern wurden in der Simulation alle 24 Anfragen beantwortet, die in einem solchen Moment begannen, auf Hardware alle 9.
 - **Redundanz zeigt sich jetzt in der Latenz.** Auf Hardware mit einer Frist von 60 s beantwortete sogar ein einzelner Anbieter jede Anfrage. Während eines Ausfalls dauerte die Antwort aber im Median 10 s und bis zu 50 s. Mit zwei Anbietern waren es im Median 0,7 s, mit drei ebenfalls 0,7 s und in 95 % der Fälle höchstens 2,5 s.
 - **Das Kriterium des Messplans ist jetzt in beiden Stufen erfüllt.** Die Untergrenzen (Simulation 99,1 % und 99,5 %, Hardware je 97,5 %) liegen über den Zielen von 96 % und 99,2 % abzüglich 2 Prozentpunkten. Jeder neu gestartete Anbieter wurde binnen 3,1 s wieder genutzt.
+
+## Über Standorte
+
+2.12.2026, mit dem neuen Versuch.
+
+**Aufbau:**
+- **Anbieter:** drei Rechner, jeder bietet Qwen3.8 Flash an.
+  - ein Notebook am Handy-Hotspot, hinter dem NAT des Netzbetreibers; es erreicht das Modell über einen SSH-Tunnel,
+  - der Modellserver selbst,
+  - eine VM im Heimnetz.
+- **Koordinator:** auf der VM.
+- **Netz:** Die Knoten bildeten ein eigenes Testnetz und fanden sich über einen befristeten Helfer auf einem VPS. Das Notebook war **über das Relay** des Helfers verbunden.
+- **Ausfälle:** Jeder Rechner führte seinen Anbieter mit demselben Ausfallplan (Startwert 1, *u* = 0,2) und gemeinsamer Startzeit aus, mit [`scripts/failover_sites.py`](../scripts/failover_sites.py).
+- **Ablauf:** drei Phasen à 300 s, eine Anfrage alle 2 s, Frist 60 s.
+  - Phase 1: nur das Notebook.
+  - Phase 2: Notebook und Modellserver.
+  - Phase 3: alle drei.
+- **Rohdaten:** [`results-failover-sites.jsonl`](../results-failover-sites.jsonl).
+
+| Phase | Anbieter | beantwortet | 95 % | Zeit mit allen weg | Latenz ohne Ausfall, Median / P95 | mit Ausfall, Median / P95 | Antworten je Anbieter |
+|---|---|---|---|---|---|---|---|
+| 1 | Notebook (Mobilfunk, Relay) | **98,0 %** | [94,3; 99,3] | 22,7 % | 0,9 / 7,7 s | 14,8 / 49,8 s | 147 |
+| 2 | + Modellserver | **100 %** | [97,5; 100] | 5,3 % | 0,8 / 4,1 s | 1,0 / 9,3 s | 84 / 66 |
+| 3 | + VM | **100 %** | [97,5; 100] | 0,7 % | 0,8 / 1,5 s | 0,8 / 9,1 s | 41 / 47 / 62 |
+
+- **Das Ergebnis auf einem Rechner hält auch über Standorte.** Mit einem zweiten und dritten Anbieter wurden alle Anfragen beantwortet. Die drei verlorenen Anfragen in Phase 1 waren Aufträge, bei denen der einzige Anbieter – das Notebook hinter Mobilfunk-NAT – die Verbindung mitten in der Arbeit verlor.
+- **Redundanz zeigt sich wieder in der Latenz.** Allein antwortete das Notebook während seiner Ausfälle erst nach 15 s im Median und nach bis zu 50 s, weil auf seinen Neustart und die neue Verbindung über das Relay gewartet wurde. Mit dem Modellserver als zweitem Anbieter sank der Median während eines Ausfalls auf 1 s.
+- **Der Mobilfunk kostet im Normalbetrieb wenig:** im Median 0,9 s gegen 0,7 s auf einem Rechner. Beim 95. Perzentil sind es mehr (7,7 s), vor allem wegen Neustarts und dem Neuaufbau der Verbindung über das Relay.
+- **Ein erster Versuch wurde verworfen:** Ein VPN auf dem Notebook hatte sich von selbst wieder eingeschaltet, sodass die Knoten direkt über das Heimnetz sprachen.
+
+**Grenzen:**
+- Ein Lauf je Aufbau, ein Startwert, ein Netzbetreiber.
+- Der Modellserver wurde von allen Anbietern geteilt; seine Ausfälle waren nicht Teil des Tests.
+

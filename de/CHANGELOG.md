@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **Verfügbarkeit über Standorte:** Das Skript `bench/scripts/failover_sites.py` führt die Messung der Verfügbarkeit mit Anbietern auf mehreren Rechnern und gemeinsamem Ausfallplan aus. Mit einem Notebook im Mobilfunk (über Relay erreicht), einem Modellserver und einer VM beantworteten zwei und drei Anbieter alle Anfragen, das Notebook allein 98 %. ([Bericht](../bench/de/report-failover.md#über-standorte))
+
 ## [0.10.0] – 2026-12-02
 
 Der Schwarm bleibt jetzt verfügbar, wenn Anbieter ausfallen, und das ist gemessen: Ist jeder Anbieter ein Fünftel der Zeit nicht verfügbar, beantworteten zwei Anbieter desselben Modells 99,8 % der Anfragen und drei alle; ein Anbieter, der zurückkommt, wird binnen Sekunden wieder genutzt. Dafür versucht es der Koordinator jetzt auch erneut, wenn Anbieter nur vorübergehend weg sind. Langsame Modelle und lange Aufträge mit `decompose` bekommen einstellbare Zeitgrenzen, und mit `cooperation.selection: bandit` besetzt das Kompetenzprofil Ersteller und Prüfer. Das Protokoll bleibt bei Version 0.1; das neue Feld ist optional, Knoten mit 0.10.0 und 0.9.0 arbeiten also zusammen. Bestehende Konfigurationen laufen ohne Änderung weiter.
