@@ -784,8 +784,13 @@ func (r *run) exec(ctx context.Context, role protocol.Role, cands []Agent, msgs 
 	}
 	start := time.Now()
 	wait := busyFirstWait
+	var prev error // Grund des vorigen Versuchs
 	for {
 		res, a, err := r.tryCandidates(ctx, role, cands, msgs, schema, o)
+		if prev != nil && err != nil && ctx.Err() != nil && errors.Is(err, ctx.Err()) {
+			// Frist im Warten abgelaufen: der Grund bleibt erkennbar
+			return res, a, fmt.Errorf("%w: %w", prev, err)
+		}
 		busy := errors.Is(err, ErrBusy)
 		if err == nil || !busy && !errors.Is(err, ErrUnavailable) {
 			return res, a, err
@@ -801,9 +806,10 @@ func (r *run) exec(ctx context.Context, role protocol.Role, cands []Agent, msgs 
 		slog.Info("kein kandidat verfügbar, neuer versuch", "role", role, "ausgelastet", busy, "in", pause.Round(100*time.Millisecond))
 		select {
 		case <-ctx.Done():
-			return protocol.Result{}, Agent{}, ctx.Err()
+			return protocol.Result{}, Agent{}, fmt.Errorf("%w: %w", err, ctx.Err())
 		case <-time.After(pause):
 		}
+		prev = err
 		wait = min(2*wait, busyMaxStep)
 	}
 }
