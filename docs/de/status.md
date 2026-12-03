@@ -2,7 +2,7 @@
 
 [English](../status.md) · **Deutsch**
 
-AI-Swarms.net ist ein **Forschungsprototyp**. Die Netzschicht ist weiter entwickelt als die Zusammenarbeit der Modelle: Die Auswahl folgt bisher festen Regeln. Der Schwarm lohnt sich heute als **Verbund verteilter Hardware und Fähigkeiten**: Er kann mehr als jeder einzelne Rechner und weicht beim Ausfall eines Knotens auf andere aus. Dass er bessere Antworten liefert als das beste Einzelmodell, ist nicht gezeigt.
+AI-Swarms.net ist ein **Prototyp in aktiver Entwicklung**. Die Netzschicht ist ausgereifter als die Zusammenarbeit der Modelle: Standardmäßig folgt die Auswahl festen Regeln; eine gelernte Auswahl nach Kompetenzprofil (Bandit) lässt sich zuschalten. Der Schwarm lohnt sich heute als **Verbund verteilter Hardware und Fähigkeiten**: Er kann mehr als jeder einzelne Rechner und weicht beim Ausfall eines Knotens auf andere aus. Dass er bessere Antworten liefert als das beste Einzelmodell, ist nicht gezeigt.
 
 ## Was gezeigt ist und was offen bleibt
 

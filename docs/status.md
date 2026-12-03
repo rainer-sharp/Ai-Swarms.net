@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/status.md)
 
-AI-Swarms.net is a **research prototype**. The network layer is more advanced than the collaboration of the models: selection so far follows fixed rules. Today the swarm is worthwhile as a **pool of distributed hardware and abilities**: it can do more than any single machine, and when a node fails it moves to others. That it gives better answers than the best single model has not been shown.
+AI-Swarms.net is a **prototype under active development**. The network layer is more mature than the collaboration of the models: by default, selection follows fixed rules; learned selection from competence profiles (bandit) is available as opt-in. Today the swarm is worthwhile as a **pool of distributed hardware and abilities**: it can do more than any single machine, and when a node fails it moves to others. That it gives better answers than the best single model has not been shown.
 
 ## What is shown and what is open
 
