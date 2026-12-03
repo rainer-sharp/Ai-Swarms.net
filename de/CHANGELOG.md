@@ -4,7 +4,9 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
-## [Unveröffentlicht]
+## [0.12.1] – 2026-12-03
+
+Die Freigabeklasse `reduced` wurde erstmals über Standorte getestet, mit einem fremden Knoten auf einem VPS, der alles Empfangene aufzeichnete. Der Test fand zwei Lücken, durch die persönliche Daten bei fremden Knoten ankamen, und beide sind geschlossen: E-Mail-Adressen, IBAN und Telefonnummern werden jetzt immer ganz ersetzt, und die Teile eines erkannten Namens werden mit ersetzt. Namen sind weiterhin nur so weit geschützt, wie das Erkennungsmodell sie findet. Das Protokoll bleibt bei Version 0.1, Knoten mit 0.12.1 und 0.12.0 arbeiten also zusammen. Bestehende Konfigurationen laufen ohne Änderung weiter.
 
 ### Hinzugefügt
 
@@ -14,6 +16,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 - **`reduced`: E-Mail-Adressen, IBAN und Telefonnummern werden ganz ersetzt:** Markierte das Erkennungsmodell einen Teil eines solchen Werts als Namen oder Ort (etwa die Domain einer E-Mail-Adresse), wurde nur dieser Teil ersetzt und der Rest ging an fremde Knoten (`k.wendel@[LOCATION_1]`). Die festen Regeln greifen jetzt vor den erkannten Namen.
 - **`reduced`: Teile eines Personennamens werden mit ersetzt:** Erkannte das Modell „Katharina Wendel“, ging „Frau Wendel“ trotzdem an fremde Knoten. Bei mehrteiligen Namen wird jetzt jeder Teil mit mindestens drei Buchstaben einzeln ersetzt; Titel und Anreden wie Dr. oder Frau bleiben stehen. ([Freigabeklassen](../spec/de/privacy-classes.md), Regel 9)
+
+### Hinweise zum Umstieg
+
+- Die Korrekturen wirken auf dem Knoten, der eine Anfrage mit `reduced` koordiniert; Anbieter müssen nicht aktualisieren. Weil Namensteile einzeln zählen, nennt die Denkphase jetzt mehr ersetzte Begriffe als bisher.
 
 ## [0.12.0] – 2026-12-03
 
@@ -273,6 +279,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.12.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.9.0...v0.10.0

@@ -4,7 +4,9 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
-## [Unreleased]
+## [0.12.1] – 2026-12-03
+
+The privacy class `reduced` was tested across sites for the first time, with a foreign node on a VPS that recorded everything it received. The test found two gaps through which personal data reached foreign nodes, and both are closed: email addresses, IBANs and phone numbers are now always replaced whole, and the parts of a recognised name are replaced too. Names are still only protected as far as the recognition model finds them. The protocol stays at version 0.1, so nodes with 0.12.1 and 0.12.0 work together. Existing configurations keep working without changes.
 
 ### Added
 
@@ -14,6 +16,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 - **`reduced`: email addresses, IBANs and phone numbers are replaced whole:** if the recognition model marked part of such a value as a name or place (for example the domain of an email address), only that part was replaced and the rest went to foreign nodes (`k.wendel@[LOCATION_1]`). The fixed rules now apply before the recognised names.
 - **`reduced`: parts of a person's name are replaced too:** if the model recognised “Katharina Wendel”, “Frau Wendel” still went to foreign nodes. For a name of several parts, every part with at least three letters is now replaced separately; titles and forms of address such as Dr. or Frau stay. ([privacy classes](spec/privacy-classes.md), rule 9)
+
+### Upgrade notes
+
+- The fixes take effect on the node that coordinates a request with `reduced`; providers do not need to update. Because name parts count separately, the thinking phase now reports more replaced terms than before.
 
 ## [0.12.0] – 2026-12-03
 
@@ -272,6 +278,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.12.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.9.0...v0.10.0
