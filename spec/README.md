@@ -14,6 +14,7 @@ Versioned, language-independent specification of AI-Swarms.net. It is based on t
 | [threat-model.md](threat-model.md) | Attackers, attacks, countermeasures, implementation status |
 | [measurement-plan.md](measurement-plan.md) | Single model versus swarm at equal budget |
 | [benchmark.md](benchmark.md) | First benchmark round: setup, tasks, procedure, result, open questions |
+| [benchmark-pool.md](benchmark-pool.md) | Phase 4 (draft): shared task pool without a testing authority, fixed tasks with commit-reveal, generators for canaries |
 
 The specification exists in English and German ([`de/`](de/README.md)); both versions have the same section numbers. The normative keywords are MUST, SHOULD and MAY (German: MUSS, SOLL, KANN).
 

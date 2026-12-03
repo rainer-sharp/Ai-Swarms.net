@@ -4,6 +4,12 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
+## [Unveröffentlicht]
+
+### Hinzugefügt
+
+- **Entwurf des Benchmark-Pools (Phase 4):** ein gemeinsamer Pool automatisch prüfbarer Aufgaben ohne Prüfstelle. Feste Aufgaben für Messungen werden per Hash festgelegt und nach dem Einsatz aufgedeckt; Kanarien kommen aus Generatoren, die für jeden Einsatz eine neue Aufgabe mit berechneter Lösung erzeugen, damit vorab berechnete Antworten nicht helfen. Jeder Knoten wählt selbst, wessen signierte Sammlungen er nutzt. ([Benchmark-Pool](../spec/de/benchmark-pool.md))
+
 ## [0.12.1] – 2026-12-03
 
 Die Freigabeklasse `reduced` wurde erstmals über Standorte getestet, mit einem fremden Knoten auf einem VPS, der alles Empfangene aufzeichnete. Der Test fand zwei Lücken, durch die persönliche Daten bei fremden Knoten ankamen, und beide sind geschlossen: E-Mail-Adressen, IBAN und Telefonnummern werden jetzt immer ganz ersetzt, und die Teile eines erkannten Namens werden mit ersetzt. Namen sind weiterhin nur so weit geschützt, wie das Erkennungsmodell sie findet. Das Protokoll bleibt bei Version 0.1, Knoten mit 0.12.1 und 0.12.0 arbeiten also zusammen. Bestehende Konfigurationen laufen ohne Änderung weiter.
