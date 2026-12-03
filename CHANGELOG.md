@@ -4,7 +4,9 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
-## [Unreleased]
+## [0.12.0] – 2026-12-03
+
+Besides GPU utilisation, RAM reserve and temperature, a node can now also cap the additional VRAM and GPU power that foreign tasks may use. Both limits are off by default. An error message after a missed deadline now also names why no candidate was available. The protocol stays at version 0.1 without new fields, so nodes with 0.12.0 and 0.11.0 work together. Existing configurations keep working without changes.
 
 ### Added
 
@@ -14,6 +16,14 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 - The defaults of `vram_budget_gib` and `extra_power_max_w` are now 0 (off) instead of 24 GiB and 180 W, which were never enforced; existing nodes keep their behaviour unless they set the limits themselves.
 - `swarmainet status` (resources): GPU power is now the sum over all GPUs.
+
+### Fixed
+
+- When the deadline ran out while a task was waiting for a busy or unreachable agent, the error only said `context deadline exceeded`; it now also names the last reason (busy, unavailable).
+
+### Upgrade notes
+
+- A configuration that sets `vram_budget_gib` or `extra_power_max_w` explicitly now gets them enforced; set them to 0 to keep the previous behaviour.
 
 ## [0.11.0] – 2026-12-02
 
@@ -251,6 +261,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.12.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.8.0...v0.9.0
