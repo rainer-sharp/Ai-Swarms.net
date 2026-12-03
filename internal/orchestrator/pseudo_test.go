@@ -76,7 +76,7 @@ func TestReducedPseudonymizesStrangers(t *testing.T) {
 	if len(ans.Steps) != 2 || ans.Steps[0].Role != protocol.RoleRouter || ans.Steps[0].AgentID != "eigen" {
 		t.Fatalf("schritte %+v", ans.Steps)
 	}
-	if !strings.Contains(ev.reasoning.String(), "Für fremde Knoten werden 2 Namen, Firmen, Orte und eigene Begriffe ersetzt") {
+	if !strings.Contains(ev.reasoning.String(), "Für fremde Knoten werden 4 Namen, Firmen, Orte und eigene Begriffe ersetzt") {
 		t.Fatalf("denkphase %q", ev.reasoning.String())
 	}
 }

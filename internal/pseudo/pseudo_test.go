@@ -4,6 +4,7 @@
 package pseudo
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -55,6 +56,52 @@ func TestNamedAndRevert(t *testing.T) {
 	}
 }
 
+// TestNamedInsideFixedForm: Meldet das Modell einen Teil eines Werts fester
+// Form als Namen (die Domain einer E-Mail-Adresse als Ort, eine Zahlenfolge
+// der IBAN), wird trotzdem der ganze Wert ersetzt; vom Rest bleibt nichts
+// stehen. Fund beim Test von reduced über Standorte.
+func TestNamedInsideFixedForm(t *testing.T) {
+	m := New()
+	m.Add(Location, "beispiel-mail.de")
+	m.Add(Person, "Wendel")
+	in := "Bestätigung an k.wendel@beispiel-mail.de, Lastschrift von DE89 3704 0044 0532 0130 00. Frau Wendel wohnt in beispiel-mail.de"
+	want := "Bestätigung an [EMAIL_1], Lastschrift von [IBAN_1]. Frau [PERSON_1] wohnt in [LOCATION_1]"
+	m.Add(Term, "0532")
+	if out := m.Apply(in); out != want {
+		t.Fatalf("\n%q\n%q", out, want)
+	} else if back := m.Revert(out); back != in {
+		t.Fatalf("%q", back)
+	}
+}
+
+// TestNameParts: Ein erkannter mehrteiliger Personenname schützt auch seine
+// Teile („Frau Wendel“, „Jonas“); Titel und Anreden bleiben stehen, und jeder
+// Teil kommt in der Antwort zurück. Fund beim Test von reduced über Standorte.
+func TestNameParts(t *testing.T) {
+	m := New()
+	m.Add(Person, "Katharina Wendel")
+	m.Add(Person, "Dr. Jonas Albers")
+	m.Add(Person, "Lu Xi") // zu kurze Teile: nur der ganze Name
+	in := "Sehr geehrte Frau Wendel, Ihr Termin bei Dr. Albers (Jonas Albers) steht. Gruß an Katharina Wendel und Lu Xi, nicht an Lu."
+	out := m.Apply(in)
+	for _, s := range []string{"Wendel", "Albers", "Jonas", "Katharina", "Xi"} {
+		if strings.Contains(out, s) {
+			t.Errorf("%q steht noch in %q", s, out)
+		}
+	}
+	for _, s := range []string{"Frau [PERSON_", "Dr. [PERSON_", ", nicht an Lu."} {
+		if !strings.Contains(out, s) {
+			t.Errorf("%q fehlt in %q", s, out)
+		}
+	}
+	if back := m.Revert(out); back != in {
+		t.Fatalf("\n%q\n%q", back, in)
+	}
+	if got := nameParts("Prof. Dr. med. Anna-Lena von Berg"); !slices.Equal(got, []string{"Anna-Lena", "Berg"}) {
+		t.Errorf("namensteile: %q", got)
+	}
+}
+
 // TestStream: Ein Platzhalter, der über mehrere Stücke verteilt ankommt, wird
 // trotzdem zurückgetauscht; gewöhnliche eckige Klammern gehen durch.
 func TestStream(t *testing.T) {
@@ -95,8 +142,9 @@ func TestView(t *testing.T) {
 	if out := s.Write("Hallo [PERS") + s.Write("ON_1]!") + s.Flush(); out != "Hallo Jörg Brandt!" {
 		t.Fatalf("stream: %q", out)
 	}
-	// Die globale Zuordnung bleibt unberührt.
-	if r := m.Revert("[PERSON_2]"); r != "Jörg Brandt" {
+	// Die globale Zuordnung bleibt unberührt (Anna Berg, Anna, Berg, dann
+	// Jörg Brandt mit seinen Teilen).
+	if r := m.Revert("[PERSON_4]"); r != "Jörg Brandt" {
 		t.Fatalf("global: %q", r)
 	}
 }

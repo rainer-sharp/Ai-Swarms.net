@@ -4,6 +4,17 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
+## [Unreleased]
+
+### Added
+
+- **`reduced` tested across sites:** a coordinator on a VM sent a history with personal details to a foreign node on a VPS at another site, which recorded everything it received. ([status](docs/status.md))
+
+### Fixed
+
+- **`reduced`: email addresses, IBANs and phone numbers are replaced whole:** if the recognition model marked part of such a value as a name or place (for example the domain of an email address), only that part was replaced and the rest went to foreign nodes (`k.wendel@[LOCATION_1]`). The fixed rules now apply before the recognised names.
+- **`reduced`: parts of a person's name are replaced too:** if the model recognised “Katharina Wendel”, “Frau Wendel” still went to foreign nodes. For a name of several parts, every part with at least three letters is now replaced separately; titles and forms of address such as Dr. or Frau stay. ([privacy classes](spec/privacy-classes.md), rule 9)
+
 ## [0.12.0] – 2026-12-03
 
 Besides GPU utilisation, RAM reserve and temperature, a node can now also cap the additional VRAM and GPU power that foreign tasks may use. Both limits are off by default. An error message after a missed deadline now also names why no candidate was available. The protocol stays at version 0.1 without new fields, so nodes with 0.12.0 and 0.11.0 work together. Existing configurations keep working without changes.

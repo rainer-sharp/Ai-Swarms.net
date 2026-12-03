@@ -4,6 +4,17 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
+## [Unveröffentlicht]
+
+### Hinzugefügt
+
+- **`reduced` über Standorte getestet:** Ein Koordinator auf einer VM schickte einen Verlauf mit persönlichen Angaben an einen fremden Knoten auf einem VPS an einem anderen Standort, der alles Empfangene aufzeichnete. ([Stand](../docs/de/status.md))
+
+### Behoben
+
+- **`reduced`: E-Mail-Adressen, IBAN und Telefonnummern werden ganz ersetzt:** Markierte das Erkennungsmodell einen Teil eines solchen Werts als Namen oder Ort (etwa die Domain einer E-Mail-Adresse), wurde nur dieser Teil ersetzt und der Rest ging an fremde Knoten (`k.wendel@[LOCATION_1]`). Die festen Regeln greifen jetzt vor den erkannten Namen.
+- **`reduced`: Teile eines Personennamens werden mit ersetzt:** Erkannte das Modell „Katharina Wendel“, ging „Frau Wendel“ trotzdem an fremde Knoten. Bei mehrteiligen Namen wird jetzt jeder Teil mit mindestens drei Buchstaben einzeln ersetzt; Titel und Anreden wie Dr. oder Frau bleiben stehen. ([Freigabeklassen](../spec/de/privacy-classes.md), Regel 9)
+
 ## [0.12.0] – 2026-12-03
 
 Neben GPU-Auslastung, Speicherreserve und Temperatur kann ein Knoten jetzt auch den zusätzlichen Grafikspeicher und die zusätzliche GPU-Leistung begrenzen, die Fremdaufträge belegen dürfen. Beide Grenzen sind standardmäßig aus. Eine Fehlermeldung nach abgelaufener Frist nennt jetzt auch, warum kein Kandidat verfügbar war. Das Protokoll bleibt bei Version 0.1 ohne neue Felder, Knoten mit 0.12.0 und 0.11.0 arbeiten also zusammen. Bestehende Konfigurationen laufen ohne Änderung weiter.

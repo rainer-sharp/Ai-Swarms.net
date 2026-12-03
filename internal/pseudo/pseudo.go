@@ -89,12 +89,48 @@ func (m *Mapping) Add(kind Kind, value string) {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	m.addLocked(kind, value)
+	// Bei Personen auch die einzelnen Namensteile: Das Modell meldet oft nur
+	// „Katharina Wendel“, im Text steht aber auch „Frau Wendel“.
+	if kind == Person {
+		for _, part := range nameParts(value) {
+			m.addLocked(Person, part)
+		}
+	}
+	slices.SortStableFunc(m.named, func(a, b string) int { return len(b) - len(a) })
+}
+
+func (m *Mapping) addLocked(kind Kind, value string) {
 	if _, ok := m.forward[value]; ok {
 		return
 	}
 	m.assignLocked(kind, value)
 	m.named = append(m.named, value)
-	slices.SortStableFunc(m.named, func(a, b string) int { return len(b) - len(a) })
+}
+
+// Anreden und Titel bleiben stehen, wenn ein Name in Teile zerlegt wird.
+var nameTitles = []string{"Frau", "Herr", "Herrn", "Mr", "Mrs", "Ms", "Miss", "Dr", "Prof", "Dipl", "Ing", "Med", "Mag"}
+
+// nameParts: Teile eines mehrteiligen Personennamens, die für sich einen
+// Menschen bezeichnen: mit großem Anfangsbuchstaben, mindestens drei
+// Buchstaben, keine Abkürzung („Dr.“) und kein Titel. Bindestrich-Namen
+// bleiben ganz.
+func nameParts(name string) []string {
+	fields := strings.Fields(name)
+	if len(fields) < 2 {
+		return nil
+	}
+	var parts []string
+	for _, f := range fields {
+		f = strings.TrimRight(f, ",;:")
+		r, _ := utf8.DecodeRuneInString(f)
+		if utf8.RuneCountInString(f) < 3 || !unicode.IsUpper(r) || strings.ContainsAny(f, ".") ||
+			slices.ContainsFunc(nameTitles, func(t string) bool { return strings.EqualFold(t, f) }) {
+			continue
+		}
+		parts = append(parts, f)
+	}
+	return parts
 }
 
 func (m *Mapping) assignLocked(kind Kind, value string) string {
@@ -114,14 +150,14 @@ func (m *Mapping) Len() int {
 	return len(m.forward)
 }
 
-// Apply ersetzt alle bekannten Werte und alles, was die festen Regeln finden.
-// Platzhalter, die schon im Text stehen, bleiben unverändert.
+// Apply ersetzt alles, was die festen Regeln finden, und alle bekannten Werte.
+// Platzhalter, die schon im Text stehen, bleiben unverändert. Die Regeln
+// kommen zuerst: Ein gemeldeter Name in einem Wert fester Form (die Domain
+// einer E-Mail-Adresse als Ort) würde sonst nur einen Teil ersetzen, die
+// Regel danach nicht mehr greifen und der Rest („k.wendel@“) durchgehen.
 func (m *Mapping) Apply(text string) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for _, v := range m.named {
-		text = replaceWord(text, v, m.forward[v])
-	}
 	for _, r := range rules {
 		text = r.re.ReplaceAllStringFunc(text, func(s string) string {
 			if r.check != nil && !r.check(s) {
@@ -129,6 +165,9 @@ func (m *Mapping) Apply(text string) string {
 			}
 			return m.assignLocked(r.kind, s)
 		})
+	}
+	for _, v := range m.named {
+		text = replaceWord(text, v, m.forward[v])
 	}
 	return text
 }
