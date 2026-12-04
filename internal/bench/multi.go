@@ -15,6 +15,7 @@ import (
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/backend"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/sandbox"
 )
 
 // Mehrteilige Aufgaben (kind multi, spec/benchmark.md „Mixed task set“): Die
@@ -168,6 +169,14 @@ func GradeParts(ctx context.Context, t Task, answer string, judge *Judge) ([]boo
 	for i, p := range t.Parts {
 		switch p.Kind {
 		case PartCode:
+			if len(p.Cases) > 0 {
+				r, err := sandbox.CheckIO(ctx, code, p.EntryPoint, p.Cases, codeLimits)
+				if err != nil && firstErr == nil {
+					firstErr = err
+				}
+				out[i] = r.Passed
+				continue
+			}
 			r, err := RunCode(ctx, Task{ID: t.ID, Kind: KindCode, EntryPoint: p.EntryPoint, Tests: p.Tests}, code, false)
 			if err != nil && firstErr == nil {
 				firstErr = err

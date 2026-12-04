@@ -111,7 +111,7 @@ The prompt asks for all code in a single Python block and ends with one line `An
 
 | Part | Assessment |
 |---|---|
-| `code` | the code from the answer runs with the hidden tests `check(f)` in the sandbox, as in round 1 |
+| `code` | the code from the answer runs with the hidden tests `check(f)` in the sandbox, as in round 1; with `cases` (input/output pairs) instead, the verdict is formed outside the sandbox ([sandbox](sandbox.md) § 5) |
 | `number` | the value from `Answer <n>:` equals `answer` (relative deviation at most 10⁻⁶, or `tolerance`) |
 | `text` | the value from `Answer <n>:` matches the regular expression `pattern` |
 

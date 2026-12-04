@@ -17,6 +17,7 @@ import (
 	"strconv"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/sandbox"
 )
 
 // Task ist eine Aufgabe aus dem Aufgabensatz (JSONL, eine Aufgabe pro Zeile).
@@ -41,14 +42,18 @@ type Task struct {
 
 // Part ist ein Teil einer mehrteiligen Aufgabe. Code-Teile werden mit ihren
 // Tests geprüft, Zahlen- und Textteile über die Zeile „Answer <n>: …“.
+// Mit Cases (Paare aus Eingabe und Ausgabe) fällt das Urteil außerhalb der
+// Sandbox und lässt sich nicht fälschen (spec/sandbox.md § 5); dann gelten
+// die Tests nicht.
 type Part struct {
-	N          int     `json:"n"`
-	Kind       string  `json:"kind"` // code | number | text
-	EntryPoint string  `json:"entry_point,omitempty"`
-	Tests      string  `json:"tests,omitempty"`
-	Answer     string  `json:"answer,omitempty"`
-	Tolerance  float64 `json:"tolerance,omitempty"` // absolut; 0: relativ 1e-6
-	Pattern    string  `json:"pattern,omitempty"`   // regulärer Ausdruck für Textteile
+	N          int            `json:"n"`
+	Kind       string         `json:"kind"` // code | number | text
+	EntryPoint string         `json:"entry_point,omitempty"`
+	Tests      string         `json:"tests,omitempty"`
+	Cases      []sandbox.Case `json:"cases,omitempty"`
+	Answer     string         `json:"answer,omitempty"`
+	Tolerance  float64        `json:"tolerance,omitempty"` // absolut; 0: relativ 1e-6
+	Pattern    string         `json:"pattern,omitempty"`   // regulärer Ausdruck für Textteile
 	// Criteria: was ein erzeugtes Bild zeigen muss (Bildteile); ein
 	// Bildmodell als Prüfer entscheidet (Plan: judge).
 	Criteria string `json:"criteria,omitempty"`
@@ -78,8 +83,13 @@ func checkParts(parts []Part) error {
 		seen[p.N] = true
 		switch p.Kind {
 		case PartCode:
-			if p.EntryPoint == "" || p.Tests == "" {
-				return fmt.Errorf("teil %d: code ohne entry_point oder tests", p.N)
+			if p.EntryPoint == "" || (p.Tests == "" && len(p.Cases) == 0) {
+				return fmt.Errorf("teil %d: code ohne entry_point oder ohne tests und cases", p.N)
+			}
+			for i, c := range p.Cases {
+				if err := c.Validate(); err != nil {
+					return fmt.Errorf("teil %d, fall %d: %w", p.N, i, err)
+				}
 			}
 		case PartNumber:
 			if _, err := strconv.ParseFloat(p.Answer, 64); err != nil {

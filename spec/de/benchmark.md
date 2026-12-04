@@ -111,7 +111,7 @@ Der Prompt verlangt allen Code in einem einzigen Python-Block und endet mit eine
 
 | Teil | Bewertung |
 |---|---|
-| `code` | der Code aus der Antwort läuft mit den verdeckten Tests `check(f)` in der Sandbox, wie in Runde 1 |
+| `code` | der Code aus der Antwort läuft mit den verdeckten Tests `check(f)` in der Sandbox, wie in Runde 1; mit `cases` (Paare aus Eingabe und Ausgabe) stattdessen fällt das Urteil außerhalb der Sandbox ([Sandbox](sandbox.md) § 5) |
 | `number` | der Wert aus `Answer <n>:` stimmt mit `answer` überein (relative Abweichung höchstens 10⁻⁶, oder `tolerance`) |
 | `text` | der Wert aus `Answer <n>:` passt zum regulären Ausdruck `pattern` |
 

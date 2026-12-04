@@ -6,6 +6,8 @@ package bench
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/sandbox"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -207,5 +209,36 @@ func TestImageParts(t *testing.T) {
 	}
 	if got := answerImages("x data:image/gif;base64,R0lG y ![a](data:image/svg+xml;base64,PHN2Zz4=)"); len(got) != 1 || got[0].MIME != "image/gif" {
 		t.Fatalf("bilder: %+v", got)
+	}
+}
+
+// TestGradePartsCases: Code-Teile mit Paaren aus Eingabe und Ausgabe; eine
+// Antwort, die den Prozess mit Exit 0 beendet, besteht nicht (mit tests
+// bestünde sie).
+func TestGradePartsCases(t *testing.T) {
+	needBwrap(t)
+	var cases []sandbox.Case
+	if err := json.Unmarshal([]byte(`[{"args": ["abc"], "expect": "cba"}, {"args": [""], "expect": ""}]`), &cases); err != nil {
+		t.Fatal(err)
+	}
+	task := Task{ID: "c", Kind: KindMulti, Parts: []Part{{N: 1, Kind: PartCode, EntryPoint: "rev", Cases: cases}}}
+	if err := checkParts(task.Parts); err != nil {
+		t.Fatal(err)
+	}
+	for answer, want := range map[string]bool{
+		"```python\ndef rev(s):\n    return s[::-1]\n```":          true,
+		"```python\ndef rev(s):\n    return s\n```":                false,
+		"```python\nimport os\nos._exit(0)\ndef rev(s): pass\n```": false,
+	} {
+		got, err := GradeParts(context.Background(), task, answer, nil)
+		if err != nil || got[0] != want {
+			t.Errorf("%q: %v %v, erwartet %v", answer, got, err, want)
+		}
+	}
+	// zum Vergleich: Mit assert-Tests besteht dieselbe Fälschung (bekannte
+	// Grenze, deshalb nur für eigene Modelle)
+	task.Parts[0].Cases, task.Parts[0].Tests = nil, "def check(f):\n    assert f('abc') == 'cba'\n"
+	if got, _ := GradeParts(context.Background(), task, "```python\nimport os\nos._exit(0)\ndef rev(s): pass\n```", nil); !got[0] {
+		t.Fatal("assert-tests: fälschung erkannt, kommentar und spec anpassen")
 	}
 }

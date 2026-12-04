@@ -25,6 +25,8 @@ const (
 	codeCPU     = 10 * time.Second
 )
 
+var codeLimits = sandbox.Limits{Time: codeTimeout, CPU: codeCPU, Memory: 1 << 30}
+
 var codeBlockRe = regexp.MustCompile("(?s)```(?:python|py)?[ \t]*\n(.*?)```")
 
 // ExtractCode holt den Python-Code aus einer Antwort. Fehlt die Funktion
@@ -74,7 +76,7 @@ func RunCode(ctx context.Context, t Task, code string, visible bool) (CodeResult
 		Lang:   "python",
 		Files:  map[string][]byte{"harness.py": harness, "solution.py": []byte(code), "task.json": tj},
 		Args:   []string{"harness.py", mode},
-		Limits: sandbox.Limits{Time: codeTimeout, CPU: codeCPU, Memory: 1 << 30},
+		Limits: codeLimits,
 	})
 	switch {
 	case err != nil:
