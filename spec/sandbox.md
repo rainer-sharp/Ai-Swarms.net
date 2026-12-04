@@ -110,7 +110,7 @@ sandbox:
 
 1. ✅ **Package `internal/sandbox`** with the `bwrap` backend from `internal/bench`; tests for every limit (time, memory, output, files) and for escape attempts (network, reading files outside, writing to the standard library); `swarmainet bench` uses it. Files enter via file descriptors into a size-limited tmpfs, so that no directory of the computer is mounted writable; the network test runs against a listener of the test on `127.0.0.1` and fails with “connection refused”, because the sandbox has only its own empty loopback.
 2. **WebAssembly backend:** wazero, CPython for WASI, `swarmainet sandbox install`, the same tests as stage 1, measurement of the speed against native Python.
-3. **Unfakeable check (§ 5)** with input/output pairs (✅ implemented); code canaries (✅ implemented, cooperation § 2.3, not yet on hardware) and code checks in tasks as an objective signal (open, cooperation § 2.2).
+3. **Unfakeable check (§ 5)** with input/output pairs (✅ implemented); code canaries (✅ implemented, cooperation § 2.3, checked on hardware: [report](../bench/report-code-canary.md)) and code checks in tasks as an objective signal (open, cooperation § 2.2).
 4. **Generators with code** in the benchmark pool, with fixed clock and seed (§ 6).
 5. **Tool node:** running code for others, only with credit and limits per peer, only after an external audit (threat model, “sandbox audit”).
 

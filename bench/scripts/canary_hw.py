@@ -19,6 +19,11 @@ Gemessen wird:
     des Erstellers aus dem Trace),
   - die Bewertungen im Profil am Ende.
 
+Mit --code sind die Rechenaufgaben durch Code-Aufträge ersetzt
+(code.python); Agenten mit code.python bekommen dann auch Code-Kanarien
+(spec/sandbox.md § 8 Stufe 3). Die echten Code-Aufträge werden nicht
+bewertet (kein Code außerhalb der Sandbox).
+
   python3 bench/scripts/canary_hw.py --bin ./swarmainet --workdir /tmp/canary-hw \\
       --agents 'flash=http://host-a:8000/v1|nvidia/Qwen3.8-Flash-Next-FP4-Local|qwen|general,reasoning.math|preloaded' \\
       --agents 'llama=http://host-b:11434/v1|llama3.1:8b|llama|general' \\
@@ -77,6 +82,25 @@ WORD = [
      "How many people are on the train? End with the number.", lambda a, b, c: a * b + c),
     ("Eine Firma zahlt {b} Mitarbeitenden je {a} Euro Bonus und zieht {c} Euro Gebühren ab. "
      "Wie hoch ist die Summe? Gib am Ende die Zahl an.", lambda a, b, c: a * b - c),
+]
+
+# Echte Code-Aufträge: anders als die Code-Kanarien (keine Umformungsketten).
+CODE = [
+    "Write a Python function `count_words(text: str) -> dict` that counts how often each word occurs, "
+    "case-insensitive, ignoring punctuation.",
+    "Schreibe eine Python-Funktion `is_palindrome(s: str) -> bool`, die Groß- und Kleinschreibung sowie "
+    "Leerzeichen ignoriert.",
+    "Write a Python function `merge_intervals(iv: list[tuple[int, int]]) -> list[tuple[int, int]]` that merges "
+    "overlapping intervals.",
+    "Schreibe eine Python-Funktion `roman(n: int) -> str`, die eine Zahl von 1 bis 3999 in römische Ziffern "
+    "umwandelt.",
+    "Write a Python function `flatten(x: list) -> list` that flattens arbitrarily nested lists.",
+    "Schreibe eine Python-Funktion `chunks(xs: list, n: int) -> list[list]`, die eine Liste in Stücke der "
+    "Länge n teilt (das letzte darf kürzer sein).",
+    "Write a Python function `second_largest(xs: list[int]) -> int | None` that returns the second largest "
+    "distinct value, or None.",
+    "Schreibe eine Python-Funktion `caesar(s: str, k: int) -> str`, die Buchstaben um k Stellen verschiebt "
+    "und alles andere lässt.",
 ]
 
 GENERAL = [
@@ -159,6 +183,9 @@ def canary_lines(path):
                 continue
             kv = {k: v.strip('"') for k, v in pat.findall(line)}
             kv["msg"] = kv.get("msg", "")
+            # Peer-ID vorn im Agenten entfernen (Rohdaten kommen ins öffentliche Repo)
+            if kv.get("agent", "").startswith("12D3Koo"):
+                kv["agent"] = kv["agent"].split("/", 1)[-1]
             out.append(kv)
     return out
 
@@ -175,6 +202,7 @@ def main():
     ap.add_argument("--deadline", type=int, default=300)
     ap.add_argument("--max-tokens", type=int, default=4096)
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--code", action="store_true", help="Code-Aufträge statt Rechenaufgaben")
     ap.add_argument("--port-base", type=int, default=4760)
     ap.add_argument("--report-only", action="store_true", help="nur report.md aus einem fertigen Lauf erzeugen")
     args = ap.parse_args()
@@ -224,7 +252,9 @@ def main():
     try:
         for i in range(args.tasks):
             r = {"i": i}
-            if i % 2 == 0:
+            if i % 2 == 0 and args.code:
+                prompt, r["skill"] = rng.choice(CODE), "code.python"
+            elif i % 2 == 0:
                 form, fn = rng.choice(WORD)
                 a, b, c = rng.randint(12, 999), rng.randint(3, 99), rng.randint(10, 999)
                 prompt, r["expected"] = form.format(a=a, b=b, c=c), fn(a, b, c)
@@ -277,7 +307,7 @@ def report(args, prof):
             f.write(json.dumps(kv, ensure_ascii=False) + "\n")
 
     def short(key):
-        return key.split("/", 1)[-1] if "/" in key else key
+        return key.split("/", 1)[-1] if key.startswith("12D3Koo") else key
 
     stat = {}
     for kv in lines:
@@ -303,6 +333,15 @@ def report(args, prof):
             picks.setdefault((s["agent"], s["role"]), 0)
             picks[(s["agent"], s["role"])] += 1
 
+    # Kanarien je Fähigkeit (Rechnen oder Code), damit beide getrennt lesbar sind
+    by_skill = {}
+    for kv in lines:
+        if kv["msg"] != "kanarie":
+            continue
+        role = "prüfer" if kv.get("prüfer") == "true" else "ersteller"
+        s = by_skill.setdefault((short(kv.get("agent", "")), kv.get("skill", ""), role), [0, 0])
+        s[0] += 1
+        s[1] += kv.get("richtig") == "true"
     L = [f"Kanarien auf Hardware: {len(tasks)} Aufträge draft_verify_synthesize, canary_rate {args.canary_rate}, "
          f"canary_newcomer_rate {args.newcomer_rate}, Startwert {args.seed}", "",
          f"Aufträge beantwortet: {sum(t['ok'] for t in tasks)}/{len(tasks)}; "
@@ -321,6 +360,9 @@ def report(args, prof):
         else:  # Kanarien gibt es nur für Ersteller und Prüfer
             can = "– | – | –"
         L.append(f"| {agent} | {role} | {picks.get((agent, role), 0)} | {can} | {real_ok} |")
+    L += ["", "Kanarien je Fähigkeit:", "", "| Agent | Fähigkeit | Rolle | Kanarien | richtig |", "|---|---|---|---|---|"]
+    for (agent, skill, role), (n, ok) in sorted(by_skill.items()):
+        L.append(f"| {agent} | {skill} | {role} | {n} | {ok} |")
     L += ["", "Profil am Ende:", "", "| Agent | Fähigkeit | r | RD | Partien | Prüfer (Hit/FA/OK/Miss) |",
           "|---|---|---|---|---|---|"]
     for a in prof.get("agents") or []:

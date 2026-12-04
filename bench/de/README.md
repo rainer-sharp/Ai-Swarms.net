@@ -19,6 +19,7 @@ Aufgaben und Lauf-Pläne für den Benchmark aus [`spec/de/benchmark.md`](../../s
 | `results-mix-gen-full.jsonl`, `report-mix-gen-full.md` | Voller Satz mit Bilderzeugung (29.11.2026): Das Team mit Flash als Koordinator löst 27 von 30, die Generalisten keine |
 | `results-failover-sim.jsonl`, `results-failover-hw.jsonl`, `results-failover-*-retry.jsonl`, `results-failover-sites.jsonl`, `report-failover.md`, `scripts/failover_hw.py`, `scripts/failover_sites.py` | Verfügbarkeit beim Ausfall von Anbietern (1./2.12.2026): zwei Anbieter beantworten 96,6 %, drei 99,2 %, einer 79 %; mit neuem Versuch 99,8 %, 100 % und 90 % |
 | `results-canary.jsonl`, `results-canary-tasks.jsonl`, `report-canary.md`, `scripts/canary_hw.py` | Kanarienaufgaben auf Hardware (2.12.2026): Qwen3.8 Flash löste 14/14 Kanarien und 37/37 echte Textaufgaben, die kleinen Modelle beides meist nicht; ein schwacher Prüfer blieb ohne Einfluss |
+| `results-code-canary.jsonl`, `results-code-canary-tasks.jsonl`, `report-code-canary.md`, `scripts/canary_hw.py --code` | Code-Kanarien auf Hardware (4.12.2026): Inkling-2-Mini und qwen3.8 lösten 10/10 Code-Kanarien, llama3.1:8b und gemma3:4b 5/10; gemma3:4b scheitert beim Rechnen, schreibt aber einfachen Code |
 | `tasks-mix-images-draft.jsonl`, `plan-mix-images.yaml` | Entwurf für die Abdeckung: 6 gemischte Aufgaben mit je einem erzeugten Bild, erzeugt von `scripts/make_tasks_mix_images.py` |
 
 ## Ablauf
