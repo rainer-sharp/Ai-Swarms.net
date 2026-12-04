@@ -168,7 +168,7 @@ The response is 204, or 404 for an unknown task, 409 if feedback was already giv
 | `pause`, `resume`, `stop` | Pause or resume foreign tasks, emergency stop (aborts running foreign tasks); pause and emergency stop also apply after a restart until `resume`; if the stored state (`<data_dir>/control.json`) is unreadable or unexpected, the node starts in emergency stop |
 | `ping [-net ID] <peer>` | Check the path to a peer |
 | `psk FILE` | Create a key for a private network |
-| `invite [-with-key] [-lan] [-peer ADDR] [-net ID] [-qr]` | Create an invitation link (the node must be running), with `-qr` also as a QR code |
+| `invite [-with-key] [-lan] [-peer ADDR] [-net ID] [-qr] [-qr-png FILE]` | Create an invitation link (the node must be running), with `-qr` also as a QR code in the terminal, with `-qr-png` as a PNG image |
 | `join [-key FILE] <link>` | Join a network from an invitation |
 | `network create` | Create a membership network with a root key |
 | `member invite\|request\|issue\|install\|revoke\|import-crl\|list` | Admit members and manage certificates |

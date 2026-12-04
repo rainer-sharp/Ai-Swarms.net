@@ -32,11 +32,11 @@ Alternatively, individual devices can be trusted without a shared network: enter
 ### Invitations
 
 ```sh
-swarmainet invite -with-key [-peer <address>] [-net <network>] [-qr]   # on a running node
+swarmainet invite -with-key [-peer <address>] [-net <network>] [-qr] [-qr-png <file>]   # on a running node
 swarmainet join '<link>'                                         # on the new device
 ```
 
-`invite` takes the addresses of the running node (without loopback; in the open network only public ones, with `-lan` also local ones), with `-peer` further ones, e.g. those of a helper, plus the configured trackers. `-with-key` embeds the network key: **whoever has the link is a member.** So only pass the link on confidentially. Without the key in the link, it is given to `join -key FILE`. With `-qr`, the link additionally appears as a QR code in the terminal, e.g. to read it with a phone; with a key, the same applies to the code as to the link: do not photograph it, delete it from the phone after the transfer.
+`invite` takes the addresses of the running node (without loopback; in the open network only public ones, with `-lan` also local ones), with `-peer` further ones, e.g. those of a helper, plus the configured trackers. `-with-key` embeds the network key: **whoever has the link is a member.** So only pass the link on confidentially. Without the key in the link, it is given to `join -key FILE`. With `-qr`, the link additionally appears as a QR code in the terminal, e.g. to read it with a phone; with `-qr-png FILE` it is written as a QR code to a new PNG image, e.g. to show it on another screen or to print it. With a key, the same applies to the code and the image as to the link: do not photograph the code, delete it from the phone after the transfer, pass the image on only confidentially and delete it everywhere after joining.
 
 `join` creates the configuration if needed, stores the key as `~/.swarmainet/<network_id>.key` (permissions 0600), enters addresses under `node.bootstrap` and trackers under `node.trackers` and keeps the comments in the file. If the node already belongs to a network, the new one is added under `node.networks` with the next free port. The private network created by `init` is replaced instead, as long as the node has never run and has no entry addresses.
 
@@ -61,7 +61,7 @@ swarmainet member issue -net m-… -role issuer <peer-id>
 swarmainet member install -root <key> FILE
 
 swarmainet run                                 # the issuer must be running for invitations
-swarmainet member invite -net m-… [-qr]        # link: single use, at most 24 hours
+swarmainet member invite -net m-… [-qr] [-qr-png <file>]   # link: single use, at most 24 hours
 swarmainet join '<link>'                       # on the new node
 ```
 

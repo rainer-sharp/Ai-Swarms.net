@@ -80,7 +80,7 @@ If all entry sources have failed, known nodes keep working via the peer cache; o
 
 ### 2.2 Invitation
 
-`swarmainet invite [--with-key] [--qr]` creates a link and optionally a QR code in the terminal (error correction L, a border of two modules, black on white regardless of the colour scheme):
+`swarmainet invite [--with-key] [--qr] [--qr-png FILE]` creates a link and optionally a QR code in the terminal (error correction L, a border of two modules, black on white regardless of the colour scheme) or as a PNG image (a border of four modules, 8 pixels per module; the file is newly created, readable only by its owner, and an existing file is not overwritten):
 
 ```
 swarmainet://join?v=1&net=<network_id>&peer=<multiaddr with /p2p/...>[&peer=...][&tracker=<https-url>][&psk=<base64url>]

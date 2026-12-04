@@ -58,7 +58,7 @@ Hypothese 2 (Team kleiner Spezialisten), Probelauf vom 29.11.2026 ([Bericht](../
 - Hole Punching gelang im Hardwaretest über IPv6/QUIC, über IPv4 hinter Mobilfunk-CGNAT und über TCP nicht; dort laufen Verbindungen zwischen Standorten dauerhaft über einen Helfer.
 - Portfreigabe nur per UPnP und NAT-PMP für IPv4, nicht per PCP; IPv6-Freigaben müssen im Router von Hand gesetzt werden. `port_mapping` ist nur mit einer NAT-Attrappe getestet.
 - WebTransport/WebSocket über Port 443 fehlen; in Netzen, die nur Web-Verkehr erlauben, kommt ein Knoten nicht hinaus.
-- `invite` braucht einen laufenden Knoten. Den Link liest ein Telefon mit `-qr` vom Bildschirm ab; auf ein anderes Gerät ohne Kamera muss er weiter auf anderem Weg (z. B. per Mail an sich selbst).
+- `invite` braucht einen laufenden Knoten. Den Link liest ein Telefon mit `-qr` vom Bildschirm ab oder mit `-qr-png` aus einem Bild; auf ein anderes Gerät ohne Kamera muss er weiter auf anderem Weg (z. B. per Mail an sich selbst).
 - Mitglieder eines privaten Netzes (PSK) lassen sich nicht einzeln entfernen; dafür gibt es Mitgliedsnetze.
 - Der eingebaute DNS-Seed `seed.ai-swarms.net` nennt bisher nur einen Startknoten; das Konzept sieht mehrere unabhängige Betreiber vor.
 

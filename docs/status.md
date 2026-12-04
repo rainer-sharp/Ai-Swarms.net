@@ -58,7 +58,7 @@ Hypothesis 2 (team of small specialists), probe run of 29 Nov 2026 ([report](../
 - In the hardware test, hole punching succeeded over IPv6/QUIC but not over IPv4 behind mobile CGNAT or over TCP; there, connections between sites run permanently via a helper.
 - Port forwarding only via UPnP and NAT-PMP for IPv4, not via PCP; IPv6 forwardings must be set manually in the router. `port_mapping` has only been tested with a fake NAT.
 - WebTransport/WebSocket over port 443 are missing; in networks that only allow web traffic, a node cannot get out.
-- `invite` needs a running node. A phone can read the link from the screen with `-qr`; to another device without a camera it still has to be transferred another way (e.g. by mailing it to yourself).
+- `invite` needs a running node. A phone can read the link from the screen with `-qr`, or from an image with `-qr-png`; to another device without a camera it still has to be transferred another way (e.g. by mailing it to yourself).
 - Members of a private network (PSK) cannot be removed individually; membership networks exist for that.
 - The built-in DNS seed `seed.ai-swarms.net` currently lists only one start node; the concept envisages several independent operators.
 

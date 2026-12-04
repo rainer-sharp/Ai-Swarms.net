@@ -273,11 +273,12 @@ func memberInvite(args []string, home string, now time.Time, out io.Writer) erro
 	var extra multiFlag
 	f.Var(&extra, "peer", "zusätzliche Adresse, etwa über einen Helfer (mehrfach)")
 	showQR := f.Bool("qr", false, "Link zusätzlich als QR-Code anzeigen")
+	qrPNG := f.String("qr-png", "", "Link zusätzlich als QR-Code in eine neue PNG-Datei schreiben")
 	if err := f.Parse(args); err != nil {
 		return err
 	}
 	if !strings.HasPrefix(*network, "m-") {
-		return errors.New("aufruf: swarmainet member invite -net m-… [-role R] [-name N] [-ttl D] [-peer ADR] [-qr]")
+		return errors.New("aufruf: swarmainet member invite -net m-… [-role R] [-name N] [-ttl D] [-peer ADR] [-qr] [-qr-png DATEI]")
 	}
 	ctx, err := f.issuer(*network, "", now)
 	if err != nil {
@@ -302,6 +303,13 @@ func memberInvite(args []string, home string, now time.Time, out io.Writer) erro
 	if len(inv.Peers) == 0 {
 		return errors.New("keine adresse: der knoten muss laufen, oder mit -peer die adresse des ausstellers angeben")
 	}
+	// Vor dem Token prüfen, damit kein Platz für ein Bild verbraucht wird,
+	// das sich dann nicht schreiben lässt.
+	if *qrPNG != "" {
+		if _, err := os.Stat(*qrPNG); err == nil {
+			return fmt.Errorf("qr-bild: %s gibt es schon, nicht überschrieben", *qrPNG)
+		}
+	}
 	token, err := ctx.Registry.NewInvite(*role, *name, *ttl, now)
 	if err != nil {
 		return err
@@ -315,6 +323,12 @@ func memberInvite(args []string, home string, now time.Time, out io.Writer) erro
 		if err := printQR(os.Stderr, inv.String()); err != nil {
 			return err
 		}
+	}
+	if *qrPNG != "" {
+		if err := writeQRPNG(*qrPNG, inv.String()); err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "\nQR-Code als Bild: %s (nach dem Beitritt löschen)\n", *qrPNG)
 	}
 	fmt.Fprintf(os.Stderr, "\nDie Einladung öffnet einen Platz als %s, gilt einmal und höchstens %s. Vertraulich weitergeben.\n"+
 		"Dieser Knoten muss laufen, wenn sie eingelöst wird.\n", *role, min(*ttl, membership.MaxInviteTTL))

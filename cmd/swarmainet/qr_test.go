@@ -5,6 +5,9 @@ package main
 
 import (
 	"bytes"
+	"image/png"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -52,5 +55,45 @@ func TestPrintQRTooLong(t *testing.T) {
 	var out bytes.Buffer
 	if err := printQR(&out, strings.Repeat("z", 3000)); err == nil {
 		t.Fatal("zu langer text ohne fehler")
+	}
+}
+
+// TestWriteQRPNG liest das Bild zurück: Modul für Modul wie der Code, Rand
+// nach Norm, Datei nur für den Besitzer, vorhandene Dateien bleiben.
+func TestWriteQRPNG(t *testing.T) {
+	text := "swarmainet://join?v=2&net=m-0123456789abcdef&token=" + strings.Repeat("t", 43)
+	path := filepath.Join(t.TempDir(), "einladung.png")
+	if err := writeQRPNG(path, text); err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(path)
+	if err != nil || st.Mode().Perm() != 0o600 {
+		t.Fatalf("rechte %v %v", st.Mode().Perm(), err)
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	img, err := png.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, _ := qr.Encode(text, qr.L)
+	if n := (c.Size + 2*qrPNGQuiet) * qrPNGScale; img.Bounds().Dx() != n || img.Bounds().Dy() != n {
+		t.Fatalf("größe %v, erwartet %d", img.Bounds(), n)
+	}
+	for my := -qrPNGQuiet; my < c.Size+qrPNGQuiet; my++ {
+		for mx := -qrPNGQuiet; mx < c.Size+qrPNGQuiet; mx++ {
+			// Mitte des Moduls prüfen
+			px, py := (mx+qrPNGQuiet)*qrPNGScale+qrPNGScale/2, (my+qrPNGQuiet)*qrPNGScale+qrPNGScale/2
+			r, _, _, _ := img.At(px, py).RGBA()
+			if black := r == 0; black != c.Black(mx, my) {
+				t.Fatalf("modul (%d,%d) falsch", mx, my)
+			}
+		}
+	}
+	if err := writeQRPNG(path, "anderer text"); err == nil || !strings.Contains(err.Error(), "gibt es schon") {
+		t.Fatalf("überschrieben: %v", err)
 	}
 }

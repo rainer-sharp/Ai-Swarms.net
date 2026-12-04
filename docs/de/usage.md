@@ -168,7 +168,7 @@ Die Antwort ist 204, bei unbekanntem Auftrag 404, bei schon gemeldetem Schritt 4
 | `pause`, `resume`, `stop` | fremde Aufträge pausieren, fortsetzen, Sofort-Stopp (bricht laufende fremde Aufträge ab); Pause und Sofort-Stopp gelten auch nach einem Neustart, bis `resume`; ist der gespeicherte Zustand (`<data_dir>/control.json`) unlesbar oder unerwartet, startet der Knoten im Sofort-Stopp |
 | `ping [-net ID] <peer>` | Weg zu einem Peer prüfen |
 | `psk DATEI` | Schlüssel für ein privates Netz erzeugen |
-| `invite [-with-key] [-lan] [-peer ADR] [-net ID] [-qr]` | Einladungslink erzeugen (Knoten muss laufen), mit `-qr` auch als QR-Code |
+| `invite [-with-key] [-lan] [-peer ADR] [-net ID] [-qr] [-qr-png DATEI]` | Einladungslink erzeugen (Knoten muss laufen), mit `-qr` auch als QR-Code im Terminal, mit `-qr-png` als PNG-Bild |
 | `join [-key DATEI] <link>` | Netz aus einer Einladung beitreten |
 | `network create` | Mitgliedsnetz mit Wurzelschlüssel anlegen |
 | `member invite\|request\|issue\|install\|revoke\|import-crl\|list` | Mitglieder aufnehmen und Zertifikate verwalten |

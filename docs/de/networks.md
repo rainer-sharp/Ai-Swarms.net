@@ -32,11 +32,11 @@ Alternativ lassen sich einzelne Geräte ohne gemeinsames Netz vertrauen: ihre Pe
 ### Einladungen
 
 ```sh
-swarmainet invite -with-key [-peer <adresse>] [-net <netz>] [-qr]   # auf einem laufenden Knoten
+swarmainet invite -with-key [-peer <adresse>] [-net <netz>] [-qr] [-qr-png <datei>]   # auf einem laufenden Knoten
 swarmainet join '<link>'                                      # auf dem neuen Gerät
 ```
 
-`invite` nimmt die Adressen des laufenden Knotens (ohne Loopback; im offenen Netz nur öffentliche, mit `-lan` auch lokale), mit `-peer` weitere, etwa die eines Helfers, dazu die konfigurierten Tracker. `-with-key` bettet den Netzschlüssel ein: **Wer den Link hat, ist Mitglied.** Den Link deshalb nur vertraulich weitergeben. Ohne Schlüssel im Link gibt man ihn bei `join -key DATEI` an. Mit `-qr` erscheint der Link zusätzlich als QR-Code im Terminal, etwa um ihn mit dem Telefon abzulesen; mit Schlüssel gilt für den Code dasselbe wie für den Link: nicht fotografieren, nach dem Übertragen vom Telefon löschen.
+`invite` nimmt die Adressen des laufenden Knotens (ohne Loopback; im offenen Netz nur öffentliche, mit `-lan` auch lokale), mit `-peer` weitere, etwa die eines Helfers, dazu die konfigurierten Tracker. `-with-key` bettet den Netzschlüssel ein: **Wer den Link hat, ist Mitglied.** Den Link deshalb nur vertraulich weitergeben. Ohne Schlüssel im Link gibt man ihn bei `join -key DATEI` an. Mit `-qr` erscheint der Link zusätzlich als QR-Code im Terminal, etwa um ihn mit dem Telefon abzulesen; mit `-qr-png DATEI` wird er als QR-Code in ein neues PNG-Bild geschrieben, etwa um ihn auf einem anderen Bildschirm zu zeigen oder auszudrucken. Mit Schlüssel gilt für Code und Bild dasselbe wie für den Link: den Code nicht fotografieren und nach dem Übertragen vom Telefon löschen, das Bild nur vertraulich weitergeben und nach dem Beitritt überall löschen.
 
 `join` legt die Konfiguration bei Bedarf an, speichert den Schlüssel als `~/.swarmainet/<network_id>.key` (Rechte 0600), trägt Adressen unter `node.bootstrap` und Tracker unter `node.trackers` ein und erhält die Kommentare in der Datei. Gehört der Knoten schon zu einem Netz, kommt das neue unter `node.networks` mit dem nächsten freien Port dazu. Das von `init` angelegte private Netz wird stattdessen ersetzt, solange der Knoten noch nie lief und keine Einstiegsadressen hat.
 
@@ -61,7 +61,7 @@ swarmainet member issue -net m-… -role issuer <peer-id>
 swarmainet member install -root <schlüssel> DATEI
 
 swarmainet run                                 # der Aussteller muss für Einladungen laufen
-swarmainet member invite -net m-… [-qr]        # Link: einmalig, höchstens 24 Stunden
+swarmainet member invite -net m-… [-qr] [-qr-png <datei>]   # Link: einmalig, höchstens 24 Stunden
 swarmainet join '<link>'                       # auf dem neuen Knoten
 ```
 

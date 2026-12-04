@@ -4,8 +4,13 @@
 package main
 
 import (
+	"errors"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"io"
+	"os"
 	"strings"
 
 	"rsc.io/qr"
@@ -56,4 +61,53 @@ func printQR(w io.Writer, text string) error {
 	fmt.Fprintf(w, "\nQR-Code (%d Zeichen breit, Fenster bei Bedarf vergrößern):\n", c.Size+2*qrQuiet)
 	_, err = io.WriteString(w, renderQR(c))
 	return err
+}
+
+// Für das Bild gilt der Rand der Norm (4 Module); 8 Pixel je Modul reichen,
+// damit Kamera und Bildschirmfoto den Code auch verkleinert noch lesen.
+const (
+	qrPNGQuiet = 4
+	qrPNGScale = 8
+)
+
+// imageQR zeichnet den Code als Graustufenbild, schwarz auf weiß.
+func imageQR(c *qr.Code) *image.Gray {
+	n := (c.Size + 2*qrPNGQuiet) * qrPNGScale
+	img := image.NewGray(image.Rect(0, 0, n, n))
+	for y := range n {
+		for x := range n {
+			v := uint8(0xFF)
+			if c.Black(x/qrPNGScale-qrPNGQuiet, y/qrPNGScale-qrPNGQuiet) {
+				v = 0
+			}
+			img.SetGray(x, y, color.Gray{Y: v})
+		}
+	}
+	return img
+}
+
+// writeQRPNG schreibt text als QR-Code in eine neue PNG-Datei, nur für den
+// Besitzer lesbar: Der Code enthält ein Token oder sogar den Netzschlüssel.
+// Eine vorhandene Datei bleibt unberührt.
+func writeQRPNG(path, text string) error {
+	c, err := qr.Encode(text, qr.L)
+	if err != nil {
+		return fmt.Errorf("qr-code: %w", err)
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return fmt.Errorf("qr-bild: %s gibt es schon, nicht überschrieben", path)
+		}
+		return fmt.Errorf("qr-bild: %w", err)
+	}
+	err = png.Encode(f, imageQR(c))
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		os.Remove(path)
+		return fmt.Errorf("qr-bild: %w", err)
+	}
+	return nil
 }

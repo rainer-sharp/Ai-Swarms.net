@@ -8,6 +8,7 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ### Hinzugefügt
 
+- **QR-Code als Bild:** `swarmainet invite -qr-png DATEI` und `swarmainet member invite -qr-png DATEI` schreiben den Einladungslink zusätzlich als QR-Code in ein neues PNG-Bild, etwa um ihn auf einem anderen Bildschirm zu zeigen oder auszudrucken. Die Datei ist nur für den Besitzer lesbar, eine vorhandene Datei wird nicht überschrieben. ([Netze](../docs/de/networks.md))
 - **Entwurf des Benchmark-Pools (Phase 4):** ein gemeinsamer Pool automatisch prüfbarer Aufgaben ohne Prüfstelle. Feste Aufgaben für Messungen werden per Hash festgelegt und nach dem Einsatz aufgedeckt; Kanarien kommen aus Generatoren, die für jeden Einsatz eine neue Aufgabe mit berechneter Lösung erzeugen, damit vorab berechnete Antworten nicht helfen. Jeder Knoten wählt selbst, wessen signierte Sammlungen er nutzt. ([Benchmark-Pool](../spec/de/benchmark-pool.md))
 
 ### Behoben

@@ -80,7 +80,7 @@ Sind alle Einstiegsquellen ausgefallen, arbeiten bekannte Knoten über den Peer-
 
 ### 2.2 Einladung
 
-`swarmainet invite [--with-key] [--qr]` erzeugt einen Link und optional einen QR-Code im Terminal (Fehlerkorrektur L, Rand zwei Module, schwarz auf weiß unabhängig vom Farbschema):
+`swarmainet invite [--with-key] [--qr] [--qr-png DATEI]` erzeugt einen Link und optional einen QR-Code im Terminal (Fehlerkorrektur L, Rand zwei Module, schwarz auf weiß unabhängig vom Farbschema) oder als PNG-Bild (Rand vier Module, 8 Pixel je Modul; die Datei wird neu angelegt, ist nur für den Besitzer lesbar, und eine vorhandene Datei wird nicht überschrieben):
 
 ```
 swarmainet://join?v=1&net=<network_id>&peer=<multiaddr mit /p2p/...>[&peer=...][&tracker=<https-url>][&psk=<base64url>]
