@@ -46,7 +46,7 @@ Ablage: `<data_dir>/profile.json`, nur lokal, atomar geschrieben. Agenten werden
 
 | Rang | Signal | Wirkung | Herkunft |
 |---|---|---|---|
-| 1 | **objektiv**: Unit-Tests bestanden, exakte Lösung getroffen | Partie gegen eine feste Referenz (Sieg/Niederlage) mit vollem Gewicht | Benchmark (`swarmainet bench`), Canary-Aufgaben (§ 2.3), später Code-Ausführung in der Sandbox (Phase 4) |
+| 1 | **objektiv**: Unit-Tests bestanden, exakte Lösung getroffen | Partie gegen eine feste Referenz (Sieg/Niederlage) mit vollem Gewicht | Benchmark (`swarmainet bench`), Canary-Aufgaben (§ 2.3), Code-Prüfung in Aufträgen (§ 2.5, Entwurf) |
 | 2 | **Canary**: Aufgabe mit bekannter Lösung, unauffällig eingestreut | wie objektiv | § 2.3 |
 | 3 | **Prüferurteil** eines Agenten anderer Familie (`ok` / `issues`) | Partie mit halbem Gewicht; nur wenn die Prüferbewertung des Prüfers ausreicht: mindestens 5 objektiv überprüfte Urteile und eine **ausgewogene Trefferquote** von mindestens 60 % – der Mittelwert aus „Fehler erkannt“ bei falschen und „bestätigt“ bei richtigen Ergebnissen, damit ein Prüfer, der immer dasselbe sagt, sie nie erreicht | jeder Auftrag mit Prüfer |
 | 4 | **Nutzerfeedback** zum Endergebnis (gut / schlecht) | Partie mit Gewicht ¼ für alle beteiligten Ersteller | Gateway, § 8 |
@@ -69,11 +69,47 @@ Ein Knoten KANN fremde Agenten gelegentlich mit Aufgaben bekannter Lösung prüf
 - Canaries verbrauchen fremde Rechenzeit: Sie zählen in der Bilanz (Quittungen) wie normale Aufträge, und ein Knoten SOLL sie nur an Peers schicken, für die er auch selbst rechnet oder die er vertraut.
 - Der gemeinsame Benchmark-Pool mit Commit-Reveal ist Phase 4; in Phase 3 reicht ein lokaler Satz.
 
-**Umsetzung (Stufe 6):** Mit `cooperation.selection: bandit` schickt der Knoten eigenen Aufträgen Kanarienaufgaben an die beteiligten Agenten hinterher: höchstens `cooperation.canary_rate` der Teilaufträge je Agent und Rolle (Standard 5 %), in der Neulingsphase `canary_newcomer_rate` (Standard 20 %; Ersteller bis RD ≤ 150, Prüfer bis 5 überprüfte Urteile), nur an eigene und vertraute Agenten. Ersteller bekommen eine Rechenaufgabe mit frisch gewürfeltem Ergebnis in der Form einer gewöhnlichen Anfrage; Prüfer eine solche Aufgabe mit einem Entwurf, der in der Hälfte der Fälle falsch ist, mit derselben Aufforderung und demselben Schema wie bei einer echten Prüfung. Das Ergebnis geht mit vollem Gewicht ins Profil (Ersteller: Partie; Prüfer: Treffer, Fehlalarm, Bestätigung oder Übersehen), aber nicht in Bandit und Regler. Eine gescheiterte Kanarie ergibt kein Signal. Kanarien prüfen Agenten mit `general` oder `reasoning.math` mit einer Rechnung und, wo die Sandbox läuft ([Sandbox](sandbox.md)), Agenten mit `code.python` mit einer Funktion `transform(s)`, die zwei bis vier Umformungen einer Zeichenkette anwendet; passt beides, wird die Fähigkeit je Kanarie gelost. Die erwarteten Ausgaben berechnet der Knoten selbst und prüft den Code über Paare aus Eingabe und Ausgabe außerhalb der Sandbox (Sandbox § 5); Code-Prüfer bekommen einen Entwurf, der in der Hälfte der Fälle bei mindestens einer Eingabe falsch rechnet (ein Schritt fehlt, ist ersetzt oder vertauscht). Code-Kanarien am 4.12.2026 auf Hardware geprüft ([Bericht](../../bench/de/report-code-canary.md)): Die starken Modelle lösten 10/10, die kleinen 5/10.
+**Umsetzung (Stufe 6):** Mit `cooperation.selection: bandit` schickt der Knoten eigenen Aufträgen Kanarienaufgaben an die beteiligten Agenten hinterher: höchstens `cooperation.canary_rate` der Teilaufträge je Agent und Rolle (Standard 5 %), in der Neulingsphase `canary_newcomer_rate` (Standard 20 %; Ersteller bis RD ≤ 150, Prüfer bis 5 überprüfte Urteile), nur an eigene und vertraute Agenten. Ersteller bekommen eine Rechenaufgabe mit frisch gewürfeltem Ergebnis in der Form einer gewöhnlichen Anfrage; Prüfer eine solche Aufgabe mit einem Entwurf, der in der Hälfte der Fälle falsch ist, mit derselben Aufforderung und demselben Schema wie bei einer echten Prüfung. Das Ergebnis geht mit vollem Gewicht ins Profil (Ersteller: Partie; Prüfer: Treffer, Fehlalarm, Bestätigung oder Übersehen), aber nicht in Bandit und Regler. Eine gescheiterte Kanarie ergibt kein Signal, ebenso eine, die länger als `cooperation.canary_timeout_s` dauert (Standard 180 s). Kanarien prüfen Agenten mit `general` oder `reasoning.math` mit einer Rechnung und, wo die Sandbox läuft ([Sandbox](sandbox.md)), Agenten mit `code.python` mit einer Funktion `transform(s)`, die zwei bis vier Umformungen einer Zeichenkette anwendet; passt beides, wird die Fähigkeit je Kanarie gelost. Die erwarteten Ausgaben berechnet der Knoten selbst und prüft den Code über Paare aus Eingabe und Ausgabe außerhalb der Sandbox (Sandbox § 5); Code-Prüfer bekommen einen Entwurf, der in der Hälfte der Fälle bei mindestens einer Eingabe falsch rechnet (ein Schritt fehlt, ist ersetzt oder vertauscht). Code-Kanarien am 4.12.2026 auf Hardware geprüft ([Bericht](../../bench/de/report-code-canary.md)): Die starken Modelle lösten 10/10, die kleinen 5/10.
 
 ### 2.4 Teilen von Bewertungen
 
 In Phase 3 bleibt das Profil lokal. `TRUST_ATTESTATION` (selektiv geteilte Erfahrungen, gewichtet mit dem eigenen Vertrauen in den Absender) ist vorgesehen, aber erst umzusetzen, wenn Manipulationstests (§ 10, Stufe 4) zeigen, dass lokales Lernen allein zu langsam ist.
+
+### 2.5 Code-Prüfung in Aufträgen (Entwurf)
+
+Stand: **Entwurf**, nicht umgesetzt. Macht das objektive Signal von Rang 1 im normalen Betrieb verfügbar, nicht nur in `swarmainet bench` und bei Kanarien: Eine Anfrage bringt ihre eigenen Paare aus Eingabe und Ausgabe mit, und der Koordinator prüft den Code jedes Erstellers in der Sandbox ([Sandbox](sandbox.md) § 5).
+
+**Anfrage:** eine Erweiterung im Body von `/v1/chat/completions` und `/v1/jobs`, weil Prüffälle nicht in einen Header passen:
+
+```json
+"swarmainet": {"checks": {"entry": "merge_intervals", "cases": [
+  {"args": [[[1, 3], [2, 6]]], "expect": [[1, 6]]},
+  {"args": [[]], "expect": []}
+]}}
+```
+
+Das Format der Fälle ist das der Sandbox (`args`, `expect` oder `raises`). Höchstens 100 Fälle und 256 KiB; die Fähigkeit wird `code.python`, wenn die Anfrage keine nennt.
+
+**Ablauf im Koordinator:**
+
+1. Die Fälle **bleiben beim Koordinator.** Ersteller und Prüfer sehen wie bisher nur den Prompt; was der Nutzer dort als Beispiel schreibt, entscheidet er selbst. Verdeckte Fälle kann ein fremder Agent weder lernen noch gezielt bedienen.
+2. Nach jedem erfolgreichen Ersteller-Schritt nimmt der Koordinator den Code aus dem Entwurf (längster Python-Block) und prüft ihn mit `sandbox.CheckIO`. Das Ergebnis kommt in den Schritt: `steps[].check` mit `passed`, `correct` und `cases`.
+3. **Profil:** Die Prüfung zählt als objektives Signal von Rang 1 für den Ersteller in der verlangten Fähigkeit und entscheidet die Urteile der Prüfer, die diesen Schritt geprüft haben (Fehlalarm oder Übersehen), wie heute eine objektive Rückmeldung.
+4. **Antwort:** Auch die endgültige Antwort wird geprüft (`swarmainet.check`). Scheitert sie, während ein Entwurf bestand, enthält die Antwort einen Hinweis; stattdessen den bestandenen Entwurf zu wählen, ist Stufe 2.
+5. **Ohne Sandbox** entfallen die Prüfungen, die Antwort sagt das (`check: "unavailable"`), und die Anfrage wird sonst normal beantwortet; Code läuft nie außerhalb der Sandbox.
+
+**Nicht abgedeckt:** Tests, die ein Modell selbst schreibt. Sie sind nicht objektiv (ein Modell prüft sich mit seinem eigenen Verständnis der Aufgabe) und zählen höchstens wie ein Prüferurteil.
+
+**Stufen:**
+
+1. Feld in der Anfrage, Prüfung der Ersteller-Schritte und der endgültigen Antwort, objektives Signal im Profil, `check` in Schritten und Antwort.
+2. Bei Mustern mit mehreren Entwürfen (`parallel`, `parallel_verify`): Der bestandene Entwurf gewinnt; scheitert die endgültige Antwort, kommt stattdessen der bestandene Entwurf zurück.
+3. Reparatur: Ein scheiternder Ersteller bekommt einen weiteren Versuch mit der Zahl der gescheiterten Fälle, ohne Eingaben oder erwartete Werte.
+
+**Offene Fragen:**
+
+1. Soll ein Knoten Prüffälle auch für fremde Koordinatoren asynchroner Aufträge (§ 7) prüfen oder nur für eigene Anfragen?
+2. Soll eine gescheiterte Prüfung das Vertrauen in den Prüfer, der `ok` sagte, sofort senken oder wie heute nur über die Prüferbewertung?
 
 ## 3. Auswahl: Bandit über Rezepte
 

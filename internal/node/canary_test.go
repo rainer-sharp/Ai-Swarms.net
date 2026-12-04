@@ -99,3 +99,19 @@ func TestCanaryRecordsObjectiveSignal(t *testing.T) {
 		cancel()
 	}
 }
+
+// TestCanaryTimeout: Standard 3 Minuten, sonst cooperation.canary_timeout_s.
+func TestCanaryTimeout(t *testing.T) {
+	n := &Node{Cfg: config.Default()}
+	if d := n.canaryTimeout(); d != 3*time.Minute {
+		t.Fatalf("standard %v", d)
+	}
+	n.Cfg.Cooperation.CanaryTimeoutS = 0
+	if d := n.canaryTimeout(); d != defaultCanaryTimeout {
+		t.Fatalf("ohne angabe %v", d)
+	}
+	n.Cfg.Cooperation.CanaryTimeoutS = 600
+	if d := n.canaryTimeout(); d != 10*time.Minute {
+		t.Fatalf("600 s: %v", d)
+	}
+}

@@ -51,6 +51,9 @@ type Cooperation struct {
 	CanaryRate float64 `yaml:"canary_rate"`
 	// CanaryNewcomerRate: Anteil für Agenten in der Neulingsphase.
 	CanaryNewcomerRate float64 `yaml:"canary_newcomer_rate"`
+	// CanaryTimeoutS: Zeit in Sekunden, die eine Kanarie dauern darf; danach
+	// gibt sie kein Signal. Modelle, die lange nachdenken, brauchen mehr.
+	CanaryTimeoutS int `yaml:"canary_timeout_s"`
 }
 
 // Target: Sollwerte einer Aufgabenkategorie (spec/cooperation.md § 4.1).
@@ -477,7 +480,7 @@ func Default() Config {
 			JobDeadlineS:       3600,
 			MaxSubtasks:        8,
 		},
-		Cooperation: Cooperation{Selection: "rules", Exploration: 0.05, CanaryRate: 0.05, CanaryNewcomerRate: 0.2},
+		Cooperation: Cooperation{Selection: "rules", Exploration: 0.05, CanaryRate: 0.05, CanaryNewcomerRate: 0.2, CanaryTimeoutS: 180},
 	}
 }
 
@@ -610,6 +613,9 @@ func (c Config) Validate() error {
 	}
 	if r := c.Cooperation.CanaryRate; r < 0 || r > 1 {
 		return fmt.Errorf("cooperation.canary_rate %v: erlaubt ist 0 bis 1", r)
+	}
+	if t := c.Cooperation.CanaryTimeoutS; t < 0 || t > 3600 {
+		return fmt.Errorf("cooperation.canary_timeout_s %d: erlaubt ist 0 bis 3600 (0: Standard 180)", t)
 	}
 	if r := c.Cooperation.CanaryNewcomerRate; r < 0 || r > 1 {
 		return fmt.Errorf("cooperation.canary_newcomer_rate %v: erlaubt ist 0 bis 1", r)

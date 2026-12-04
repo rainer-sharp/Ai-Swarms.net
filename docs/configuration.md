@@ -23,6 +23,7 @@ Secrets do not belong in the file: the Home Assistant token comes from an enviro
 | `exploration` | `0.05` | Share of random choice among the feasible patterns (0 to 0.5) |
 | `canary_rate` | `0.05` | With `bandit`: share of subtasks per agent followed by a canary task with a known solution, only to own and trusted agents; `0` switches canaries off ([cooperation](../spec/cooperation.md) § 2.3) |
 | `canary_newcomer_rate` | `0.2` | The same for agents in the newcomer phase |
+| `canary_timeout_s` | `180` | How long a canary may take in seconds; after that it gives no signal. Models that think long may need more |
 | `targets` | code 0.9, math 0.95, otherwise 0.85 | Targets per category, e.g. `code: { quality: 0.9, cascade_error: 0.05 }`. With `bandit`, controllers keep the success rate at `quality` (by setting a minimum effort) and the error rate of the cheap stage of the cascade at `cascade_error` (default 0.05, by setting the threshold `θ`) ([cooperation](../spec/cooperation.md) § 4.2); `latency_p90_s` is reserved for the latency loop |
 
 ## Network keys (`node.…`)

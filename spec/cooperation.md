@@ -46,7 +46,7 @@ Storage: `<data_dir>/profile.json`, local only, written atomically. Agents are k
 
 | Rank | Signal | Effect | Origin |
 |---|---|---|---|
-| 1 | **objective**: unit tests passed, exact solution hit | match against a fixed reference (win/loss) with full weight | benchmark (`swarmainet bench`), canary tasks (§ 2.3), later code execution in the sandbox (phase 4) |
+| 1 | **objective**: unit tests passed, exact solution hit | match against a fixed reference (win/loss) with full weight | benchmark (`swarmainet bench`), canary tasks (§ 2.3), code checks in tasks (§ 2.5, draft) |
 | 2 | **canary**: task with a known solution, inconspicuously interspersed | like objective | § 2.3 |
 | 3 | **verifier verdict** of an agent of another family (`ok` / `issues`) | match with half weight; only if the verifier's own verifier rating is sufficient: at least 5 objectively checked verdicts and a **balanced hit rate** of at least 60 % – the mean of “error found” on wrong and “confirmed” on correct results, so that a verifier that always says the same never reaches it | every task with a verifier |
 | 4 | **user feedback** on the final result (good / bad) | match with weight ¼ for all participating creators | gateway, § 8 |
@@ -69,11 +69,47 @@ A node MAY occasionally test foreign agents with tasks of known solution, e.g. f
 - Canaries consume foreign computing time: they count in the balance (receipts) like normal tasks, and a node SHOULD only send them to peers for which it computes itself or which it trusts.
 - The shared benchmark pool with commit-reveal is phase 4; in phase 3 a local set is sufficient.
 
-**Implementation (stage 6):** with `cooperation.selection: bandit`, the node follows its own tasks with canaries to the agents that worked on them: at most `cooperation.canary_rate` of the subtasks per agent and role (default 5 %), in the newcomer phase `canary_newcomer_rate` (default 20 %; creators until RD ≤ 150, verifiers until 5 checked verdicts), only to own and trusted agents. Creators get a calculation with a fresh random result, in the form of an ordinary request; verifiers get such a calculation with a draft that is wrong in half of the cases, with the same prompt and schema as a real review. The result enters the profile with full weight (creator: match; verifier: hit, false alarm, confirmation or miss), but not the bandit or the controllers. A failed canary gives no signal. Canaries test agents with `general` or `reasoning.math` by calculation and, where the sandbox runs ([sandbox](sandbox.md)), agents with `code.python` by a function `transform(s)` that applies two to four string operations; if both fit, the skill is drawn per canary. The node computes the expected outputs itself and checks the code with input/output pairs outside the sandbox (sandbox § 5); code verifiers get a draft that, in half of the cases, gives a wrong result for at least one input (a step missing, replaced or swapped). Code canaries checked on hardware on 4 Dec 2026 ([report](../bench/report-code-canary.md)): the strong models solved 10/10, the small ones 5/10.
+**Implementation (stage 6):** with `cooperation.selection: bandit`, the node follows its own tasks with canaries to the agents that worked on them: at most `cooperation.canary_rate` of the subtasks per agent and role (default 5 %), in the newcomer phase `canary_newcomer_rate` (default 20 %; creators until RD ≤ 150, verifiers until 5 checked verdicts), only to own and trusted agents. Creators get a calculation with a fresh random result, in the form of an ordinary request; verifiers get such a calculation with a draft that is wrong in half of the cases, with the same prompt and schema as a real review. The result enters the profile with full weight (creator: match; verifier: hit, false alarm, confirmation or miss), but not the bandit or the controllers. A failed canary gives no signal, nor does one that takes longer than `cooperation.canary_timeout_s` (default 180 s). Canaries test agents with `general` or `reasoning.math` by calculation and, where the sandbox runs ([sandbox](sandbox.md)), agents with `code.python` by a function `transform(s)` that applies two to four string operations; if both fit, the skill is drawn per canary. The node computes the expected outputs itself and checks the code with input/output pairs outside the sandbox (sandbox § 5); code verifiers get a draft that, in half of the cases, gives a wrong result for at least one input (a step missing, replaced or swapped). Code canaries checked on hardware on 4 Dec 2026 ([report](../bench/report-code-canary.md)): the strong models solved 10/10, the small ones 5/10.
 
 ### 2.4 Sharing ratings
 
 In phase 3 the profile stays local. `TRUST_ATTESTATION` (selectively shared experience, weighted with one's own trust in the sender) is provided for, but only to be implemented once manipulation tests (§ 10, stage 4) show that local learning alone is too slow.
+
+### 2.5 Code checks in tasks (draft)
+
+Status: **draft**, not implemented. Makes the objective signal of rank 1 available in normal operation, not only in `swarmainet bench` and canaries: a request brings its own input/output pairs, and the coordinator checks the code of every creator in the sandbox ([sandbox](sandbox.md) § 5).
+
+**Request:** an extension of the body of `/v1/chat/completions` and `/v1/jobs`, because cases do not fit into a header:
+
+```json
+"swarmainet": {"checks": {"entry": "merge_intervals", "cases": [
+  {"args": [[[1, 3], [2, 6]]], "expect": [[1, 6]]},
+  {"args": [[]], "expect": []}
+]}}
+```
+
+The format of the cases is that of the sandbox (`args`, `expect` or `raises`). At most 100 cases and 256 KiB; the skill is set to `code.python` if the request does not name one.
+
+**Flow in the coordinator:**
+
+1. The cases **stay with the coordinator.** Creators and verifiers see only the prompt, as before; what the user writes there as an example is their own decision. Hidden cases cannot be learned or targeted by a foreign agent.
+2. After every successful creator step, the coordinator takes the code from the draft (longest Python block) and checks it with `sandbox.CheckIO`. The result goes into the step: `steps[].check` with `passed`, `correct` and `cases`.
+3. **Profile:** the check counts as an objective signal of rank 1 for the creator in the requested skill, and decides the verdicts of the verifiers that reviewed this step (false alarm or miss), as objective feedback does today.
+4. **Answer:** the final answer is checked too (`swarmainet.check`). If it fails while a draft passed, the answer contains a note; choosing the passing draft instead is stage 2.
+5. **Without a sandbox** the checks are skipped, the answer says so (`check: "unavailable"`), and the request is otherwise answered normally; code never runs outside the sandbox.
+
+**Not covered:** tests that a model writes itself. They are not objective (a model checks itself with its own understanding of the task) and count at most like a verifier verdict.
+
+**Stages:**
+
+1. Request field, checks of creator steps and of the final answer, objective signal in the profile, `check` in steps and answer.
+2. With patterns that produce several drafts (`parallel`, `parallel_verify`): the passing draft wins; if the final answer fails, the passing draft is returned instead.
+3. Repair: a failing creator gets one more attempt with the number of failed cases, without inputs or expected values.
+
+**Open questions:**
+
+1. Should a node check cases for foreign coordinators of asynchronous jobs (§ 7), or only for its own requests?
+2. Should a failed check also lower the trust in the verifier that said `ok` at once, or only via the verifier rating as today?
 
 ## 3. Selection: bandit over recipes
 

@@ -308,14 +308,16 @@ func TestDNSSeedsApplyToAllNetworks(t *testing.T) {
 // TestCooperationValidation: Standard ist die bisherige Regel; ungültige
 // Werte für Auswahl, Erkundung und Sollwerte werden abgewiesen.
 func TestCooperationValidation(t *testing.T) {
-	if d := Default(); d.Cooperation.Selection != "rules" || d.Validate() != nil {
+	if d := Default(); d.Cooperation.Selection != "rules" || d.Cooperation.CanaryTimeoutS != 180 || d.Validate() != nil {
 		t.Fatalf("standard: %+v", d.Cooperation)
 	}
 	for name, mod := range map[string]func(*Config){
-		"auswahl":   func(c *Config) { c.Cooperation.Selection = "zufall" },
-		"erkundung": func(c *Config) { c.Cooperation.Exploration = 0.6 },
-		"sollwert":  func(c *Config) { c.Cooperation.Targets = map[string]Target{"code": {Quality: 1.2}} },
-		"muster":    func(c *Config) { c.Tasks.Pattern = "debatte" },
+		"auswahl":              func(c *Config) { c.Cooperation.Selection = "zufall" },
+		"erkundung":            func(c *Config) { c.Cooperation.Exploration = 0.6 },
+		"sollwert":             func(c *Config) { c.Cooperation.Targets = map[string]Target{"code": {Quality: 1.2}} },
+		"muster":               func(c *Config) { c.Tasks.Pattern = "debatte" },
+		"kanarienzeit":         func(c *Config) { c.Cooperation.CanaryTimeoutS = -1 },
+		"kanarienzeit zu lang": func(c *Config) { c.Cooperation.CanaryTimeoutS = 7200 },
 	} {
 		c := Default()
 		mod(&c)

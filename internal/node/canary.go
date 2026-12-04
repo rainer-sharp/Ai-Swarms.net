@@ -33,7 +33,15 @@ import (
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/sandbox"
 )
 
-const canaryTimeout = 3 * time.Minute
+// defaultCanaryTimeout gilt, wenn cooperation.canary_timeout_s fehlt.
+const defaultCanaryTimeout = 3 * time.Minute
+
+func (n *Node) canaryTimeout() time.Duration {
+	if s := n.Cfg.Cooperation.CanaryTimeoutS; s > 0 {
+		return time.Duration(s) * time.Second
+	}
+	return defaultCanaryTimeout
+}
 
 type canaryState struct {
 	mu   sync.Mutex
@@ -191,7 +199,8 @@ func (n *Node) runCanary(a orchestrator.Agent, key, slot string, k canary, verif
 		st.busy[slot] = false
 		st.mu.Unlock()
 	}()
-	ctx, cancel := context.WithTimeout(n.jobCtx, canaryTimeout)
+	timeout := n.canaryTimeout()
+	ctx, cancel := context.WithTimeout(n.jobCtx, timeout)
 	defer cancel()
 	role := protocol.RoleSpecialist
 	if verifier {
@@ -199,7 +208,7 @@ func (n *Node) runCanary(a orchestrator.Agent, key, slot string, k canary, verif
 	}
 	t := orchestrator.Task{TaskID: canaryID(), SubtaskID: canaryID(), Role: role, Skill: k.skill, Messages: k.messages,
 		JSONSchema: k.schema, Limits: protocol.Limits{PrivacyClass: protocol.PrivacyPublic, MaxTokens: n.Cfg.Tasks.MaxTokens,
-			MaxDepth: 1, Deadline: time.Now().Add(canaryTimeout)}}
+			MaxDepth: 1, Deadline: time.Now().Add(timeout)}}
 	res, err := n.Execute(ctx, a, t)
 	if err != nil || res.Result.Status == protocol.StatusFailed {
 		slog.Info("kanarie ohne antwort", "agent", key, "prüfer", verifier, "err", err)
