@@ -10,6 +10,7 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 - **QR code as an image:** `swarmainet invite -qr-png FILE` and `swarmainet member invite -qr-png FILE` additionally write the invitation link as a QR code to a new PNG image, e.g. to show it on another screen or to print it. The file is readable only by its owner, and an existing file is not overwritten. ([networks](docs/networks.md))
 - **Draft of the benchmark pool (phase 4):** a shared pool of automatically checkable tasks without a testing authority. Fixed tasks for measurements are committed by hash and revealed after use; canaries come from generators that create a new task with a computed solution for every use, so that precomputed answers do not help. Every node chooses itself whose signed collections it uses. ([benchmark pool](spec/benchmark-pool.md))
+- **Draft of the sandbox (phase 4):** running untrusted Python code for code checks, code canaries and generators with code, on every platform: CPython compiled to WebAssembly in wazero (pure Go), on Linux additionally inside `bwrap`. The verdict is formed outside the sandbox from the reported outputs, so that an answer which ends the process early or changes the tests does not pass. ([sandbox](spec/sandbox.md))
 
 ### Fixed
 

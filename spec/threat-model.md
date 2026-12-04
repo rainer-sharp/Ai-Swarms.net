@@ -42,7 +42,7 @@
 | Abuse of foreign relays | in the open network automatic only for publicly reachable nodes and with a conservative time, data and connection budget, can be disabled; content end-to-end encrypted, metadata visible | phase 2, implemented ([P2P layer](p2p-layer.md) § 6) |
 | Linking private and public participation | own key and own host per network; private networks never published in the open network | phase 2, implemented ([P2P layer](p2p-layer.md) § 9) |
 | Compromised helper, departed member, intercepted invitation in groups | membership networks: certificate per node, role `helper` without tasks, individual revocation, single-use invitation ([membership networks](membership.md) § 9) | implemented, tested on hardware across two sites; in a PSK network revocation only via a new key for everyone |
-| Execution of foreign code | Wasm sandbox without network/files, on Linux additionally a container | phase 4 (sandbox audit) |
+| Execution of foreign code | Wasm sandbox without network/files, on Linux additionally a container | phase 4 (sandbox audit), draft: [sandbox](sandbox.md) |
 
 ## Principles
 

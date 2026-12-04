@@ -15,6 +15,7 @@ Versionierte, sprachunabhängige Spezifikation von AI-Swarms.net. Grundlage ist 
 | [measurement-plan.md](measurement-plan.md) | Einzelmodell gegen Schwarm bei gleichem Budget |
 | [benchmark.md](benchmark.md) | Erste Benchmark-Runde: Aufbau, Aufgaben, Ablauf, Ergebnis, offene Fragen |
 | [benchmark-pool.md](benchmark-pool.md) | Phase 4 (Entwurf): gemeinsamer Aufgabenpool ohne Prüfstelle, feste Aufgaben mit Festlegen und Aufdecken, Generatoren für Kanarien |
+| [sandbox.md](sandbox.md) | Phase 4 (Entwurf): fremden Code für Code-Prüfungen und Kanarien ausführen, WebAssembly und Container, Prüfung, die sich nicht fälschen lässt |
 
 **Versionierung:** `MAJOR.MINOR`. Inkompatible Änderungen erhöhen die Protokoll-ID (`/swarmainet/<version>`). Neue optionale Payload-Felder sind kompatibel. Eine zweite, unabhängige Implementierung (z. B. Rust) prüft die Spezifikation auf Interoperabilität.
 

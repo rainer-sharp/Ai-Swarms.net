@@ -1,0 +1,123 @@
+# Sandbox (phase 4)
+
+**English** · [Deutsch](de/sandbox.md)
+
+Status: **draft**, nothing implemented beyond the `bwrap` sandbox of `swarmainet bench`. Makes the “WebAssembly sandbox without network and file access, on Linux additionally in a container” of the [concept](../docs/concept.md) and the [threat model](threat-model.md) concrete.
+
+Code from models runs today only in `swarmainet bench`, in a `bwrap` sandbox on Linux ([benchmark](benchmark.md)). Three things wait for a sandbox that every node has: **code canaries**, because canaries today only test arithmetic ([cooperation](cooperation.md) § 2.3, [canary report](../bench/report-canary.md)); **code checks as an objective signal** for the competence profile (cooperation § 2.2, rank 1); and **code checks and generators with code** in the [benchmark pool](benchmark-pool.md) (§ 3.2, § 8 stage 5).
+
+**Goals**
+
+1. Run untrusted Python code with tests on one's own node, without network, without access to the node's files, with limits for time, memory and output.
+2. On every platform of the release matrix (Linux, macOS, Windows), without installing further programs.
+3. A check that the checked code cannot fake: an answer that ends the process early or changes the tests must not count as passed.
+4. One interface for `swarmainet bench`, canaries, the competence profile and the benchmark pool.
+
+**Non-goals:** general computing for strangers in the first version (the tool node of the concept comes last, § 8); GPU access; native libraries such as numpy in the WebAssembly sandbox; protection against side channels (timing, cache) – the sandbox protects the node’s data and resources, not secrets in the same process.
+
+## 1. Terms
+
+| Term | Meaning |
+|---|---|
+| **Job** | one execution: code, input files, entry point, limits |
+| **Runtime** | the interpreter that runs the code, e.g. CPython compiled to WebAssembly |
+| **Backend** | how the runtime is isolated: WebAssembly (`wasm`), Linux namespaces (`bwrap`) or both |
+| **Harness** | the fixed script that loads the code, calls it with the test inputs and reports the outputs |
+| **Verdict** | passed or not; formed **outside** the sandbox (§ 5) |
+
+## 2. Uses
+
+| Use | Whose code runs | Since |
+|---|---|---|
+| `swarmainet bench`, code tasks | answers of own and trusted models | phase 1 (`bwrap`) |
+| Code canaries | answers of foreign agents | stage 3 |
+| Code checks in tasks (objective signal) | answers of creators, tests from the task | stage 3 |
+| Generators with code | generators of subscribed collections | stage 4 |
+| Tool node: running code for others | code of foreign requesters | stage 5 |
+
+The first four run on the node that checks; the code comes from a model or a submitter and is always treated as untrusted. Only the tool node runs code on behalf of others and therefore needs credit and limits per peer (concept, phase 4).
+
+## 3. Threats
+
+| Threat | Countermeasure |
+|---|---|
+| Escape: reading or writing the node’s files, keys, configuration | WebAssembly: only preopened directories exist, the standard library read-only, a working directory per job; on Linux in addition namespaces (`bwrap`): only `/usr` and the job directory visible |
+| Network access, e.g. to the gateway on `localhost` | WebAssembly without socket imports; `bwrap` with its own network namespace |
+| Exhausting the node (endless loop, memory, output, many files) | time limit via context, memory limit in pages, output and file size limited, one job at a time per core; exceeding a limit counts as failed |
+| Faking the check (`os._exit(0)`, replacing `assert`, patching the tests) | the verdict is formed outside from the reported outputs; the expected values never enter the sandbox (§ 5) |
+| Supply chain: a manipulated runtime | runtime pinned by SHA-256 in the code, checked on every start; source and licence recorded |
+| Bugs in the WebAssembly runtime | on Linux both layers (WebAssembly inside `bwrap`); external audit before stage 5 |
+| Results that contain instructions for models | outputs are data, as all results from peers (concept, prompt injection) |
+| Non-determinism (clock, random numbers) misused to pass by chance | fixed seed and fixed clock for generators; tests with several inputs |
+
+## 4. Design
+
+### 4.1 Interface
+
+A package `internal/sandbox` replaces the `bwrap` call in `internal/bench`:
+
+- **Job:** language (first only `python`), files (name → content), command (harness and arguments), limits.
+- **Limits:** wall time (default 10 s), memory (default 256 MiB), output (default 64 KiB for stdout and stderr each), size of the working directory (default 16 MiB).
+- **Result:** exit code, stdout and stderr (truncated at the limit, marked as such), which limit was hit, duration.
+
+The caller chooses nothing about isolation; the configuration does (§ 7).
+
+### 4.2 WebAssembly backend
+
+- **Runtime:** CPython for WASI (`wasm32-wasip1`), tier 2 platform of CPython since 3.13; about 16 MB compressed, 44 MB unpacked with the standard library.
+- **Engine:** [wazero](https://wazero.io), WebAssembly in pure Go without cgo, for all platforms of the release matrix; compiled modules are cached on disk.
+- **Files:** the standard library mounted read-only, the job directory as the only writable directory; no other directory is preopened.
+- **No network:** WASI preview 1 can only use sockets that the host passes in; the sandbox passes none.
+- **Limits:** memory via the maximum number of pages, time by closing the module when the context ends; output via limited writers.
+- **Getting the runtime:** `swarmainet sandbox install` downloads a fixed version and checks its SHA-256; without the runtime, the node offers no code checks (no fallback to unsandboxed execution).
+
+### 4.3 Container backend (Linux)
+
+The existing `bwrap` sandbox: only `/usr` read-only, its own `/tmp`, the job directory, all namespaces separated, no environment, limits via `prlimit`. On Linux, the WebAssembly runtime itself runs inside it (two layers), as long as `bwrap` is available; otherwise the WebAssembly layer alone. In addition, `seccomp` and a cgroup for memory and CPU are to be checked (§ 9).
+
+### 4.4 Native Python for measurements
+
+For measurements with tasks that need libraries (e.g. BigCodeBench: pandas, numpy, matplotlib), the system Python runs in the container backend, without WebAssembly. Only for `swarmainet bench` with own and trusted models, never for canaries or foreign requests.
+
+## 5. Check that cannot be faked
+
+Today the harness runs solution and tests in the same Python process and counts exit code 0 as passed. An answer with `import os; os._exit(0)` would pass every test. For measurements with own models that is acceptable, for canaries against foreign agents it is not.
+
+1. The task carries **test inputs and expected outputs** separately. Only the inputs enter the sandbox.
+2. The harness calls the entry point with each input and writes the outputs as JSON lines (value, or type of the exception) to stdout.
+3. The node compares them outside with the expected outputs. Missing, superfluous or malformed lines count as failed; so does exceeding a limit.
+
+The solution can thus end the process or change the harness, but it cannot know which outputs are expected. Tests in the form `check(f)` with `assert` stay allowed for `swarmainet bench` with own models; canaries and objective signals use only input/output pairs. Generators (benchmark pool § 3.2) produce such pairs directly.
+
+## 6. Determinism
+
+Generators with code must produce the same task for the same seed. Their jobs therefore get a fixed clock (WASI `clock_time_get` returns a fixed time), a seed as argument and no other source of randomness than the one derived from it. For checking answers this is not needed, but it does no harm.
+
+## 7. Configuration
+
+```yaml
+sandbox:
+  backend: auto      # auto | wasm | bwrap | off
+  runtime: ""        # path of the WebAssembly runtime; empty: the one installed by `sandbox install`
+  max_parallel: 0    # simultaneous jobs; 0: number of cores minus one
+```
+
+`auto` chooses WebAssembly inside `bwrap` on Linux, otherwise WebAssembly alone; `off` disables code checks, and the node then announces no skill whose check needs the sandbox.
+
+## 8. Implementation in stages
+
+1. **Package `internal/sandbox`** with the `bwrap` backend from `internal/bench`; tests for every limit (time, memory, output, files) and for escape attempts (network, reading files outside, writing to the standard library); `swarmainet bench` uses it.
+2. **WebAssembly backend:** wazero, CPython for WASI, `swarmainet sandbox install`, the same tests as stage 1, measurement of the speed against native Python.
+3. **Unfakeable check (§ 5)** with input/output pairs; code canaries and code checks as an objective signal (cooperation § 2.2, § 2.3).
+4. **Generators with code** in the benchmark pool, with fixed clock and seed (§ 6).
+5. **Tool node:** running code for others, only with credit and limits per peer, only after an external audit (threat model, “sandbox audit”).
+
+**Gate:** stage 1 to 3 on Linux, macOS and Windows; all escape and limit tests pass on every platform; code canaries checked on hardware with real models, as the arithmetic canaries ([canary report](../bench/report-canary.md)).
+
+## 9. Open questions
+
+1. **CPython under wazero:** does it run completely, and how much slower is it than native Python? A first probe failed to run here because executing the downloaded runtime was not yet approved.
+2. **Distribution of the runtime:** download on demand (`sandbox install`) or as part of the release archives? 44 MB unpacked is larger than the program itself. CPython’s licence (PSF) allows redistribution; the notice has to be included.
+3. **Pure-Python packages:** should tasks be able to name packages from a fixed list that is installed into the runtime’s read-only directory?
+4. **Further languages:** JavaScript, e.g. with QuickJS for WASI, and others only on demand, each with its own pinned runtime.
+5. **Container layer beyond `bwrap`:** `seccomp` filter and cgroup limits, or is `bwrap` with `prlimit` enough when WebAssembly is the inner layer?

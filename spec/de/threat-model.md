@@ -42,7 +42,7 @@
 | Missbrauch fremder Relays | im offenen Netz automatisch nur bei öffentlich erreichbaren Knoten und mit sparsamem Zeit-, Daten- und Verbindungsbudget, abschaltbar; Inhalt Ende-zu-Ende verschlüsselt, Metadaten sichtbar | Phase 2, umgesetzt ([P2P-Schicht](p2p-layer.md) § 6) |
 | Verknüpfung privater und öffentlicher Teilnahme | eigener Schlüssel und eigener Host je Netz; private Netze nie im offenen Netz veröffentlicht | Phase 2, umgesetzt ([P2P-Schicht](p2p-layer.md) § 9) |
 | Übernommener Helfer, ausgeschiedenes Mitglied, abgefangene Einladung in Gruppen | Mitgliedsnetze: Zertifikat je Knoten, Rolle `helper` ohne Aufträge, Widerruf einzeln, Einladung einmalig ([Mitgliedsnetze](membership.md) § 9) | umgesetzt, auf Hardware über zwei Standorte geprüft; im PSK-Netz Widerruf nur durch neuen Schlüssel für alle |
-| Ausführung fremden Codes | Wasm-Sandbox ohne Netz/Dateien, unter Linux zusätzlich Container | Phase 4 (Sandbox-Audit) |
+| Ausführung fremden Codes | Wasm-Sandbox ohne Netz/Dateien, unter Linux zusätzlich Container | Phase 4 (Sandbox-Audit), Entwurf: [Sandbox](sandbox.md) |
 
 ## Grundsätze
 
