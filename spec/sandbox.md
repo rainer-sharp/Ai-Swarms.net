@@ -89,6 +89,8 @@ Today the harness runs solution and tests in the same Python process and counts 
 
 The solution can thus end the process or change the harness, but it cannot know which outputs are expected. Tests in the form `check(f)` with `assert` stay allowed for `swarmainet bench` with own models; canaries and objective signals use only input/output pairs. Generators (benchmark pool § 3.2) produce such pairs directly.
 
+**Implementation (`sandbox.CheckIO`):** a case is `{"args": [...], "expect": <value>}` or `{"args": [...], "raises": "<type name>"}`, values in JSON (tuples arrive as lists). The harness swallows the solution’s own output (`print`) and writes one line per case with a control character as prefix, `{"i": <number>, "value" | "raises" | "unserializable"}`. The node requires exactly one line per case; duplicate, missing or unreadable lines count as failed. Numbers are compared exactly as fractions (`2` equals `2.0`, long integers digit by digit). In `swarmainet bench`, a code part with `cases` instead of `tests` is checked this way.
+
 ## 6. Determinism
 
 Generators with code must produce the same task for the same seed. Their jobs therefore get a fixed clock (WASI `clock_time_get` returns a fixed time), a seed as argument and no other source of randomness than the one derived from it. For checking answers this is not needed, but it does no harm.
@@ -108,7 +110,7 @@ sandbox:
 
 1. ✅ **Package `internal/sandbox`** with the `bwrap` backend from `internal/bench`; tests for every limit (time, memory, output, files) and for escape attempts (network, reading files outside, writing to the standard library); `swarmainet bench` uses it. Files enter via file descriptors into a size-limited tmpfs, so that no directory of the computer is mounted writable; the network test runs against a listener of the test on `127.0.0.1` and fails with “connection refused”, because the sandbox has only its own empty loopback.
 2. **WebAssembly backend:** wazero, CPython for WASI, `swarmainet sandbox install`, the same tests as stage 1, measurement of the speed against native Python.
-3. **Unfakeable check (§ 5)** with input/output pairs; code canaries and code checks as an objective signal (cooperation § 2.2, § 2.3).
+3. **Unfakeable check (§ 5)** with input/output pairs (✅ implemented); code canaries (✅ implemented, cooperation § 2.3, not yet on hardware) and code checks in tasks as an objective signal (open, cooperation § 2.2).
 4. **Generators with code** in the benchmark pool, with fixed clock and seed (§ 6).
 5. **Tool node:** running code for others, only with credit and limits per peer, only after an external audit (threat model, “sandbox audit”).
 

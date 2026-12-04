@@ -89,6 +89,8 @@ Heute führt das Harness Lösung und Tests im selben Python-Prozess aus und wert
 
 Die Lösung kann so den Prozess beenden oder das Harness verändern, aber nicht wissen, welche Ausgaben erwartet werden. Tests in der Form `check(f)` mit `assert` bleiben für `swarmainet bench` mit eigenen Modellen erlaubt; Kanarien und objektive Signale nutzen nur Paare aus Eingabe und Ausgabe. Generatoren (Benchmark-Pool § 3.2) erzeugen solche Paare direkt.
 
+**Umsetzung (`sandbox.CheckIO`):** Ein Fall ist `{"args": [...], "expect": <Wert>}` oder `{"args": [...], "raises": "<Typname>"}`, Werte in JSON (Tupel kommen als Listen an). Das Harness verschluckt die eigene Ausgabe der Lösung (`print`) und schreibt je Fall eine Zeile mit einem Steuerzeichen als Präfix, `{"i": <Nummer>, "value" | "raises" | "unserializable"}`. Der Knoten verlangt genau eine Zeile je Fall; doppelte, fehlende oder unlesbare Zeilen zählen als nicht bestanden. Zahlen werden exakt als Bruch verglichen (`2` gleich `2.0`, lange ganze Zahlen Ziffer für Ziffer). In `swarmainet bench` wird ein Code-Teil mit `cases` statt `tests` so geprüft.
+
 ## 6. Determinismus
 
 Generatoren mit Code müssen für denselben Startwert dieselbe Aufgabe erzeugen. Ihre Jobs bekommen deshalb eine feste Uhr (WASI `clock_time_get` liefert eine feste Zeit), einen Startwert als Argument und keine andere Zufallsquelle als die daraus abgeleitete. Für die Prüfung von Antworten ist das nicht nötig, schadet aber nicht.
@@ -108,7 +110,7 @@ sandbox:
 
 1. ✅ **Paket `internal/sandbox`** mit dem `bwrap`-Backend aus `internal/bench`; Tests für jede Grenze (Zeit, Speicher, Ausgabe, Dateien) und für Ausbruchsversuche (Netz, Dateien außerhalb lesen, in die Standardbibliothek schreiben); `swarmainet bench` nutzt es. Dateien kommen über Dateideskriptoren in ein größenbegrenztes tmpfs, sodass kein Verzeichnis des Rechners beschreibbar eingebunden ist; der Netztest läuft gegen einen Listener des Tests an `127.0.0.1` und scheitert mit „connection refused“, weil die Sandbox nur ein eigenes, leeres Loopback hat.
 2. **WebAssembly-Backend:** wazero, CPython für WASI, `swarmainet sandbox install`, dieselben Tests wie Stufe 1, Messung der Geschwindigkeit gegenüber nativem Python.
-3. **Fälschungssichere Prüfung (§ 5)** mit Paaren aus Eingabe und Ausgabe; Code-Kanarien und Code-Prüfung als objektives Signal (Kooperation § 2.2, § 2.3).
+3. **Fälschungssichere Prüfung (§ 5)** mit Paaren aus Eingabe und Ausgabe (✅ umgesetzt); Code-Kanarien (✅ umgesetzt, Kooperation § 2.3, noch nicht auf Hardware) und Code-Prüfung in Aufträgen als objektives Signal (offen, Kooperation § 2.2).
 4. **Generatoren mit Code** im Benchmark-Pool, mit fester Uhr und Startwert (§ 6).
 5. **Werkzeug-Knoten:** Code für andere ausführen, nur mit Kredit und Grenzen je Peer, erst nach einem externen Audit (Bedrohungsmodell, „Sandbox-Audit“).
 

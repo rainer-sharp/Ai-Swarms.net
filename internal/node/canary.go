@@ -7,8 +7,9 @@ package node
 // Teilaufträgen schickt der Knoten gelegentlich eine Aufgabe mit bekannter
 // Lösung an denselben Agenten – höchstens canary_rate der Teilaufträge je
 // Agent, in der Neulingsphase canary_newcomer_rate. Ersteller bekommen eine
-// Rechenaufgabe, Prüfer einen richtigen oder absichtlich falschen Entwurf zur
-// Beurteilung. Das Ergebnis ist ein objektives Signal für das
+// Rechenaufgabe oder, mit Sandbox und Fähigkeit code.python, eine
+// Code-Aufgabe (canary_code.go); Prüfer einen richtigen oder absichtlich
+// falschen Entwurf zur Beurteilung. Das Ergebnis ist ein objektives Signal für das
 // Kompetenzprofil. Nur mit cooperation.selection: bandit und nur an eigene
 // und vertraute Agenten: Kanarien kosten fremde Rechenzeit und erscheinen in
 // den Quittungen wie normale Aufträge.
@@ -29,6 +30,7 @@ import (
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/orchestrator"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/profile"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/sandbox"
 )
 
 const canaryTimeout = 3 * time.Minute
@@ -49,6 +51,9 @@ type canary struct {
 	// Ersteller: richtige Zahl; Prüfer: ob der vorgelegte Entwurf stimmt.
 	answer       int64
 	draftCorrect bool
+	// Code-Kanarie: Einstiegspunkt und Prüffälle; dann gilt answer nicht.
+	entry string
+	cases []sandbox.Case
 }
 
 var canaryForms = []string{
@@ -129,10 +134,13 @@ func (n *Node) canaryAfter(ans *orchestrator.Answer) {
 			continue
 		}
 		a := agents[i]
-		skill := canarySkill(a)
-		if skill == "" {
-			continue // nur Code o. Ä.: ohne Sandbox keine Kanarie
+		skills := canarySkills(a)
+		if len(skills) == 0 {
+			continue // keine prüfbare Fähigkeit, z. B. Code ohne Sandbox
 		}
+		n.canaries.mu.Lock()
+		skill := skills[n.canaries.rng.IntN(len(skills))]
+		n.canaries.mu.Unlock()
 		key := profile.AgentKey(a.PeerID, a.ID)
 		rate := c.CanaryRate
 		if n.Profile.Newcomer(key, skill, verifier) {
@@ -146,7 +154,11 @@ func (n *Node) canaryAfter(ans *orchestrator.Answer) {
 		var k canary
 		if due {
 			st.busy[slot] = true
-			k = newCanary(st.rng, skill, verifier)
+			if skill == codeCanarySkill {
+				k = newCodeCanary(st.rng, verifier)
+			} else {
+				k = newCanary(st.rng, skill, verifier)
+			}
 		}
 		st.mu.Unlock()
 		if due {
@@ -155,15 +167,21 @@ func (n *Node) canaryAfter(ans *orchestrator.Answer) {
 	}
 }
 
-// canarySkill: Fähigkeit, in der eine Rechenaufgabe den Agenten prüft.
-func canarySkill(a orchestrator.Agent) string {
+// canarySkills: Fähigkeiten, in denen eine Kanarie den Agenten prüfen kann:
+// Rechnen (reasoning.math, sonst general) und Python-Code, wenn die Sandbox
+// auf diesem Rechner läuft. Gibt es beides, wird je Kanarie gelost.
+func canarySkills(a orchestrator.Agent) []string {
+	var out []string
 	switch {
 	case slices.Contains(a.Skills, "reasoning.math"):
-		return "reasoning.math"
+		out = append(out, "reasoning.math")
 	case slices.Contains(a.Skills, "general"):
-		return "general"
+		out = append(out, "general")
 	}
-	return ""
+	if slices.Contains(a.Skills, codeCanarySkill) && sandbox.Available() == nil {
+		out = append(out, codeCanarySkill)
+	}
+	return out
 }
 
 func (n *Node) runCanary(a orchestrator.Agent, key, slot string, k canary, verifier bool) {
@@ -200,6 +218,15 @@ func (n *Node) runCanary(a orchestrator.Agent, key, slot string, k canary, verif
 		r.Verdict, r.DraftCorrect = v, k.draftCorrect
 		slog.Info("kanarie", "agent", key, "skill", k.skill, "prüfer", true, "urteil", v,
 			"entwurf_richtig", k.draftCorrect, "richtig", (v == "ok") == k.draftCorrect)
+	} else if k.cases != nil {
+		c, err := sandbox.CheckIO(ctx, extractPython(res.Result.Content), k.entry, k.cases, sandbox.Limits{})
+		if err != nil {
+			slog.Info("kanarie: sandbox lief nicht", "agent", key, "err", err)
+			return // kein Signal
+		}
+		r.Correct = c.Passed
+		slog.Info("kanarie", "agent", key, "skill", k.skill, "prüfer", false, "fälle", c.Cases,
+			"richtig_fälle", c.Correct, "grenze", c.Limit, "richtig", r.Correct)
 	} else {
 		got, ok := lastNumber(res.Result.Content)
 		r.Correct = ok && got == k.answer
