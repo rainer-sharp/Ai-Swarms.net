@@ -1,0 +1,34 @@
+# Probelauf zum Benchmark-Pool (spec/benchmark-pool.md § 3.2, § 9.1):
+# Liefern Generatoren mit per Code berechneter Lösung Aufgaben, an denen
+# starke Modelle scheitern? 4 Generatoren × Stufen 5–8 × 5 Aufgaben, erzeugt
+# von scripts/make_tasks_gen_probe.py -levels 5-8, weil die Stufen 1–4
+# (plan-gen-probe.yaml) für das stärkste Modell zu leicht waren. Zuerst nur
+# Flash; die anderen beiden erst, wenn eine Stufe bei Flash im Zielbereich
+# 30–70 % liegt. Drei starke Modelle, je direkt am Backend:
+#   host-a  vLLM       Qwen3.8 Flash
+#   host-b  llama.cpp  Inkling-2-Mini (Router; nur dieses Modell anfordern)
+#           Ollama     qwen3.8:latest
+# Start:      ./swarmainet bench run -only flash bench/plan-gen-probe-hard.yaml
+# Auswertung: ./swarmainet bench report bench/results-gen-probe-hard.jsonl
+
+tasks: bench/tasks-gen-probe-hard.jsonl
+tasks_sha256: 1ea330f71a5095c528a53d518cd5d1cdfc4d3c4b48ca0a28abb3e9f7f1faea15
+out: bench/results-gen-probe-hard.jsonl
+max_tokens: 65536
+
+runs:
+  - name: flash
+    mode: direct
+    url: http://host-a:8000/v1
+    model: nvidia/Qwen3.8-Flash-Next-FP4-Local
+    timeout_s: 1800
+  - name: inkling
+    mode: direct
+    url: http://host-b:8080/v1
+    model: unsloth/Inkling-2-Mini-GGUF:Q4_K_M
+    timeout_s: 1800
+  - name: qwen38-ollama
+    mode: direct
+    url: http://host-b:11434/v1
+    model: qwen3.8:latest
+    timeout_s: 1800

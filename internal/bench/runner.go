@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math/big"
 	"net/http"
 	"os"
 	"slices"
@@ -394,10 +395,17 @@ func selfConsistency(ctx context.Context, p Plan, run Run, t Task, res *Result) 
 		res.Answer = answers[0]
 		return
 	}
-	votes := map[float64]int{}
+	votes := map[string]int{}
 	best, bestN := answers[0], 0
 	for _, a := range answers {
-		if v, ok := ExtractNumber(a); ok {
+		// Schlüssel normalisiert, damit 1200 und 1200.0 zusammen zählen und
+		// lange Zahlen nicht über float64 zusammenfallen.
+		if s, ok := extractNumberText(a); ok {
+			r, _ := new(big.Rat).SetString(s)
+			if r == nil {
+				continue
+			}
+			v := r.RatString()
 			if votes[v]++; votes[v] > bestN {
 				best, bestN = a, votes[v]
 			}

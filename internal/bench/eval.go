@@ -9,7 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
+	"math/big"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -121,25 +121,35 @@ var (
 // ExtractNumber liest das Ergebnis einer Mathe-Antwort: die letzte Zeile
 // „Answer: …“, sonst die letzte Zahl im Text.
 func ExtractNumber(answer string) (float64, bool) {
+	s, ok := extractNumberText(answer)
+	if !ok {
+		return 0, false
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	return v, err == nil
+}
+
+// extractNumberText: wie ExtractNumber, aber als Text ohne Tausenderkommas,
+// damit lange Zahlen exakt verglichen werden können.
+func extractNumberText(answer string) (string, bool) {
 	var s string
 	if m := answerLineRe.FindAllStringSubmatch(answer, -1); len(m) > 0 {
 		s = m[len(m)-1][1]
 	} else if m := numberRe.FindAllString(answer, -1); len(m) > 0 {
 		s = m[len(m)-1]
 	} else {
-		return 0, false
+		return "", false
 	}
-	s = strings.TrimRight(strings.ReplaceAll(s, ",", ""), ".")
-	v, err := strconv.ParseFloat(s, 64)
-	return v, err == nil
+	return strings.TrimRight(strings.ReplaceAll(s, ",", ""), "."), true
 }
 
-// MathCorrect vergleicht mit der erwarteten Zahl.
+// MathCorrect vergleicht exakt mit der erwarteten Zahl (Abweichung höchstens
+// 1e-6), auch bei Zahlen mit mehr Stellen, als float64 unterscheidet.
 func MathCorrect(t Task, answer string) bool {
-	want, err := strconv.ParseFloat(strings.ReplaceAll(t.Answer, ",", ""), 64)
-	if err != nil {
+	want, ok := new(big.Rat).SetString(strings.ReplaceAll(t.Answer, ",", ""))
+	if !ok {
 		return false
 	}
-	got, ok := ExtractNumber(answer)
-	return ok && math.Abs(got-want) < 1e-6
+	got, ok := extractNumberText(answer)
+	return ok && numbersClose(got, want, big.NewRat(1, 1_000_000))
 }

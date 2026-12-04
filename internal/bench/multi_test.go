@@ -35,6 +35,15 @@ func TestPartValueAndNumbers(t *testing.T) {
 		!numberCorrect(Part{Answer: "28.27", Tolerance: 0.01}, "28.274") {
 		t.Error("toleranz")
 	}
+	// Lange ganze Zahlen exakt: float64 hielte beide für gleich.
+	long := Part{Answer: "18256104265513790932", Tolerance: 0.5}
+	if !numberCorrect(long, "18,256,104,265,513,790,932") || numberCorrect(long, "18256104265513790933") {
+		t.Error("lange zahl nicht exakt")
+	}
+	if !numberCorrect(Part{Answer: "-4742760792330206938"}, "-4742760792330206938") ||
+		numberCorrect(Part{Answer: "-4742760792330206938"}, "4742760792330206938") {
+		t.Error("vorzeichen")
+	}
 }
 
 // TestDraftTaskSet: Der Entwurf lädt, und eine vollständige Antwort auf

@@ -13,6 +13,7 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 ### Fixed
 
 - **`swarmainet bench`, code in multi-part tasks:** a second code block with an example call in the interpreter (lines starting with `>>>`) made a correct solution fail, because all blocks were run together. Such blocks are now left out; doctests inside a function stay.
+- **`swarmainet bench`, numbers:** answers were compared as floating-point numbers, so from about 16 digits on two different results could count as equal. Numbers are now compared exactly, also in the majority vote over several attempts.
 
 ## [0.12.1] – 2026-12-03
 

@@ -13,6 +13,7 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 ### Behoben
 
 - **`swarmainet bench`, Code in mehrteiligen Aufgaben:** Ein zweiter Code-Block mit einem Beispielaufruf im Interpreter (Zeilen mit `>>>`) ließ eine richtige Lösung scheitern, weil alle Blöcke zusammen ausgeführt wurden. Solche Blöcke bleiben jetzt außen vor; Doctests in einer Funktion bleiben erhalten.
+- **`swarmainet bench`, Zahlen:** Antworten wurden als Gleitkommazahlen verglichen, sodass ab etwa 16 Stellen zwei verschiedene Ergebnisse als gleich gelten konnten. Zahlen werden jetzt exakt verglichen, auch bei der Mehrheitswahl über mehrere Versuche.
 
 ## [0.12.1] – 2026-12-03
 

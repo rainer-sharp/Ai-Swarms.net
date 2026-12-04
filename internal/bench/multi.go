@@ -8,7 +8,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"math"
+	"math/big"
 	"regexp"
 	"strconv"
 	"strings"
@@ -39,9 +39,20 @@ var firstNumberRe = regexp.MustCompile(`-?\d[\d,.]*`)
 // Tausendertrennung, wenn sie Dreiergruppen trennen oder ein Punkt folgt,
 // sonst als Dezimalkomma („22,1“).
 func parseNumber(s string) (float64, bool) {
+	m, ok := numberText(s)
+	if !ok {
+		return 0, false
+	}
+	v, err := strconv.ParseFloat(m, 64)
+	return v, err == nil
+}
+
+// numberText: die erste Zahl eines Werts als Text ohne Tausendertrennzeichen,
+// mit Punkt als Dezimaltrennzeichen (Regeln wie parseNumber).
+func numberText(s string) (string, bool) {
 	m := firstNumberRe.FindString(s)
 	if m == "" {
-		return 0, false
+		return "", false
 	}
 	m = strings.TrimRight(m, ".,")
 	switch {
@@ -52,25 +63,43 @@ func parseNumber(s string) (float64, bool) {
 	default:
 		m = strings.ReplaceAll(m, ",", ".")
 	}
-	v, err := strconv.ParseFloat(m, 64)
-	return v, err == nil
+	_, ok := new(big.Rat).SetString(m)
+	return m, ok
 }
 
 // numberCorrect: relative Abweichung höchstens 1e-6, mit Tolerance absolut.
+// Gerechnet wird exakt (big.Rat): Über float64 wären Zahlen ab etwa 16
+// Stellen nicht mehr Ziffer für Ziffer zu unterscheiden.
 func numberCorrect(p Part, value string) bool {
-	want, err := strconv.ParseFloat(p.Answer, 64)
-	if err != nil {
-		return false
-	}
-	got, ok := parseNumber(value)
+	want, ok := new(big.Rat).SetString(p.Answer)
 	if !ok {
 		return false
 	}
-	tol := p.Tolerance
-	if tol == 0 {
-		tol = 1e-6 * math.Max(1, math.Abs(want))
+	got, ok := numberText(value)
+	if !ok {
+		return false
 	}
-	return math.Abs(got-want) <= tol
+	var tol *big.Rat
+	if p.Tolerance != 0 {
+		tol = new(big.Rat).SetFloat64(p.Tolerance)
+	} else {
+		tol = new(big.Rat).Abs(want)
+		if tol.Cmp(big.NewRat(1, 1)) < 0 {
+			tol.SetInt64(1)
+		}
+		tol.Mul(tol, big.NewRat(1, 1_000_000))
+	}
+	return numbersClose(got, want, tol)
+}
+
+// numbersClose: |got − want| ≤ tol, exakt; false, wenn got keine Zahl ist.
+func numbersClose(got string, want, tol *big.Rat) bool {
+	g, ok := new(big.Rat).SetString(got)
+	if !ok {
+		return false
+	}
+	d := g.Sub(g, want)
+	return d.Abs(d).Cmp(tol) <= 0
 }
 
 // answerLineInCodeRe: Zeilen „Answer <n>: …“, die kleine Modelle oft in den

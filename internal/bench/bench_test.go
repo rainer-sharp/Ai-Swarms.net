@@ -42,6 +42,10 @@ func TestExtractNumber(t *testing.T) {
 	if !MathCorrect(mathTask, "Answer: 1200") || MathCorrect(mathTask, "Answer: 120") {
 		t.Fatal("mathcorrect")
 	}
+	long := Task{Kind: KindMath, Answer: "2931611269853325110191"}
+	if !MathCorrect(long, "Answer: 2,931,611,269,853,325,110,191") || MathCorrect(long, "Answer: 2931611269853325110192") {
+		t.Fatal("lange zahl nicht exakt")
+	}
 }
 
 func TestExtractCode(t *testing.T) {
