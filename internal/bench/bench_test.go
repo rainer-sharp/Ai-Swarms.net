@@ -10,13 +10,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/orchestrator"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/sandbox"
 )
 
 var addTask = Task{
@@ -60,11 +60,8 @@ func TestExtractCode(t *testing.T) {
 }
 
 func needBwrap(t *testing.T) {
-	if _, err := exec.LookPath("bwrap"); err != nil {
-		t.Skip("bwrap fehlt")
-	}
-	if err := exec.Command("bwrap", sandboxArgs(t.TempDir(), "true")...).Run(); err != nil {
-		t.Skipf("bwrap nicht nutzbar: %v", err)
+	if err := sandbox.Available(); err != nil {
+		t.Skip(err)
 	}
 }
 

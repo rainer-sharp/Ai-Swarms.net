@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/sandbox.md)
 
-Status: **draft**, nothing implemented beyond the `bwrap` sandbox of `swarmainet bench`. Makes the “WebAssembly sandbox without network and file access, on Linux additionally in a container” of the [concept](../docs/concept.md) and the [threat model](threat-model.md) concrete.
+Status: **draft**; stage 1 implemented (`internal/sandbox` with the `bwrap` backend, used by `swarmainet bench`). Makes the “WebAssembly sandbox without network and file access, on Linux additionally in a container” of the [concept](../docs/concept.md) and the [threat model](threat-model.md) concrete.
 
 Code from models runs today only in `swarmainet bench`, in a `bwrap` sandbox on Linux ([benchmark](benchmark.md)). Three things wait for a sandbox that every node has: **code canaries**, because canaries today only test arithmetic ([cooperation](cooperation.md) § 2.3, [canary report](../bench/report-canary.md)); **code checks as an objective signal** for the competence profile (cooperation § 2.2, rank 1); and **code checks and generators with code** in the [benchmark pool](benchmark-pool.md) (§ 3.2, § 8 stage 5).
 
@@ -57,7 +57,7 @@ The first four run on the node that checks; the code comes from a model or a sub
 A package `internal/sandbox` replaces the `bwrap` call in `internal/bench`:
 
 - **Job:** language (first only `python`), files (name → content), command (harness and arguments), limits.
-- **Limits:** wall time (default 10 s), memory (default 256 MiB), output (default 64 KiB for stdout and stderr each), size of the working directory (default 16 MiB).
+- **Limits:** wall time (default 10 s), CPU time (default as the wall time), memory (default 256 MiB), output (default 64 KiB for stdout and stderr each), size of the working directory (default 16 MiB).
 - **Result:** exit code, stdout and stderr (truncated at the limit, marked as such), which limit was hit, duration.
 
 The caller chooses nothing about isolation; the configuration does (§ 7).
@@ -106,7 +106,7 @@ sandbox:
 
 ## 8. Implementation in stages
 
-1. **Package `internal/sandbox`** with the `bwrap` backend from `internal/bench`; tests for every limit (time, memory, output, files) and for escape attempts (network, reading files outside, writing to the standard library); `swarmainet bench` uses it.
+1. ✅ **Package `internal/sandbox`** with the `bwrap` backend from `internal/bench`; tests for every limit (time, memory, output, files) and for escape attempts (network, reading files outside, writing to the standard library); `swarmainet bench` uses it. Files enter via file descriptors into a size-limited tmpfs, so that no directory of the computer is mounted writable; the network test runs against a listener of the test on `127.0.0.1` and fails with “connection refused”, because the sandbox has only its own empty loopback.
 2. **WebAssembly backend:** wazero, CPython for WASI, `swarmainet sandbox install`, the same tests as stage 1, measurement of the speed against native Python.
 3. **Unfakeable check (§ 5)** with input/output pairs; code canaries and code checks as an objective signal (cooperation § 2.2, § 2.3).
 4. **Generators with code** in the benchmark pool, with fixed clock and seed (§ 6).
@@ -120,4 +120,4 @@ sandbox:
 2. **Distribution of the runtime:** download on demand (`sandbox install`) or as part of the release archives? 44 MB unpacked is larger than the program itself. CPython’s licence (PSF) allows redistribution; the notice has to be included.
 3. **Pure-Python packages:** should tasks be able to name packages from a fixed list that is installed into the runtime’s read-only directory?
 4. **Further languages:** JavaScript, e.g. with QuickJS for WASI, and others only on demand, each with its own pinned runtime.
-5. **Container layer beyond `bwrap`:** `seccomp` filter and cgroup limits, or is `bwrap` with `prlimit` enough when WebAssembly is the inner layer?
+5. **Container layer beyond `bwrap`:** `seccomp` filter and cgroup limits, or is `bwrap` with `prlimit` enough when WebAssembly is the inner layer? Stage 1 does not yet limit the number of processes: a fork bomb only ends with the time limit. `RLIMIT_NPROC` counts all processes of the user and is therefore unsuitable; a cgroup with `pids.max` would fit.

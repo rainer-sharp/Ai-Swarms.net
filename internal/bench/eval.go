@@ -7,23 +7,23 @@ import (
 	"context"
 	_ "embed"
 	"encoding/json"
-	"errors"
-	"fmt"
 	"math/big"
-	"os"
-	"os/exec"
-	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/sandbox"
 )
 
 //go:embed harness.py
 var harness []byte
 
-// codeTimeout begrenzt einen Testlauf in der Sandbox.
-const codeTimeout = 20 * time.Second
+// Grenzen eines Testlaufs in der Sandbox: Gesamtzeit und CPU-Zeit.
+const (
+	codeTimeout = 20 * time.Second
+	codeCPU     = 10 * time.Second
+)
 
 var codeBlockRe = regexp.MustCompile("(?s)```(?:python|py)?[ \t]*\n(.*?)```")
 
@@ -65,52 +65,26 @@ const (
 // RunCode prüft eine Lösung in der Sandbox. visible: nur die Beispiele aus
 // dem Docstring (für Self-Consistency), sonst die verdeckten Tests.
 func RunCode(ctx context.Context, t Task, code string, visible bool) (CodeResult, error) {
-	dir, err := os.MkdirTemp("", "swarmainet-bench-")
-	if err != nil {
-		return CodeFailed, err
-	}
-	defer os.RemoveAll(dir)
 	tj, _ := json.Marshal(t)
-	for name, data := range map[string][]byte{"harness.py": harness, "solution.py": []byte(code), "task.json": tj} {
-		if err := os.WriteFile(filepath.Join(dir, name), data, 0o644); err != nil {
-			return CodeFailed, err
-		}
-	}
 	mode := "test"
 	if visible {
 		mode = "visible"
 	}
-	ctx, cancel := context.WithTimeout(ctx, codeTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, "bwrap", sandboxArgs(dir, "python3", "-I", "harness.py", mode)...)
-	err = cmd.Run()
-	var ee *exec.ExitError
+	r, err := sandbox.Run(ctx, sandbox.Job{
+		Lang:   "python",
+		Files:  map[string][]byte{"harness.py": harness, "solution.py": []byte(code), "task.json": tj},
+		Args:   []string{"harness.py", mode},
+		Limits: sandbox.Limits{Time: codeTimeout, CPU: codeCPU, Memory: 1 << 30},
+	})
 	switch {
-	case err == nil:
+	case err != nil:
+		return CodeFailed, err
+	case r.Exit == 0 && r.Limit == "":
 		return CodePassed, nil
-	case ctx.Err() != nil:
-		return CodeFailed, nil // Zeitlimit: als nicht bestanden werten
-	case errors.As(err, &ee) && ee.ExitCode() == 3:
+	case r.Exit == 3:
 		return CodeNoExamples, nil
-	case errors.As(err, &ee):
-		return CodeFailed, nil
 	}
-	return CodeFailed, fmt.Errorf("sandbox: %w", err)
-}
-
-// sandboxArgs: nur /usr lesbar, eigenes /tmp, kein Netz, keine Umgebung,
-// 1 GiB Adressraum und 10 s CPU.
-func sandboxArgs(dir string, cmd ...string) []string {
-	args := []string{
-		"--ro-bind", "/usr", "/usr",
-		"--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64", "--symlink", "usr/bin", "/bin",
-		"--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
-		"--bind", dir, "/work", "--chdir", "/work",
-		"--unshare-all", "--die-with-parent", "--new-session",
-		"--clearenv", "--setenv", "PATH", "/usr/bin",
-		"prlimit", "--as=1073741824", "--cpu=10",
-	}
-	return append(args, cmd...)
+	return CodeFailed, nil // auch Zeit- und andere Grenzen: nicht bestanden
 }
 
 var (

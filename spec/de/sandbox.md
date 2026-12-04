@@ -2,7 +2,7 @@
 
 [English](../sandbox.md) · **Deutsch**
 
-Stand: **Entwurf**, außer der `bwrap`-Sandbox von `swarmainet bench` nichts umgesetzt. Macht die „WebAssembly-Sandbox ohne Netz- und Dateizugriff, unter Linux zusätzlich in einem Container“ aus dem [Konzept](../../docs/de/concept.md) und dem [Bedrohungsmodell](threat-model.md) konkret.
+Stand: **Entwurf**; Stufe 1 umgesetzt (`internal/sandbox` mit dem `bwrap`-Backend, genutzt von `swarmainet bench`). Macht die „WebAssembly-Sandbox ohne Netz- und Dateizugriff, unter Linux zusätzlich in einem Container“ aus dem [Konzept](../../docs/de/concept.md) und dem [Bedrohungsmodell](threat-model.md) konkret.
 
 Code von Modellen läuft heute nur in `swarmainet bench`, in einer `bwrap`-Sandbox unter Linux ([Benchmark](benchmark.md)). Drei Dinge warten auf eine Sandbox, die jeder Knoten hat: **Code-Kanarien**, denn Kanarien prüfen heute nur Rechnungen ([Kooperation](cooperation.md) § 2.3, [Kanarien-Bericht](../../bench/de/report-canary.md)); **Code-Prüfungen als objektives Signal** für das Kompetenzprofil (Kooperation § 2.2, Rang 1); und **Code-Prüfungen und Generatoren mit Code** im [Benchmark-Pool](benchmark-pool.md) (§ 3.2, § 8 Stufe 5).
 
@@ -57,7 +57,7 @@ Die ersten vier laufen auf dem Knoten, der prüft; der Code stammt von einem Mod
 Ein Paket `internal/sandbox` ersetzt den `bwrap`-Aufruf in `internal/bench`:
 
 - **Job:** Sprache (zunächst nur `python`), Dateien (Name → Inhalt), Befehl (Harness und Argumente), Grenzen.
-- **Grenzen:** Gesamtzeit (Standard 10 s), Speicher (Standard 256 MiB), Ausgabe (Standard je 64 KiB für stdout und stderr), Größe des Arbeitsverzeichnisses (Standard 16 MiB).
+- **Grenzen:** Gesamtzeit (Standard 10 s), CPU-Zeit (Standard wie die Gesamtzeit), Speicher (Standard 256 MiB), Ausgabe (Standard je 64 KiB für stdout und stderr), Größe des Arbeitsverzeichnisses (Standard 16 MiB).
 - **Ergebnis:** Exit-Code, stdout und stderr (an der Grenze abgeschnitten und so gekennzeichnet), welche Grenze erreicht wurde, Dauer.
 
 Über die Abschottung entscheidet nicht der Aufrufer, sondern die Konfiguration (§ 7).
@@ -106,7 +106,7 @@ sandbox:
 
 ## 8. Umsetzung in Stufen
 
-1. **Paket `internal/sandbox`** mit dem `bwrap`-Backend aus `internal/bench`; Tests für jede Grenze (Zeit, Speicher, Ausgabe, Dateien) und für Ausbruchsversuche (Netz, Dateien außerhalb lesen, in die Standardbibliothek schreiben); `swarmainet bench` nutzt es.
+1. ✅ **Paket `internal/sandbox`** mit dem `bwrap`-Backend aus `internal/bench`; Tests für jede Grenze (Zeit, Speicher, Ausgabe, Dateien) und für Ausbruchsversuche (Netz, Dateien außerhalb lesen, in die Standardbibliothek schreiben); `swarmainet bench` nutzt es. Dateien kommen über Dateideskriptoren in ein größenbegrenztes tmpfs, sodass kein Verzeichnis des Rechners beschreibbar eingebunden ist; der Netztest läuft gegen einen Listener des Tests an `127.0.0.1` und scheitert mit „connection refused“, weil die Sandbox nur ein eigenes, leeres Loopback hat.
 2. **WebAssembly-Backend:** wazero, CPython für WASI, `swarmainet sandbox install`, dieselben Tests wie Stufe 1, Messung der Geschwindigkeit gegenüber nativem Python.
 3. **Fälschungssichere Prüfung (§ 5)** mit Paaren aus Eingabe und Ausgabe; Code-Kanarien und Code-Prüfung als objektives Signal (Kooperation § 2.2, § 2.3).
 4. **Generatoren mit Code** im Benchmark-Pool, mit fester Uhr und Startwert (§ 6).
@@ -120,4 +120,4 @@ sandbox:
 2. **Verteilung der Laufzeit:** bei Bedarf laden (`sandbox install`) oder als Teil der Release-Archive? Entpackt 44 MB sind mehr als das Programm selbst. Die Lizenz von CPython (PSF) erlaubt die Weitergabe; der Hinweis muss beiliegen.
 3. **Reine Python-Pakete:** Sollen Aufgaben Pakete aus einer festen Liste nennen können, die in das nur lesbare Verzeichnis der Laufzeit installiert werden?
 4. **Weitere Sprachen:** JavaScript, z. B. mit QuickJS für WASI, und andere nur bei Bedarf, jede mit eigener festgelegter Laufzeit.
-5. **Container-Schicht über `bwrap` hinaus:** `seccomp`-Filter und cgroup-Grenzen, oder reicht `bwrap` mit `prlimit`, wenn WebAssembly die innere Schicht ist?
+5. **Container-Schicht über `bwrap` hinaus:** `seccomp`-Filter und cgroup-Grenzen, oder reicht `bwrap` mit `prlimit`, wenn WebAssembly die innere Schicht ist? Stufe 1 begrenzt die Zahl der Prozesse noch nicht: Eine Fork-Bombe endet erst mit der Zeitgrenze. `RLIMIT_NPROC` zählt alle Prozesse des Benutzers und taugt deshalb nicht; passen würde eine cgroup mit `pids.max`.
