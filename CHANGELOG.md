@@ -10,6 +10,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 - **Draft of the benchmark pool (phase 4):** a shared pool of automatically checkable tasks without a testing authority. Fixed tasks for measurements are committed by hash and revealed after use; canaries come from generators that create a new task with a computed solution for every use, so that precomputed answers do not help. Every node chooses itself whose signed collections it uses. ([benchmark pool](spec/benchmark-pool.md))
 
+### Fixed
+
+- **`swarmainet bench`, code in multi-part tasks:** a second code block with an example call in the interpreter (lines starting with `>>>`) made a correct solution fail, because all blocks were run together. Such blocks are now left out; doctests inside a function stay.
+
 ## [0.12.1] – 2026-12-03
 
 The privacy class `reduced` was tested across sites for the first time, with a foreign node on a VPS that recorded everything it received. The test found two gaps through which personal data reached foreign nodes, and both are closed: email addresses, IBANs and phone numbers are now always replaced whole, and the parts of a recognised name are replaced too. Names are still only protected as far as the recognition model finds them. The protocol stays at version 0.1, so nodes with 0.12.1 and 0.12.0 work together. Existing configurations keep working without changes.

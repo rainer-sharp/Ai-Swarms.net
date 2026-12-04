@@ -130,6 +130,16 @@ func TestAnswerLinesInCode(t *testing.T) {
 	}
 }
 
+// TestReplBlockInCode: Ein Block mit Beispielaufruf im Interpreter („>>>“)
+// gehört nicht zum Code; Doctests im Docstring der Funktion bleiben.
+func TestReplBlockInCode(t *testing.T) {
+	answer := "```python\ndef f(s):\n    \"\"\"\n    >>> f('a')\n    'a'\n    \"\"\"\n    return s\n```\n\nExample:\n```python\n>>> f(\"x\")\n\"x\"\n```"
+	code := multiCode(answer)
+	if strings.Contains(code, `>>> f("x")`) || !strings.Contains(code, ">>> f('a')") || !strings.Contains(code, "return s") {
+		t.Fatalf("code:\n%s", code)
+	}
+}
+
 // TestImageTasks: Der Bild-Entwurf lädt; Bilder gehen als image_url-Teile
 // ans Gateway; ungültige Bilder lehnt LoadTasks ab.
 func TestImageTasks(t *testing.T) {

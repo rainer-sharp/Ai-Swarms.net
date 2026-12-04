@@ -78,15 +78,19 @@ func numberCorrect(p Part, value string) bool {
 var answerLineInCodeRe = regexp.MustCompile(`(?im)^[ \t#>*_\-]*(?:answer|antwort)[ \t]+\d+[ \t]*\**[ \t]*:.*$`)
 
 // multiCode: alle Python-Blöcke der Antwort hintereinander, ohne Zeilen
-// „Answer <n>: …“; ohne Block die ganze Antwort.
+// „Answer <n>: …“ und ohne Beispielsitzungen (Block beginnt mit „>>>“);
+// ohne Block die ganze Antwort.
 func multiCode(answer string) string {
 	m := codeBlockRe.FindAllStringSubmatch(answer, -1)
 	if len(m) == 0 {
 		return answerLineInCodeRe.ReplaceAllString(answer, "")
 	}
-	blocks := make([]string, len(m))
-	for i, b := range m {
-		blocks[i] = answerLineInCodeRe.ReplaceAllString(b[1], "")
+	blocks := make([]string, 0, len(m))
+	for _, b := range m {
+		if strings.HasPrefix(strings.TrimSpace(b[1]), ">>>") {
+			continue // Aufruf im Interpreter, kein Python-Quelltext
+		}
+		blocks = append(blocks, answerLineInCodeRe.ReplaceAllString(b[1], ""))
 	}
 	return strings.Join(blocks, "\n\n")
 }
