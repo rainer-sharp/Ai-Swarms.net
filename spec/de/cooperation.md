@@ -46,7 +46,7 @@ Ablage: `<data_dir>/profile.json`, nur lokal, atomar geschrieben. Agenten werden
 
 | Rang | Signal | Wirkung | Herkunft |
 |---|---|---|---|
-| 1 | **objektiv**: Unit-Tests bestanden, exakte Lösung getroffen | Partie gegen eine feste Referenz (Sieg/Niederlage) mit vollem Gewicht | Benchmark (`swarmainet bench`), Canary-Aufgaben (§ 2.3), Code-Prüfung in Aufträgen (§ 2.5, Entwurf) |
+| 1 | **objektiv**: Unit-Tests bestanden, exakte Lösung getroffen | Partie gegen eine feste Referenz (Sieg/Niederlage) mit vollem Gewicht | Benchmark (`swarmainet bench`), Canary-Aufgaben (§ 2.3), Code-Prüfung in Aufträgen (§ 2.5) |
 | 2 | **Canary**: Aufgabe mit bekannter Lösung, unauffällig eingestreut | wie objektiv | § 2.3 |
 | 3 | **Prüferurteil** eines Agenten anderer Familie (`ok` / `issues`) | Partie mit halbem Gewicht; nur wenn die Prüferbewertung des Prüfers ausreicht: mindestens 5 objektiv überprüfte Urteile und eine **ausgewogene Trefferquote** von mindestens 60 % – der Mittelwert aus „Fehler erkannt“ bei falschen und „bestätigt“ bei richtigen Ergebnissen, damit ein Prüfer, der immer dasselbe sagt, sie nie erreicht | jeder Auftrag mit Prüfer |
 | 4 | **Nutzerfeedback** zum Endergebnis (gut / schlecht) | Partie mit Gewicht ¼ für alle beteiligten Ersteller | Gateway, § 8 |
@@ -75,9 +75,9 @@ Ein Knoten KANN fremde Agenten gelegentlich mit Aufgaben bekannter Lösung prüf
 
 In Phase 3 bleibt das Profil lokal. `TRUST_ATTESTATION` (selektiv geteilte Erfahrungen, gewichtet mit dem eigenen Vertrauen in den Absender) ist vorgesehen, aber erst umzusetzen, wenn Manipulationstests (§ 10, Stufe 4) zeigen, dass lokales Lernen allein zu langsam ist.
 
-### 2.5 Code-Prüfung in Aufträgen (Entwurf)
+### 2.5 Code-Prüfung in Aufträgen
 
-Stand: **Entwurf**, nicht umgesetzt. Macht das objektive Signal von Rang 1 im normalen Betrieb verfügbar, nicht nur in `swarmainet bench` und bei Kanarien: Eine Anfrage bringt ihre eigenen Paare aus Eingabe und Ausgabe mit, und der Koordinator prüft den Code jedes Erstellers in der Sandbox ([Sandbox](sandbox.md) § 5).
+Stand: **Stufe 1 umgesetzt.** Macht das objektive Signal von Rang 1 im normalen Betrieb verfügbar, nicht nur in `swarmainet bench` und bei Kanarien: Eine Anfrage bringt ihre eigenen Paare aus Eingabe und Ausgabe mit, und der Koordinator prüft den Code jedes Erstellers in der Sandbox ([Sandbox](sandbox.md) § 5).
 
 **Anfrage:** eine Erweiterung im Body von `/v1/chat/completions` und `/v1/jobs`, weil Prüffälle nicht in einen Header passen:
 
@@ -88,28 +88,36 @@ Stand: **Entwurf**, nicht umgesetzt. Macht das objektive Signal von Rang 1 im no
 ]}}
 ```
 
-Das Format der Fälle ist das der Sandbox (`args`, `expect` oder `raises`). Höchstens 100 Fälle und 256 KiB; die Fähigkeit wird `code.python`, wenn die Anfrage keine nennt.
+Das Format der Fälle ist das der Sandbox (`args`, `expect` oder `raises`). `entry` ist ein Python-Bezeichner; 1 bis 100 Fälle und höchstens 256 KiB; die Fähigkeit wird `code.python`, wenn die Anfrage keine nennt. Ungültige Fälle und Fälle zusammen mit `tools` werden mit 400 abgelehnt.
 
 **Ablauf im Koordinator:**
 
-1. Die Fälle **bleiben beim Koordinator.** Ersteller und Prüfer sehen wie bisher nur den Prompt; was der Nutzer dort als Beispiel schreibt, entscheidet er selbst. Verdeckte Fälle kann ein fremder Agent weder lernen noch gezielt bedienen.
-2. Nach jedem erfolgreichen Ersteller-Schritt nimmt der Koordinator den Code aus dem Entwurf (längster Python-Block) und prüft ihn mit `sandbox.CheckIO`. Das Ergebnis kommt in den Schritt: `steps[].check` mit `passed`, `correct` und `cases`.
-3. **Profil:** Die Prüfung zählt als objektives Signal von Rang 1 für den Ersteller in der verlangten Fähigkeit und entscheidet die Urteile der Prüfer, die diesen Schritt geprüft haben (Fehlalarm oder Übersehen), wie heute eine objektive Rückmeldung.
-4. **Antwort:** Auch die endgültige Antwort wird geprüft (`swarmainet.check`). Scheitert sie, während ein Entwurf bestand, enthält die Antwort einen Hinweis; stattdessen den bestandenen Entwurf zu wählen, ist Stufe 2.
-5. **Ohne Sandbox** entfallen die Prüfungen, die Antwort sagt das (`check: "unavailable"`), und die Anfrage wird sonst normal beantwortet; Code läuft nie außerhalb der Sandbox.
+1. Die Fälle **bleiben beim Koordinator.** Ersteller und Prüfer sehen wie bisher nur den Prompt; was der Nutzer dort als Beispiel schreibt, entscheidet er selbst. Verdeckte Fälle kann ein fremder Agent weder lernen noch gezielt bedienen. Ein Auftrag mit Prüffällen wird nur angenommen, wenn dieser Knoten ihn koordiniert (kein `X-SwarmAiNet-Coordinator` eines anderen Peers); ein Ersatzkoordinator, der übernimmt, macht ohne Prüfung weiter.
+2. Nach jedem erfolgreichen Ersteller-Schritt (Ersteller oder Synthese) nimmt der Koordinator den Code aus dem Ergebnis (längster Python-Block) und prüft ihn mit `sandbox.CheckIO`. Das Ergebnis kommt als `steps[].check` in den Schritt. Bei `decompose` lösen Teilaufgaben nur Teile, deshalb wird nur die endgültige Antwort geprüft.
+3. **Profil:** Jeder geprüfte Schritt zählt als objektives Signal von Rang 1 (Gewicht 1) für seinen Ersteller in der verlangten Fähigkeit und entscheidet die Urteile der Prüfer, die diesen Schritt geprüft haben (Treffer, Fehlalarm, Übersehen), wie eine objektive Rückmeldung. Bei `decompose` zählt die Prüfung der endgültigen Antwort für die Synthese. Eine gescheiterte Prüfung senkt das Vertrauen in einen Prüfer, der `ok` sagte, nur über seine Prüferbewertung, nicht sofort.
+4. **Antwort:** Auch die endgültige Antwort wird geprüft (`swarmainet.check`). Scheitert sie, sagt `limitations`, wie viele Fälle sie bestand und, falls ein Entwurf alle bestand, welcher Schritt; stattdessen den bestandenen Entwurf zu wählen, ist Stufe 2.
+5. **Ohne Sandbox** entfallen die Prüfungen, die Antwort sagt das (`check.status: "unavailable"` und eine Einschränkung), und die Anfrage wird sonst normal beantwortet; Code läuft nie außerhalb der Sandbox.
+
+`check` in Schritten und Antwort:
+
+| Feld | Bedeutung |
+|---|---|
+| `status` | `passed`, `failed`, `unavailable` (keine Sandbox auf diesem Knoten) oder `error` (Prüfung lief nicht, z. B. Frist abgelaufen); nur `passed` und `failed` gehen ins Profil |
+| `cases`, `correct` | Zahl der Fälle und der bestandenen Fälle |
+| `limit` | die erreichte Grenze der Sandbox (`time`, `memory`, `output`, `files`), falls eine griff |
 
 **Nicht abgedeckt:** Tests, die ein Modell selbst schreibt. Sie sind nicht objektiv (ein Modell prüft sich mit seinem eigenen Verständnis der Aufgabe) und zählen höchstens wie ein Prüferurteil.
 
 **Stufen:**
 
-1. Feld in der Anfrage, Prüfung der Ersteller-Schritte und der endgültigen Antwort, objektives Signal im Profil, `check` in Schritten und Antwort.
+1. ✅ Feld in der Anfrage, Prüfung der Ersteller-Schritte und der endgültigen Antwort, objektives Signal im Profil, `check` in Schritten und Antwort.
 2. Bei Mustern mit mehreren Entwürfen (`parallel`, `parallel_verify`): Der bestandene Entwurf gewinnt; scheitert die endgültige Antwort, kommt stattdessen der bestandene Entwurf zurück.
 3. Reparatur: Ein scheiternder Ersteller bekommt einen weiteren Versuch mit der Zahl der gescheiterten Fälle, ohne Eingaben oder erwartete Werte.
 
-**Offene Fragen:**
+**Entschiedene Fragen (Stufe 1):**
 
-1. Soll ein Knoten Prüffälle auch für fremde Koordinatoren asynchroner Aufträge (§ 7) prüfen oder nur für eigene Anfragen?
-2. Soll eine gescheiterte Prüfung das Vertrauen in den Prüfer, der `ok` sagte, sofort senken oder wie heute nur über die Prüferbewertung?
+1. Ein Knoten prüft Fälle nur für eigene Anfragen, nicht für fremde Koordinatoren asynchroner Aufträge (§ 7): Er führt keinen Code im Auftrag anderer aus (Sandbox, Werkzeug-Knoten erst mit Kredit und Audit).
+2. Eine gescheiterte Prüfung senkt das Vertrauen in einen Prüfer, der `ok` sagte, nur über die Prüferbewertung (§ 2.2), wie bei anderen objektiven Rückmeldungen.
 
 ## 3. Auswahl: Bandit über Rezepte
 

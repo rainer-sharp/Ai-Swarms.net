@@ -110,7 +110,7 @@ sandbox:
 
 1. ✅ **Paket `internal/sandbox`** mit dem `bwrap`-Backend aus `internal/bench`; Tests für jede Grenze (Zeit, Speicher, Ausgabe, Dateien) und für Ausbruchsversuche (Netz, Dateien außerhalb lesen, in die Standardbibliothek schreiben); `swarmainet bench` nutzt es. Dateien kommen über Dateideskriptoren in ein größenbegrenztes tmpfs, sodass kein Verzeichnis des Rechners beschreibbar eingebunden ist; der Netztest läuft gegen einen Listener des Tests an `127.0.0.1` und scheitert mit „connection refused“, weil die Sandbox nur ein eigenes, leeres Loopback hat.
 2. **WebAssembly-Backend:** wazero, CPython für WASI, `swarmainet sandbox install`, dieselben Tests wie Stufe 1, Messung der Geschwindigkeit gegenüber nativem Python.
-3. **Fälschungssichere Prüfung (§ 5)** mit Paaren aus Eingabe und Ausgabe (✅ umgesetzt); Code-Kanarien (✅ umgesetzt, Kooperation § 2.3, auf Hardware geprüft: [Bericht](../../bench/de/report-code-canary.md)) und Code-Prüfung in Aufträgen als objektives Signal (Entwurf: Kooperation § 2.5).
+3. **Fälschungssichere Prüfung (§ 5)** mit Paaren aus Eingabe und Ausgabe (✅ umgesetzt); Code-Kanarien (✅ umgesetzt, Kooperation § 2.3, auf Hardware geprüft: [Bericht](../../bench/de/report-code-canary.md)) und Code-Prüfung in Aufträgen als objektives Signal (✅ Stufe 1 umgesetzt, Kooperation § 2.5).
 4. **Generatoren mit Code** im Kanarien-Pool, mit fester Uhr und Startwert (§ 6).
 5. **Werkzeug-Knoten:** Code für andere ausführen, nur mit Kredit und Grenzen je Peer, erst nach einem externen Audit (Bedrohungsmodell, „Sandbox-Audit“).
 

@@ -163,7 +163,7 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 	}
 	n.P2P = n.Nets[0]
 	n.Orch = &orchestrator.Orchestrator{Dir: n, Exec: n, Parallel: 3,
-		Default: orchestrator.Pattern(cfg.Tasks.Pattern), Rate: n.rate}
+		Default: orchestrator.Pattern(cfg.Tasks.Pattern), Rate: n.rate, Check: n.checkCode}
 	if n.Profile != nil {
 		n.Profile.SetSelection(n.selection())
 	}
@@ -289,6 +289,7 @@ func (n *Node) Ask(ctx context.Context, req orchestrator.Request) (*orchestrator
 	}
 	if err == nil {
 		n.recordProfile(ans)
+		n.recordChecks(ans)
 		n.canaryAfter(ans)
 	}
 	if ans != nil {

@@ -67,8 +67,11 @@ func fakeBackend(t *testing.T, model string, calls *atomic.Int32) *httptest.Serv
 				return
 			}
 			sys := req.Messages[0].Content
+			last := req.Messages[len(req.Messages)-1].Content
 			var out string
 			switch {
+			case strings.HasPrefix(last, "ECHO:"):
+				out = strings.TrimPrefix(last, "ECHO:") // feste Antwort für Tests, z. B. Code
 			case strings.Contains(sys, "Prüfer"):
 				out = `{"verdict":"issues","issues":["randfall n=0 fehlt"],"confidence":0.8}`
 			case strings.Contains(sys, "Synthesizer"):

@@ -76,6 +76,26 @@ If no agent with the required permission is found, the gateway responds with 400
 
 Content given as a list of text parts is joined. Images come as parts of type `image_url` with an embedded data URL (`data:image/png;base64,…`; PNG, JPEG, WebP, GIF), together at most 2.75 MiB per request, including images earlier in the history; the gateway does not fetch links. They only go to models with `vision: true` ([configuration](configuration.md)), also as verifier; with `reduced`, they stay with your own and trusted devices, because an image cannot be pseudonymised ([privacy classes, rule 10](../spec/privacy-classes.md)). Open WebUI sends images this way.
 
+## Checking code
+
+A request can bring input/output pairs for the code it asks for, in the body field `swarmainet.checks`. The node checks the code of every draft and of the final answer with them in the sandbox and records the result in the competence profile ([cooperation](../spec/cooperation.md) § 2.5). The models never see the cases.
+
+```sh
+curl -s http://127.0.0.1:7711/v1/chat/completions -H 'Content-Type: application/json' -d '{
+  "model": "swarmainet/parallel",
+  "messages": [{"role": "user", "content": "Write a Python function merge_intervals(xs) that merges overlapping intervals."}],
+  "swarmainet": {"checks": {"entry": "merge_intervals", "cases": [
+    {"args": [[[1, 3], [2, 6], [8, 10]]], "expect": [[1, 6], [8, 10]]},
+    {"args": [[]], "expect": []},
+    {"args": [null], "raises": "TypeError"}
+  ]}}}'
+```
+
+- `entry` is the function to call, `args` its arguments as JSON, `expect` the expected value (numbers exactly, tuples as lists) or `raises` the name of the expected exception. 1 to 100 cases, at most 256 KiB.
+- The answer contains `swarmainet.check` and, per draft, `steps[].check` with `status` (`passed`, `failed`, `unavailable`, `error`), `cases` and `correct`. If the final answer fails, `limitations` says so, also whether a draft passed.
+- The checked code is the longest Python block of the answer. It runs only in the sandbox, today only on Linux with `bwrap`; without it, the answer says `unavailable` and nothing is run.
+- Not together with `tools`, and for `/v1/jobs` only if this node coordinates the job.
+
 ## Transcription
 
 `POST /v1/audio/transcriptions` accepts a recording in the format of the OpenAI transcription API (`multipart/form-data` with `file`, optionally `language`, `prompt`, `response_format` `json` or `text`) and has it transcribed by a model with the skill `audio.transcribe`, e.g. on another node of your own network. The node providing the model calls `/audio/transcriptions` of its backend (e.g. Whisper); if that does not exist, it sends the recording via the chat as `audio_url` with thinking disabled (e.g. vLLM with Nemotron-Transcribe). The field `model` is ignored; the swarm chooses the model. Audio only goes to your own or trusted devices, never into the open network (`X-SwarmAiNet-Privacy: public` gives 400).

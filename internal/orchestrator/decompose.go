@@ -529,6 +529,7 @@ func nodeMessages(n planNode, deps map[string]string) []protocol.ChatMessage {
 func (r *run) runNode(ctx context.Context, n planNode, deps map[string]string) (string, Pattern, error) {
 	req := r.req
 	req.Messages, req.Skill, req.Stream, req.Pattern = nodeMessages(n, deps), n.Skill, nil, ""
+	req.Checks = nil // Teilaufgaben lösen nur Teile; geprüft wird die Endantwort
 	req.Resume, req.OnCheckpoint = nil, nil
 	if req.Limits.MaxSubtasks > 0 {
 		// Der letzte Teilauftrag des gemeinsamen Budgets bleibt der Synthese.

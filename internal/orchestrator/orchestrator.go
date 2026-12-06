@@ -151,6 +151,9 @@ type Request struct {
 	// Plan und fertige Teilergebnisse. Andere Muster beginnen neu.
 	Resume       *Checkpoint
 	OnCheckpoint func(Checkpoint)
+	// Checks: Prüffälle für den Code der Antwort (spec/cooperation.md § 2.5);
+	// sie gehen an keinen Agenten. nil: keine Prüfung.
+	Checks *Checks
 	// Stream: nicht nil, wenn die Antwort gestreamt wird. Run ruft es aus
 	// mehreren Goroutinen auf, nie gleichzeitig. Audio wird nicht gestreamt,
 	// Werkzeug-Aufrufe nicht als Zwischenstand (nur der Text).
@@ -211,6 +214,8 @@ type Step struct {
 	// gehört, und ihre Fähigkeit (sonst leer: die des Auftrags).
 	Node  string `json:"node,omitempty"`
 	Skill string `json:"skill,omitempty"`
+	// Check: Ergebnis der Prüffälle (Request.Checks) für diesen Ersteller.
+	Check *CheckResult `json:"check,omitempty"`
 }
 
 // Answer trägt Herkunft, Prüfurteil und Einschränkungen.
@@ -232,6 +237,8 @@ type Answer struct {
 	Steps       []Step   `json:"steps"`
 	// Graph: Teilaufgaben des Musters decompose, ohne ihre Texte.
 	Graph []GraphNode `json:"graph,omitempty"`
+	// Check: Ergebnis der Prüffälle für die Endantwort (Request.Checks).
+	Check *CheckResult `json:"check,omitempty"`
 }
 
 type Orchestrator struct {
@@ -255,6 +262,9 @@ type Orchestrator struct {
 	// Theta liefert die Konfidenzschwelle der Kaskade (Regler, spec/
 	// cooperation.md § 4.1); nil oder 0: Kriterium 3 ist aus.
 	Theta func(skill string) float64
+	// Check prüft den Code einer Antwort mit den Prüffällen der Anfrage in
+	// der Sandbox (spec/cooperation.md § 2.5); nil: keine Sandbox.
+	Check func(ctx context.Context, answer string, c *Checks) *CheckResult
 
 	load loadTracker
 }
@@ -515,6 +525,9 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 			req.Privacy, imageTrusted = protocol.PrivacyTrusted, true
 		}
 	}
+	if req.Checks != nil && req.Skill == "" {
+		req.Skill = SkillCode
+	}
 	if req.Skill == "" {
 		req.Skill = Route(req.Messages)
 	}
@@ -564,6 +577,7 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 	if err != nil {
 		return r.ans, err
 	}
+	r.checkAnswer(ctx)
 	return r.ans, nil
 }
 
@@ -940,6 +954,9 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 		step.PromptTokens, step.CompletionTokens = res.Usage.PromptTokens, res.Usage.CompletionTokens
 		if r.req.Trace {
 			step.Output = res.Result.Content
+		}
+		if r.checkStep(role) {
+			step.Check = r.runCheck(ctx, res.Result.Content)
 		}
 		r.addStep(step)
 		return res, a, nil

@@ -46,7 +46,7 @@ Storage: `<data_dir>/profile.json`, local only, written atomically. Agents are k
 
 | Rank | Signal | Effect | Origin |
 |---|---|---|---|
-| 1 | **objective**: unit tests passed, exact solution hit | match against a fixed reference (win/loss) with full weight | benchmark (`swarmainet bench`), canary tasks (§ 2.3), code checks in tasks (§ 2.5, draft) |
+| 1 | **objective**: unit tests passed, exact solution hit | match against a fixed reference (win/loss) with full weight | benchmark (`swarmainet bench`), canary tasks (§ 2.3), code checks in tasks (§ 2.5) |
 | 2 | **canary**: task with a known solution, inconspicuously interspersed | like objective | § 2.3 |
 | 3 | **verifier verdict** of an agent of another family (`ok` / `issues`) | match with half weight; only if the verifier's own verifier rating is sufficient: at least 5 objectively checked verdicts and a **balanced hit rate** of at least 60 % – the mean of “error found” on wrong and “confirmed” on correct results, so that a verifier that always says the same never reaches it | every task with a verifier |
 | 4 | **user feedback** on the final result (good / bad) | match with weight ¼ for all participating creators | gateway, § 8 |
@@ -75,9 +75,9 @@ A node MAY occasionally test foreign agents with tasks of known solution, e.g. f
 
 In phase 3 the profile stays local. `TRUST_ATTESTATION` (selectively shared experience, weighted with one's own trust in the sender) is provided for, but only to be implemented once manipulation tests (§ 10, stage 4) show that local learning alone is too slow.
 
-### 2.5 Code checks in tasks (draft)
+### 2.5 Code checks in tasks
 
-Status: **draft**, not implemented. Makes the objective signal of rank 1 available in normal operation, not only in `swarmainet bench` and canaries: a request brings its own input/output pairs, and the coordinator checks the code of every creator in the sandbox ([sandbox](sandbox.md) § 5).
+Status: **stage 1 implemented.** Makes the objective signal of rank 1 available in normal operation, not only in `swarmainet bench` and canaries: a request brings its own input/output pairs, and the coordinator checks the code of every creator in the sandbox ([sandbox](sandbox.md) § 5).
 
 **Request:** an extension of the body of `/v1/chat/completions` and `/v1/jobs`, because cases do not fit into a header:
 
@@ -88,28 +88,36 @@ Status: **draft**, not implemented. Makes the objective signal of rank 1 availab
 ]}}
 ```
 
-The format of the cases is that of the sandbox (`args`, `expect` or `raises`). At most 100 cases and 256 KiB; the skill is set to `code.python` if the request does not name one.
+The format of the cases is that of the sandbox (`args`, `expect` or `raises`). `entry` is a Python identifier; 1 to 100 cases and at most 256 KiB; the skill is set to `code.python` if the request does not name one. Invalid cases, and cases together with `tools`, are rejected with 400.
 
 **Flow in the coordinator:**
 
-1. The cases **stay with the coordinator.** Creators and verifiers see only the prompt, as before; what the user writes there as an example is their own decision. Hidden cases cannot be learned or targeted by a foreign agent.
-2. After every successful creator step, the coordinator takes the code from the draft (longest Python block) and checks it with `sandbox.CheckIO`. The result goes into the step: `steps[].check` with `passed`, `correct` and `cases`.
-3. **Profile:** the check counts as an objective signal of rank 1 for the creator in the requested skill, and decides the verdicts of the verifiers that reviewed this step (false alarm or miss), as objective feedback does today.
-4. **Answer:** the final answer is checked too (`swarmainet.check`). If it fails while a draft passed, the answer contains a note; choosing the passing draft instead is stage 2.
-5. **Without a sandbox** the checks are skipped, the answer says so (`check: "unavailable"`), and the request is otherwise answered normally; code never runs outside the sandbox.
+1. The cases **stay with the coordinator.** Creators and verifiers see only the prompt, as before; what the user writes there as an example is their own decision. Hidden cases cannot be learned or targeted by a foreign agent. A job with cases is only accepted if this node coordinates it (no `X-SwarmAiNet-Coordinator` of another peer); a substitute coordinator that takes over continues without checks.
+2. After every successful creator step (creator or synthesis), the coordinator takes the code from the result (longest Python block) and checks it with `sandbox.CheckIO`. The result goes into the step as `steps[].check`. With `decompose`, sub-tasks only solve parts, so only the final answer is checked.
+3. **Profile:** every checked step counts as an objective signal of rank 1 (weight 1) for its creator in the requested skill, and decides the verdicts of the verifiers that reviewed this step (hit, false alarm, miss), as objective feedback does. With `decompose`, the check of the final answer counts for the synthesis. A failed check lowers the trust in a verifier that said `ok` only through its verifier rating, not at once.
+4. **Answer:** the final answer is checked too (`swarmainet.check`). If it fails, `limitations` says how many cases it passed and, if a draft passed all of them, which step; choosing the passing draft instead is stage 2.
+5. **Without a sandbox** the checks are skipped, the answer says so (`check.status: "unavailable"` and a limitation), and the request is otherwise answered normally; code never runs outside the sandbox.
+
+`check` in steps and answer:
+
+| Field | Meaning |
+|---|---|
+| `status` | `passed`, `failed`, `unavailable` (no sandbox on this node) or `error` (the check did not run, e.g. deadline expired); only `passed` and `failed` enter the profile |
+| `cases`, `correct` | number of cases and of cases passed |
+| `limit` | the sandbox limit that was hit (`time`, `memory`, `output`, `files`), if any |
 
 **Not covered:** tests that a model writes itself. They are not objective (a model checks itself with its own understanding of the task) and count at most like a verifier verdict.
 
 **Stages:**
 
-1. Request field, checks of creator steps and of the final answer, objective signal in the profile, `check` in steps and answer.
+1. ✅ Request field, checks of creator steps and of the final answer, objective signal in the profile, `check` in steps and answer.
 2. With patterns that produce several drafts (`parallel`, `parallel_verify`): the passing draft wins; if the final answer fails, the passing draft is returned instead.
 3. Repair: a failing creator gets one more attempt with the number of failed cases, without inputs or expected values.
 
-**Open questions:**
+**Decided questions (stage 1):**
 
-1. Should a node check cases for foreign coordinators of asynchronous jobs (§ 7), or only for its own requests?
-2. Should a failed check also lower the trust in the verifier that said `ok` at once, or only via the verifier rating as today?
+1. A node checks cases only for its own requests, not for foreign coordinators of asynchronous jobs (§ 7): it does not run code on behalf of others (sandbox, tool node only with credit and audit).
+2. A failed check lowers the trust in a verifier that said `ok` only through the verifier rating (§ 2.2), as for other objective feedback.
 
 ## 3. Selection: bandit over recipes
 

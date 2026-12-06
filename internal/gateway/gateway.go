@@ -167,6 +167,11 @@ type chatRequest struct {
 	MaxTokens  int             `json:"max_tokens"`
 	Tools      json.RawMessage `json:"tools,omitempty"`
 	ToolChoice json.RawMessage `json:"tool_choice,omitempty"`
+	// Swarmainet: Erweiterungen im Body, die nicht in einen Header passen.
+	Swarmainet *struct {
+		// Checks: Prüffälle für den Code der Antwort (spec/cooperation.md § 2.5).
+		Checks *orchestrator.Checks `json:"checks"`
+	} `json:"swarmainet,omitempty"`
 }
 
 // chatMessage ist eine Nachricht im OpenAI-Format. content ist Text, eine
@@ -288,6 +293,19 @@ func parseChat(w http.ResponseWriter, r *http.Request) (req chatRequest, oreq or
 		Trace:      r.Header.Get("X-SwarmAiNet-Trace") == "1",
 	}
 	oreq.Limits.MaxTokens = req.MaxTokens
+	if req.Swarmainet != nil && req.Swarmainet.Checks != nil {
+		c := req.Swarmainet.Checks
+		if err := c.Validate(); err != nil {
+			writeErr(w, http.StatusBadRequest, err)
+			return
+		}
+		if len(req.Tools) > 0 {
+			writeErr(w, http.StatusBadRequest, errors.New("prüffälle (swarmainet.checks) und werkzeuge zusammen gehen nicht: "+
+				"mit werkzeugen antwortet das modell mit aufrufen statt mit code"))
+			return
+		}
+		oreq.Checks = c
+	}
 	return req, oreq, true
 }
 

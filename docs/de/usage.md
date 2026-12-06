@@ -76,6 +76,26 @@ Findet sich kein freigegebener Agent, antwortet das Gateway mit 400. Ruft ein Mo
 
 Inhalte als Liste von Textteilen werden zusammengefügt. Bilder kommen als Teile vom Typ `image_url` mit eingebetteter data-URL (`data:image/png;base64,…`; PNG, JPEG, WebP, GIF), zusammen höchstens 2,75 MiB je Anfrage, Bilder aus dem Verlauf eingerechnet; Links lädt das Gateway nicht nach. Sie gehen nur an Modelle mit `vision: true` ([Konfiguration](configuration.md)), auch als Prüfer; bei `reduced` bleiben sie bei eigenen und vertrauten Geräten, weil sich ein Bild nicht pseudonymisieren lässt ([Freigabeklassen, Regel 10](../../spec/de/privacy-classes.md)). Open WebUI schickt Bilder auf diese Weise.
 
+## Code prüfen
+
+Eine Anfrage kann Paare aus Eingabe und Ausgabe für den verlangten Code mitbringen, im Body-Feld `swarmainet.checks`. Der Knoten prüft damit den Code jedes Entwurfs und der endgültigen Antwort in der Sandbox und verbucht das Ergebnis im Kompetenzprofil ([Kooperation](../../spec/de/cooperation.md) § 2.5). Die Modelle sehen die Fälle nie.
+
+```sh
+curl -s http://127.0.0.1:7711/v1/chat/completions -H 'Content-Type: application/json' -d '{
+  "model": "swarmainet/parallel",
+  "messages": [{"role": "user", "content": "Schreibe eine Python-Funktion merge_intervals(xs), die überlappende Intervalle zusammenfasst."}],
+  "swarmainet": {"checks": {"entry": "merge_intervals", "cases": [
+    {"args": [[[1, 3], [2, 6], [8, 10]]], "expect": [[1, 6], [8, 10]]},
+    {"args": [[]], "expect": []},
+    {"args": [null], "raises": "TypeError"}
+  ]}}}'
+```
+
+- `entry` ist die aufzurufende Funktion, `args` sind ihre Argumente als JSON, `expect` der erwartete Wert (Zahlen exakt, Tupel als Listen) oder `raises` der Name der erwarteten Ausnahme. 1 bis 100 Fälle, höchstens 256 KiB.
+- Die Antwort enthält `swarmainet.check` und je Entwurf `steps[].check` mit `status` (`passed`, `failed`, `unavailable`, `error`), `cases` und `correct`. Scheitert die endgültige Antwort, sagt `limitations` das, auch ob ein Entwurf bestand.
+- Geprüft wird der längste Python-Block der Antwort. Er läuft nur in der Sandbox, heute nur unter Linux mit `bwrap`; ohne sie sagt die Antwort `unavailable`, und nichts wird ausgeführt.
+- Nicht zusammen mit `tools`, und bei `/v1/jobs` nur, wenn dieser Knoten den Auftrag koordiniert.
+
 ## Transkription
 
 `POST /v1/audio/transcriptions` nimmt eine Aufnahme im Format der OpenAI-Transkriptions-API an (`multipart/form-data` mit `file`, optional `language`, `prompt`, `response_format` `json` oder `text`) und lässt sie von einem Modell mit der Fähigkeit `audio.transcribe` abschreiben, etwa auf einem anderen Knoten des eigenen Netzes. Der Knoten mit dem Modell ruft `/audio/transcriptions` seines Backends auf (etwa Whisper); gibt es das nicht, schickt er die Aufnahme über den Chat als `audio_url` mit abgeschaltetem Denkmodus (etwa vLLM mit Nemotron-Transcribe). Das Feld `model` wird ignoriert; der Schwarm wählt das Modell. Audio geht nur an eigene oder vertraute Geräte, nie ins offene Netz (`X-SwarmAiNet-Privacy: public` ergibt 400).

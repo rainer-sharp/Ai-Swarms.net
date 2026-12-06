@@ -79,6 +79,10 @@ func (n *Node) SubmitJob(req orchestrator.Request, model, coordinator, substitut
 	}
 
 	// Ein anderer Knoten koordiniert: Er sieht den ganzen Auftrag.
+	if req.Checks != nil {
+		// Prüffälle bleiben beim eigenen Knoten (spec/cooperation.md § 2.5).
+		return jobs.Job{}, fmt.Errorf("%w: prüffälle (swarmainet.checks) nur, wenn dieser knoten koordiniert", jobs.ErrInvalid)
+	}
 	if req.Privacy == protocol.PrivacyLocal {
 		return jobs.Job{}, fmt.Errorf("%w: freigabeklasse local verlässt diesen knoten nicht, auch nicht zur koordination", orchestrator.ErrPrivacy)
 	}
