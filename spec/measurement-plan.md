@@ -9,6 +9,8 @@ Two hypotheses, each a reason for a swarm:
 
 The gate of phase 3 is met if hypothesis 1 or hypothesis 2 holds; if both are missed, the concept is revised before phase 4.
 
+**Decision of 6 Dec 2026: gate met** in the form “strong coordinator plus specialists” of hypothesis 2 (status [below](#hypothesis-2-team-of-small-specialists)). The swarm is thereby justified by coverage: a team solves tasks that no single model of the test setup solves. Not shown are hypothesis 1 and hypothesis 2 in its original form with small models only; both remain open and are not a precondition of phase 4.
+
 ## Task sets
 
 | Category | Size | Assessment |

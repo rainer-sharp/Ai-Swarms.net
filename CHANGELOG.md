@@ -18,6 +18,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 - **Code canaries:** where the sandbox runs, canaries also test agents with `code.python`: creators write a function that applies two to four string operations and are checked with input/output pairs; verifiers judge a draft that is wrong in half of the cases. ([cooperation](spec/cooperation.md) § 2.3)
 - **Code canaries checked on hardware:** Inkling-2-Mini and qwen3.8 solved 10 of 10 code canaries, llama3.1:8b and gemma3:4b 5 of 10; verifiers flagged all wrong drafts. `bench/scripts/canary_hw.py --code` replaces the word problems by coding requests and removes peer IDs from the raw data. ([report](bench/report-code-canary.md))
 
+### Changed
+
+- **Gate of phase 3 met:** decided on 6 Dec 2026 in the form “strong coordinator plus specialists” of hypothesis 2 (27 of 30 mixed tasks against 0 of 30 for both generalists). A team of small models only and hypothesis 1 remain open. ([status](docs/status.md), [measurement plan](spec/measurement-plan.md))
+
 ### Fixed
 
 - **`swarmainet bench`, code in multi-part tasks:** a second code block with an example call in the interpreter (lines starting with `>>>`) made a correct solution fail, because all blocks were run together. Such blocks are now left out; doctests inside a function stay.

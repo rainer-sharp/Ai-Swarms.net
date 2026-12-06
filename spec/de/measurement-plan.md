@@ -9,6 +9,8 @@ Zwei Hypothesen, jede ein Grund für einen Schwarm:
 
 Das Gate von Phase 3 ist erfüllt, wenn Hypothese 1 oder Hypothese 2 zutrifft; werden beide verfehlt, wird das Konzept vor Phase 4 überarbeitet.
 
+**Entscheidung vom 6.12.2026: Gate erfüllt** in der Form „starker Koordinator plus Spezialisten“ von Hypothese 2 (Stand [unten](#hypothese-2-team-kleiner-spezialisten)). Der Schwarm ist damit über die Abdeckung begründet: Ein Team löst Aufgaben, die kein einzelnes Modell des Testaufbaus löst. Nicht gezeigt sind Hypothese 1 und Hypothese 2 in ihrer ursprünglichen Form nur mit kleinen Modellen; beide bleiben offen und sind keine Voraussetzung für Phase 4.
+
 ## Aufgabensätze
 
 | Kategorie | Umfang | Bewertung |
