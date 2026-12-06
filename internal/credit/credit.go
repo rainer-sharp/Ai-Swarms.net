@@ -2,13 +2,13 @@
 // Copyright (C) 2026 Rainer Sestig und Mitwirkende.
 
 // Package credit berechnet aus den signierten Quittungen ein Konto je Peer
-// (spec/credit.md, Stufe 1: Konten und Anzeige). Es lehnt noch nichts ab;
-// die Konten zeigen, wie die Kreditgrenzen im Betrieb aussähen.
+// (spec/credit.md, Stufe 1: Konten und Anzeige).
+// Stufe 2 (Zulassung): Gate lehnt fremde Teilaufträge jenseits der
+// Kreditgrenze ab, bis auf einen kleinen Anteil (Unchoking).
 package credit
 
 import (
 	"math"
-	"sort"
 	"time"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
@@ -32,9 +32,10 @@ func Units(r receipt.Receipt) float64 {
 	return (float64(r.CompletionTokens) + float64(r.PromptTokens)/4) / 1000
 }
 
-// fade: Wert einer Einheit nach ihrem Alter.
+// fade: Wert einer Einheit, die zur Zeit at geleistet wurde, zur Zeit now
+// (später als at: kleiner als 1; früher: größer).
 func fade(p Params, at, now time.Time) float64 {
-	if p.HalfLifeD <= 0 || !at.Before(now) {
+	if p.HalfLifeD <= 0 {
 		return 1
 	}
 	return math.Exp2(-now.Sub(at).Hours() / 24 / p.HalfLifeD)
@@ -58,59 +59,19 @@ type Account struct {
 	// Exempt: eigener, vertrauter oder Peer eines privaten oder
 	// Mitgliedsnetzes; ihm gegenüber gälte keine Grenze.
 	Exempt bool `json:"exempt"`
-	// OverLimit: Ab Stufe 2 bekäme der Peer keine Arbeit mehr (außer Unchoking).
+	// OverLimit: Der Peer bekommt keine Arbeit mehr außer über Unchoking.
 	OverLimit bool `json:"over_limit"`
 	Receipts  int  `json:"receipts"`
 	// Last: Zeit der jüngsten Quittung.
 	Last time.Time `json:"last"`
 }
 
-// Accounts: Konten aller Peers, mit denen self Quittungen hat. exempt sagt,
-// ob ein Peer ausgenommen ist (nil: keiner).
+// Accounts: Konten aller Peers, mit denen self Quittungen hat, zum
+// Zeitpunkt now. exempt sagt, ob ein Peer ausgenommen ist (nil: keiner).
 func Accounts(rs []receipt.Receipt, self string, now time.Time, p Params, exempt func(peer string) bool) []Account {
-	byPeer := map[string]*Account{}
+	l := NewLedger(p, func() time.Time { return now })
 	for _, r := range rs {
-		var peer string
-		switch self {
-		case r.Provider:
-			peer = r.Coordinator
-		case r.Coordinator:
-			peer = r.Provider
-		default:
-			continue
-		}
-		if peer == self {
-			continue // eigene Agenten über das Netz zählen nicht
-		}
-		a := byPeer[peer]
-		if a == nil {
-			a = &Account{Peer: peer}
-			byPeer[peer] = a
-		}
-		u := Units(r) * fade(p, r.FinishedAt, now)
-		if self == r.Provider {
-			a.Given += u
-		} else {
-			a.Received += u
-		}
-		a.Receipts++
-		if r.FinishedAt.After(a.Last) {
-			a.Last = r.FinishedAt
-		}
+		l.Add(r)
 	}
-	out := make([]Account, 0, len(byPeer))
-	for _, a := range byPeer {
-		a.Balance = a.Received - a.Given
-		a.Limit = min(p.MaxUnits, p.NewcomerUnits+p.Growth*a.Received)
-		a.Exempt = exempt != nil && exempt(a.Peer)
-		a.OverLimit = !a.Exempt && a.Balance <= -a.Limit
-		out = append(out, *a)
-	}
-	sort.Slice(out, func(i, j int) bool {
-		if out[i].Balance != out[j].Balance {
-			return out[i].Balance < out[j].Balance
-		}
-		return out[i].Peer < out[j].Peer
-	})
-	return out
+	return l.Accounts(self, now, exempt)
 }

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Rainer Sestig und Mitwirkende.
 
 // Package receipt erzeugt und speichert von beiden Seiten signierte Quittungen.
-// Ab Phase 1 werden sie nur gesammelt; Verrechnung (gegenseitiger Kredit) folgt in Phase 4.
+// Aus ihnen führt jeder Knoten seine Konten (gegenseitiger Kredit, internal/credit).
 package receipt
 
 import (
@@ -81,6 +81,7 @@ type Store struct {
 	path string
 	seen map[string]bool
 	all  []Receipt
+	subs []func(Receipt)
 }
 
 func OpenStore(path string) (*Store, error) {
@@ -139,7 +140,22 @@ func (s *Store) Add(r Receipt) error {
 	}
 	s.seen[key(&r)] = true
 	s.all = append(s.all, r)
+	for _, f := range s.subs {
+		f(r)
+	}
 	return nil
+}
+
+// Subscribe ruft f für jede gespeicherte Quittung auf, erst für alle
+// vorhandenen, dann für jede neue (gegenseitiger Kredit, internal/credit).
+// f darf den Store nicht selbst benutzen.
+func (s *Store) Subscribe(f func(Receipt)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.all {
+		f(r)
+	}
+	s.subs = append(s.subs, f)
 }
 
 // All liefert eine Kopie aller gespeicherten Quittungen.

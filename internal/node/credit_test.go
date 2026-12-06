@@ -5,12 +5,14 @@ package node
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/config"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/credit"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/identity"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/orchestrator"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/p2p"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 )
 
@@ -45,5 +47,76 @@ func TestCreditAccounts(t *testing.T) {
 	if len(ba) != 1 || ba[0].Peer != idA.ID.String() || ba[0].Exempt || ba[0].Given <= 0 || ba[0].Balance >= 0 ||
 		ba[0].Limit != 20 || ba[0].OverLimit {
 		t.Fatalf("konto bei b: %+v", ba)
+	}
+}
+
+// TestCreditAdmission: Ein Anbieter ohne Neulingskredit lehnt einen fremden
+// Auftraggeber ab, und der sieht das als ausgelastet; mit Unchoking oder
+// wenn er ihm vertraut, nimmt er an.
+func TestCreditAdmission(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	idA, _ := identity.New()
+	a := newTestNode(t, ctx, idA, "mistral-small", "mistral", []string{"general"}, 32000, false)
+	provider := func(unchoke float64, trusted ...*identity.Identity) (testNode, *identity.Identity) {
+		id, _ := identity.New()
+		n := newTestNodeWith(t, ctx, id, "qwen2.5-coder:7b", "qwen", []string{"general"}, 32000, true, func(c *config.Config) {
+			c.Resources.AcceptPublicTasks = true
+			c.Credit.NewcomerUnits = 0 // nur Unchoking
+			c.Credit.UnchokeShare = unchoke
+		}, trusted...)
+		if err := a.P2P.Connect(ctx, n.P2P.Addrs()[0]); err != nil {
+			t.Fatal(err)
+		}
+		return n, id
+	}
+	refusing, idR := provider(0)
+	unchoking, idU := provider(1)
+	trusting, idT := provider(0, idA)
+	waitFor(t, func() bool { return len(a.Agents()) == 4 }) // eigener und drei entfernte
+	agent := func(id *identity.Identity) orchestrator.Agent {
+		for _, ag := range a.Agents() {
+			if ag.PeerID == id.ID.String() {
+				return ag
+			}
+		}
+		t.Fatalf("agent von %s fehlt", id.ID)
+		return orchestrator.Agent{}
+	}
+	run := func(id *identity.Identity, maxTokens int) error {
+		_, err := a.P2P.Execute(ctx, agent(id), orchestrator.Task{TaskID: "t-" + id.ID.String(), SubtaskID: "s1",
+			Role: protocol.RoleSpecialist, Messages: []protocol.ChatMessage{{Role: "user", Content: "hallo"}},
+			Limits: protocol.Limits{PrivacyClass: protocol.PrivacyPublic, MaxTokens: maxTokens}})
+		return err
+	}
+	err := run(idR, 256)
+	if !errors.Is(err, p2p.ErrRejected) || !errors.Is(err, orchestrator.ErrBusy) {
+		t.Fatalf("ablehnung erwartet, als ausgelastet: %v", err)
+	}
+	if refusing.calls.Load() != 0 {
+		t.Fatal("abgelehnter teilauftrag lief trotzdem")
+	}
+	if err := run(idU, 256); err != nil {
+		t.Fatalf("unchoking: %v", err)
+	}
+	// Das Modell meldet 5 erzeugte Tokens bei max_tokens 3: Der Koordinator
+	// kappt, der Anbieter zeichnet die gekappte Quittung gegen.
+	if err := run(idT, 3); err != nil {
+		t.Fatalf("vertrauter auftraggeber: %v", err)
+	}
+	// Der Anbieter verbucht die Arbeit: Der Auftraggeber steht bei ihm im Minus.
+	waitFor(t, func() bool {
+		return unchoking.Receipts.Count() == 1 && trusting.Receipts.Count() == 1 && a.Receipts.Count() == 2
+	})
+	for _, r := range append(trusting.Receipts.All(), a.Receipts.All()...) {
+		if want := map[string]int{idU.ID.String(): 5, idT.ID.String(): 3}[r.Provider]; r.CompletionTokens != want {
+			t.Fatalf("quittung von %s: %d erzeugte tokens, erwartet %d", r.Provider, r.CompletionTokens, want)
+		}
+	}
+	if acc := unchoking.credit.Account(idU.ID.String(), idA.ID.String()); !acc.OverLimit || acc.Given <= 0 {
+		t.Fatalf("konto beim anbieter: %+v", acc)
+	}
+	if got := unchoking.CreditJSON().(map[string]any); got["enforced"] != true || got["unchoke_slots"] != 2 {
+		t.Fatalf("anzeige %v", got)
 	}
 }

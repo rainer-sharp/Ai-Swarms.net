@@ -69,3 +69,90 @@ func TestAccounts(t *testing.T) {
 		t.Fatalf("grenze nicht gedeckelt: %+v", big[0])
 	}
 }
+
+// TestLedger: Laufend verbuchte Quittungen verblassen mit der Zeit; ein Peer
+// ohne Quittungen hat nur den Neulingskredit; Quittungen aus der Zukunft
+// zählen wie jetzt.
+func TestLedger(t *testing.T) {
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	clock := now
+	l := NewLedger(Params{HalfLifeD: 90, NewcomerUnits: 20, Growth: 2, MaxUnits: 2000}, func() time.Time { return clock })
+	if a := l.Account("me", "new"); a.Balance != 0 || a.Limit != 20 || a.OverLimit {
+		t.Fatalf("neuer peer %+v", a)
+	}
+	l.Add(receipt.Receipt{Coordinator: "taker", Provider: "me", Status: protocol.StatusOK, CompletionTokens: 16000, FinishedAt: now})
+	l.Add(receipt.Receipt{Coordinator: "me", Provider: "taker", Status: protocol.StatusOK, CompletionTokens: 2000, FinishedAt: now.Add(time.Hour)})
+	if a := l.Account("me", "taker"); !near(a.Balance, -14) || !near(a.Limit, 24) || a.OverLimit {
+		t.Fatalf("taker %+v", a)
+	}
+	if a := l.Account("taker", "me"); !near(a.Balance, 14) {
+		t.Fatalf("gegenkonto %+v", a)
+	}
+	clock = now.Add(90 * 24 * time.Hour)
+	if a := l.Account("me", "taker"); !near(a.Given, 8) || !near(a.Received, 1) {
+		t.Fatalf("nach einer halbwertszeit %+v", a)
+	}
+}
+
+// TestGate: innerhalb der Grenze zugelassen; jenseits nur über Unchoking, je
+// Peer einer zugleich und höchstens UnchokeSlots insgesamt.
+func TestGate(t *testing.T) {
+	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
+	l := NewLedger(Params{NewcomerUnits: 1, Growth: 2, MaxUnits: 2000}, func() time.Time { return now })
+	for _, p := range []string{"a", "b"} {
+		l.Add(receipt.Receipt{Coordinator: p, Provider: "me", Status: protocol.StatusOK, CompletionTokens: 5000, FinishedAt: now})
+	}
+	g := &Gate{L: l, UnchokeSlots: 1}
+	if _, unchoked, ok := g.Admit("me", "fresh"); !ok || unchoked {
+		t.Fatal("neuer peer abgelehnt")
+	}
+	release, unchoked, ok := g.Admit("me", "a")
+	if !ok || !unchoked {
+		t.Fatal("unchoking für a erwartet")
+	}
+	if _, _, ok := g.Admit("me", "a"); ok {
+		t.Fatal("zweiter teilauftrag von a zugleich zugelassen")
+	}
+	if _, _, ok := g.Admit("me", "b"); ok {
+		t.Fatal("b über die unchoking-slots hinaus zugelassen")
+	}
+	release()
+	release() // zweimal schadet nicht
+	if _, unchoked, ok := g.Admit("me", "b"); !ok || !unchoked {
+		t.Fatal("b nach freigabe nicht zugelassen")
+	}
+	if _, _, ok := (&Gate{L: l}).Admit("me", "a"); ok {
+		t.Fatal("ohne unchoking-slots zugelassen")
+	}
+}
+
+func TestUnchokeSlots(t *testing.T) {
+	for _, c := range []struct {
+		share float64
+		slots int
+		want  int
+	}{{0.1, 2, 1}, {0.1, 20, 2}, {0.1, 21, 3}, {0, 4, 0}, {0.5, 0, 0}, {1, 3, 3}} {
+		if got := UnchokeSlots(c.share, c.slots); got != c.want {
+			t.Errorf("UnchokeSlots(%v, %d) = %d, erwartet %d", c.share, c.slots, got, c.want)
+		}
+	}
+}
+
+// TestPlausibleUsage: erzeugte Tokens höchstens max_tokens (außer bei
+// Abschriften), gelesene höchstens Bytes des Teilauftrags plus Zuschlag.
+func TestPlausibleUsage(t *testing.T) {
+	p := protocol.ProposePayload{Messages: []protocol.ChatMessage{{Role: "user", Content: "hallo"}},
+		Limits: protocol.Limits{MaxTokens: 100}}
+	ok := protocol.Usage{PromptTokens: 10, CompletionTokens: 90, DurationMs: 5}
+	if got := PlausibleUsage(ok, p); got != ok {
+		t.Fatalf("plausibel verändert: %+v", got)
+	}
+	got := PlausibleUsage(protocol.Usage{PromptTokens: 1_000_000, CompletionTokens: 5000, DurationMs: 5}, p)
+	if got.CompletionTokens != 100 || got.PromptTokens <= 0 || got.PromptTokens > 1500 || got.DurationMs != 5 {
+		t.Fatalf("nicht gekappt: %+v", got)
+	}
+	p.Limits.MaxTokens = 0
+	if got := PlausibleUsage(protocol.Usage{CompletionTokens: 5000}, p); got.CompletionTokens != 5000 {
+		t.Fatalf("ohne max_tokens gekappt: %+v", got)
+	}
+}

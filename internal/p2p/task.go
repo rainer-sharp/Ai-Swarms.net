@@ -21,6 +21,7 @@ import (
 	lp2pproto "github.com/libp2p/go-libp2p/core/protocol"
 	"github.com/libp2p/go-libp2p/p2p/net/swarm"
 
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/credit"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/orchestrator"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/receipt"
@@ -223,6 +224,20 @@ func (n *Node) handleTask(s network.Stream) {
 			return
 		}
 	}
+	// Kredit vor dem Ressourcenmanager (spec/credit.md § 4); die Ablehnung
+	// nennt den Stand nicht.
+	if n.opts.Credit != nil && !n.CreditExempt(from) {
+		release, unchoked, ok := n.opts.Credit.Admit(n.host.ID().String(), from.String())
+		if !ok {
+			slog.Info("teilauftrag abgelehnt", "peer", from, "grund", rejectCredit)
+			reject(rejectCredit)
+			return
+		}
+		defer release()
+		if unchoked {
+			slog.Info("teilauftrag über unchoking angenommen", "peer", from)
+		}
+	}
 	slot, err := n.opts.Provider.Admit(!trusted, agent.AgentID)
 	if err != nil {
 		// Den genauen Grund (Energie, Last, Zeitfenster, Speicher) erfahren
@@ -321,9 +336,13 @@ func (n *Node) handleTask(s network.Stream) {
 	if err := renv.Decode(&rc); err != nil {
 		return
 	}
+	// Tokens: wie gemeldet oder auf die plausiblen Obergrenzen gekappt
+	// (spec/credit.md § 2); ältere Koordinatoren kappen nicht.
+	capped := credit.PlausibleUsage(res.Usage, p)
 	if rc.Provider != n.host.ID().String() || rc.Coordinator != from.String() || rc.SubtaskID != p.SubtaskID ||
 		rc.TaskID != env.TaskID || rc.ResultDigest != digest(res.Result.Content) ||
-		rc.CompletionTokens != res.Usage.CompletionTokens || rc.PromptTokens != res.Usage.PromptTokens {
+		(rc.CompletionTokens != res.Usage.CompletionTokens && rc.CompletionTokens != capped.CompletionTokens) ||
+		(rc.PromptTokens != res.Usage.PromptTokens && rc.PromptTokens != capped.PromptTokens) {
 		slog.Warn("quittung passt nicht zur leistung", "peer", from)
 		return
 	}
@@ -393,8 +412,9 @@ func unavailable(ctx context.Context, err error) error {
 
 // Absagegründe, die nur vorübergehende Auslastung bedeuten.
 const (
-	rejectNoCapacity = "keine kapazität" // Ressourcenmanager
-	rejectBusy       = "busy"            // Ratenlimit (spec/p2p-layer.md § 8)
+	rejectNoCapacity = "keine kapazität"     // Ressourcenmanager
+	rejectBusy       = "busy"                // Ratenlimit (spec/p2p-layer.md § 8)
+	rejectCredit     = "kredit ausgeschöpft" // spec/credit.md § 4
 	rejectStaleEpoch = "veraltete lease-epoche"
 )
 
@@ -450,11 +470,12 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 
 	limits := t.Limits
 	limits.Depth++
-	if err := send(protocol.TaskPropose, protocol.ProposePayload{
+	prop := protocol.ProposePayload{
 		SubtaskID: t.SubtaskID, Role: t.Role, Skill: t.Skill, AgentID: a.ID,
 		Messages: t.Messages, Limits: limits, JSONSchema: t.JSONSchema,
 		Tools: t.Tools, ToolChoice: t.ToolChoice, Audio: t.Audio, ImageGen: t.ImageGen, Stream: t.OnDelta != nil, Job: t.Job,
-	}); err != nil {
+	}
+	if err := send(protocol.TaskPropose, prop); err != nil {
 		return protocol.Result{}, unavailable(ctx, err)
 	}
 	in := n.incoming(s, pid)
@@ -480,7 +501,7 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 			if r.Detail != "" {
 				reason += " (" + r.Detail + ")"
 			}
-			if r.Reason == rejectNoCapacity || r.Reason == rejectBusy {
+			if r.Reason == rejectNoCapacity || r.Reason == rejectBusy || r.Reason == rejectCredit {
 				// ausgelastet: der Orchestrator wartet und versucht es erneut
 				return protocol.Result{}, fmt.Errorf("%w: %s: %w", ErrRejected, reason, orchestrator.ErrBusy)
 			}
@@ -518,19 +539,24 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 			if res.SubtaskID != t.SubtaskID || res.ProducerPeer != pid.String() {
 				return protocol.Result{}, errors.New("ergebnis passt nicht zum teilauftrag")
 			}
-			n.exchangeReceipt(send, in, pid, a, t, res)
+			n.exchangeReceipt(send, in, pid, a, t, prop, res)
 			return res, nil
 		}
 	}
 }
 
-func (n *Node) exchangeReceipt(send func(protocol.MsgType, any) error, in <-chan *protocol.Envelope, pid peer.ID, a orchestrator.Agent, t orchestrator.Task, res protocol.Result) {
+func (n *Node) exchangeReceipt(send func(protocol.MsgType, any) error, in <-chan *protocol.Envelope, pid peer.ID, a orchestrator.Agent, t orchestrator.Task, prop protocol.ProposePayload, res protocol.Result) {
+	// Gemeldete Tokens nur bis zu plausiblen Obergrenzen (spec/credit.md § 2).
+	usage := credit.PlausibleUsage(res.Usage, prop)
+	if usage != res.Usage {
+		slog.Info("tokenzahl der quittung gekappt", "peer", pid, "gemeldet", res.Usage, "quittung", usage)
+	}
 	rc := receipt.Receipt{
 		TaskID: t.TaskID, SubtaskID: t.SubtaskID,
 		Coordinator: n.host.ID().String(), Provider: pid.String(),
 		Role: string(t.Role), AgentID: a.ID, ModelFamily: a.Family, Status: res.Result.Status,
 		FinishedAt: time.Now().UTC().Truncate(time.Millisecond), DurationMs: res.Usage.DurationMs,
-		PromptTokens: res.Usage.PromptTokens, CompletionTokens: res.Usage.CompletionTokens,
+		PromptTokens: usage.PromptTokens, CompletionTokens: usage.CompletionTokens,
 		ResultDigest: digest(res.Result.Content),
 	}
 	if err := rc.SignAsCoordinator(n.id); err != nil {

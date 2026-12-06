@@ -38,6 +38,7 @@ import (
 	"github.com/libp2p/go-libp2p/p2p/transport/tcp"
 	ma "github.com/multiformats/go-multiaddr"
 
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/credit"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/identity"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/membership"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/orchestrator"
@@ -94,6 +95,12 @@ type Options struct {
 	PortMapping bool
 	Provider    Provider
 	Receipts    *receipt.Store
+	// Credit: Zulassung fremder Teilaufträge nach Kredit (spec/credit.md
+	// § 4); nil: keine Prüfung. Alle Netze teilen sich eine.
+	Credit *credit.Gate
+	// CreditMembers: auch Mitglieder eines Mitgliedsnetzes der Kreditgrenze
+	// unterwerfen (credit.members).
+	CreditMembers bool
 	// Membership macht das Netz zu einem Mitgliedsnetz (spec/membership.md).
 	Membership *Membership
 	// AllowedTools: Werkzeuge, die Modelle dieses Netzes sehen dürfen
@@ -596,6 +603,12 @@ func (n *Node) Trusted(p peer.ID) bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	return n.trusted[p]
+}
+
+// CreditExempt: Peer, den die Kreditgrenze nie trifft (spec/credit.md § 4):
+// vertraute Peers, privates Netz, Mitglieder außer bei credit.members.
+func (n *Node) CreditExempt(p peer.ID) bool {
+	return n.Trusted(p) && (n.member == nil || !n.opts.CreditMembers)
 }
 
 func (n *Node) Addrs() []string {

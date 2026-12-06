@@ -2,7 +2,7 @@
 
 [English](../credit.md) · **Deutsch**
 
-Stand: **Entwurf**, Stufe 1 umgesetzt (Konten und Anzeige, keine Ablehnungen). Macht die Anreize des [Konzepts](../../docs/de/concept.md#vertrauen-anreize-und-sybil-schutz) konkret: Jeder Knoten führt ein Konto je Peer und bedient fremde Peers nur so weit, wie sie etwas zurückgegeben haben, ohne Währung, ohne globalen Kontostand und ohne zentrale Stelle.
+Stand: **Entwurf**, Stufen 1 und 2 umgesetzt (Konten und Anzeige; Zulassung mit Kreditgrenze und Unchoking, standardmäßig an). Macht die Anreize des [Konzepts](../../docs/de/concept.md#vertrauen-anreize-und-sybil-schutz) konkret: Jeder Knoten führt ein Konto je Peer und bedient fremde Peers nur so weit, wie sie etwas zurückgegeben haben, ohne Währung, ohne globalen Kontostand und ohne zentrale Stelle.
 
 Heute bedient ein Anbieter mit `accept_public_tasks` jeden fremden Peer im Rahmen seiner Ressourcengrenzen (Slots, Zeitfenster, GPU-Minuten). Wer nur anfragt und nie anbietet, kostet die anderen unbegrenzt Rechenzeit, und neue Identitäten kosten nichts ([Bedrohungsmodell](threat-model.md): Trittbrettfahrer, Sybil). Die Daten für eine Verrechnung gibt es schon: Seit Phase 1 erzeugt jeder Teilauftrag eine von Koordinator und Anbieter signierte Quittung (`internal/receipt`), und `GET /api/status` zeigt geleistete und empfangene Arbeit je Peer.
 
@@ -33,7 +33,7 @@ Eine Einheit wird aus dem berechnet, was beide Seiten in der Quittung signiert h
 - **Grundlage:** `einheiten = (completion_tokens + prompt_tokens / 4) / 1000`. Tokens zu erzeugen kostet mehr, als sie zu lesen; der Faktor ¼ ist ein grober Mittelwert über lokale Modelle und für alle gleich.
 - **Nur erfolgreiche Arbeit:** Quittungen mit Status `failed` zählen null.
 - **Keine Gewichtung nach Modellgröße** in der ersten Fassung: Der Koordinator kann nicht prüfen, welches Modell wirklich geantwortet hat. Einen Anbieter, der ein kleines Modell als großes ausgibt, erkennt das Kompetenzprofil, nicht das Konto.
-- **Plausibilität:** Der Koordinator schreibt die Quittung und signiert zuerst ([Protokoll](protocol-v0.1.md) § 4.4). Die vom Anbieter gemeldeten Tokenzahlen übernimmt er nur, wenn `completion_tokens` zur Länge des Ergebnisses passen (höchstens etwa ein Token je Byte der Antwort samt der erhaltenen Denkphase); sonst schreibt er diese Obergrenze.
+- **Plausibilität:** Der Koordinator schreibt die Quittung und signiert zuerst ([Protokoll](protocol-v0.1.md) § 4.4). Die vom Anbieter gemeldeten Tokenzahlen übernimmt er nur bis zu Obergrenzen, die beide Seiten aus dem Teilauftrag berechnen können: `completion_tokens` höchstens das `max_tokens` des Teilauftrags (nicht bei Abschriften, die eine eigene Grenze haben), `prompt_tokens` höchstens die Bytes des Teilauftrags als JSON plus 1024. Darüber schreibt er die Grenze; der Anbieter zeichnet die gemeldeten oder die gekappten Zahlen gegen. Die Länge des Ergebnisses taugt nicht als Grenze: Die Denkphase eines denkenden Modells, die zu `completion_tokens` zählt, sieht der Koordinator meist nicht.
 
 Boni (§ 6) vervielfachen Einheiten; sie sind lokale Entscheidungen des Knotens, der die Arbeit bekommt, und werden vom Anbieter nicht signiert.
 
@@ -64,14 +64,14 @@ grenze(P) = min(credit.max_units, credit.newcomer_units + credit.growth · gelei
 - **Ausgenommen:** eigene Agenten, `trusted_peers` und Mitglieder eines privaten Netzes (PSK) werden nie wegen ihres Kontos abgelehnt. In Mitgliedsnetzen gilt standardmäßig dasselbe; `credit.members: true` unterwirft auch Mitglieder der Grenze (z. B. große Gruppen).
 - **Ablehnung:** Ein abgelehnter Teilauftrag zählt wie ein ausgelasteter Anbieter (`ErrBusy` beim Koordinator): Der Koordinator versucht einen anderen Kandidaten und wertet den Anbieter nicht als gescheitert. Die Ablehnung nennt den Grund (`kredit ausgeschöpft`), aber nicht den Stand.
 - **Laufende Arbeit** wird nicht abgebrochen, wenn eine Grenze während eines Auftrags erreicht wird; die Prüfung gilt für den nächsten Teilauftrag.
-- **Standardwerte (Vorschlag):** `newcomer_units` 20 (etwa 20 kurze Antworten), `growth` 2, `max_units` 2000.
+- **Standardwerte:** `newcomer_units` 20 (etwa 20 kurze Antworten), `growth` 2, `max_units` 2000; `credit.enforce: false` zeigt die Konten nur an.
 
 ## 5. Neulinge und Unchoking
 
 Ohne Hilfe bekäme ein neuer Knoten im offenen Netz nie Arbeit erledigt: Er hat bei niemandem Kredit und kann Kredit nur verdienen, wenn ihm jemand Aufträge gibt.
 
 1. **Neulingskredit** (§ 4) für jeden unbekannten Peer.
-2. **Unchoking:** Höchstens `credit.unchoke_share` (Standard 10 %) der fremden Slots gehen an Peers jenseits ihrer Grenze, zufällig gezogen, höchstens ein Teilauftrag je Peer zugleich. Wie das optimistische Unchoking bei BitTorrent lässt das neue Knoten zeigen, was sie können.
+2. **Unchoking:** Höchstens `credit.unchoke_share` (Standard 10 %, aufgerundet, also mindestens ein Slot) der fremden Slots gehen an Peers jenseits ihrer Grenze, in der Reihenfolge ihres Eintreffens, höchstens ein Teilauftrag je Peer zugleich. Wie das optimistische Unchoking bei BitTorrent lässt das neue Knoten zeigen, was sie können.
 3. **Verdienen durch Arbeit:** Ein neuer Knoten mit Modell verdient Kredit, indem er andere bedient; auch Kanarienaufgaben und Prüfungen erzeugen Quittungen (Nachweis nützlicher Arbeit, Konzept).
 
 ## 6. Belohnungen
@@ -106,7 +106,7 @@ Fremde sind nie Teil eines Kreises: Verrechnung überträgt Vertrauen, und das K
 | Trittbrettfahrer (nur anfragen) | Kreditgrenze je Peer; darüber nur Unchoking |
 | Viele neue Identitäten (Sybil), um immer wieder Neulingskredit zu bekommen | Neulingskredit klein; Unchoking nur ein Anteil der Kapazität und ein Teilauftrag je Peer; ein Anbieter kann `newcomer_units` auf 0 setzen und sich nur auf Unchoking verlassen |
 | Gefälschte Quittungen zwischen zwei eigenen Identitäten | Konten zählen nur eigene Quittungen; Einheiten bei Dritten werden nie übertragen, außer durch Verrechnung unter einander vertrauenden Peers |
-| Überhöhte Tokenzahlen durch den Anbieter | der Koordinator schreibt und signiert die Quittung und prüft die Plausibilität an der Länge des Ergebnisses (§ 2) |
+| Überhöhte Tokenzahlen durch den Anbieter | der Koordinator schreibt und signiert die Quittung und kappt die Zahlen bei `max_tokens` und der Größe des Teilauftrags (§ 2) |
 | Koordinator signiert die Quittung nicht, um keine Schuld zu haben | das Ergebnis geht vor der Quittung hinaus (Protokoll § 4.4), deshalb bucht der Anbieter die Arbeit aus seiner eigenen Aufzeichnung auch ohne Signatur: Sein Konto ist seine eigene Sicht. Signaturen zählen nur für die Verrechnung (§ 7) |
 | Schlecht, aber viel arbeiten (Spam-Antworten) | Einheiten nur für erfolgreiche Arbeit, Abzug für gescheiterte Prüfungen, das Kompetenzprofil wählt andere |
 | Identitäten über Konten verknüpfen | Konten bleiben lokal und je Identität; Verrechnung nur unter Peers, die einander vertrauen |
@@ -114,8 +114,8 @@ Fremde sind nie Teil eines Kreises: Verrechnung überträgt Vertrauen, und das K
 
 ## 9. Umsetzung in Stufen
 
-1. ✅ **Konten und Anzeige:** Einheiten, Verblassen, `stand` und `grenze` je Peer aus dem Quittungsspeicher, Konten je eigener Identität (Netz); `GET /api/credit` und die Weboberfläche zeigen sie, mit `exempt` für vertraute Peers und `over_limit`, wo Stufe 2 ablehnen würde. Einstellungen `credit.half_life_d`, `newcomer_units`, `growth`, `max_units`. Noch keine Ablehnungen: messen, wie Konten im offenen Netz aussähen.
-2. **Zulassung:** Kreditprüfung vor dem REM für fremde Peers, Neulingskredit, Unchoking, Einstellungen `credit.*`; Ablehnung als ausgelastet; Plausibilitätsprüfung der Quittungen beim Koordinator.
+1. ✅ **Konten und Anzeige:** Einheiten, Verblassen, `stand` und `grenze` je Peer aus dem Quittungsspeicher, Konten je eigener Identität (Netz); `GET /api/credit` und die Weboberfläche zeigen sie, mit `exempt` für vertraute Peers und `over_limit` für Peers jenseits ihrer Grenze. Einstellungen `credit.half_life_d`, `newcomer_units`, `growth`, `max_units`. Noch keine Ablehnungen: messen, wie Konten im offenen Netz aussähen.
+2. ✅ **Zulassung:** Kreditprüfung vor dem REM für fremde Peers (`internal/credit`, Konten mit jeder Quittung fortgeschrieben), Neulingskredit, Unchoking; Ablehnung `kredit ausgeschöpft`, die der Koordinator wie ausgelastet behandelt; Tokenzahlen beim Koordinator gekappt (§ 2). Einstellungen `credit.enforce` (standardmäßig an), `unchoke_share`, `members`.
 3. **Belohnungen:** Boni für Qualität, Seltenheit und Prüfer aus Kompetenzprofil und Prüfungen; Relay-Quittungen.
 4. **Verrechnung** unter einander vertrauenden Peers.
 

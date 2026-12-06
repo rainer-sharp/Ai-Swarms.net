@@ -31,9 +31,11 @@ type Config struct {
 	Credit      Credit      `yaml:"credit"`
 }
 
-// Credit: gegenseitiger Kredit (spec/credit.md). In Stufe 1 bestimmen die
-// Werte nur, was die Anzeige als Grenze ausweist; abgelehnt wird nichts.
+// Credit: gegenseitiger Kredit (spec/credit.md). Fremde Peers bekommen
+// Arbeit nur bis zu ihrer Kreditgrenze, darüber nur über Unchoking.
 type Credit struct {
+	// Enforce: Kreditgrenze anwenden; false: Konten nur anzeigen.
+	Enforce bool `yaml:"enforce"`
 	// HalfLifeD: nach so vielen Tagen zählt geleistete Arbeit nur noch halb.
 	HalfLifeD float64 `yaml:"half_life_d"`
 	// NewcomerUnits: Kredit eines Peers, der noch nichts geleistet hat.
@@ -42,6 +44,11 @@ type Credit struct {
 	Growth float64 `yaml:"growth"`
 	// MaxUnits: höchste Kreditgrenze.
 	MaxUnits float64 `yaml:"max_units"`
+	// UnchokeShare: Anteil der fremden Slots (resources.hardware.
+	// max_parallel_jobs, aufgerundet) für Peers jenseits ihrer Grenze.
+	UnchokeShare float64 `yaml:"unchoke_share"`
+	// Members: auch Mitglieder eines Mitgliedsnetzes begrenzen.
+	Members bool `yaml:"members"`
 }
 
 // Cooperation steuert die Auswahl des Musters (spec/cooperation.md § 3).
@@ -495,7 +502,7 @@ func Default() Config {
 			MaxSubtasks:        8,
 		},
 		Cooperation: Cooperation{Selection: "rules", Exploration: 0.05, CanaryRate: 0.05, CanaryNewcomerRate: 0.2, CanaryTimeoutS: 180},
-		Credit:      Credit{HalfLifeD: 90, NewcomerUnits: 20, Growth: 2, MaxUnits: 2000},
+		Credit:      Credit{Enforce: true, HalfLifeD: 90, NewcomerUnits: 20, Growth: 2, MaxUnits: 2000, UnchokeShare: 0.1},
 	}
 }
 
@@ -634,6 +641,9 @@ func (c Config) Validate() error {
 	}
 	if cr := c.Credit; cr.HalfLifeD < 0 || cr.NewcomerUnits < 0 || cr.Growth < 0 || cr.MaxUnits < 0 {
 		return fmt.Errorf("credit: keine negativen werte (half_life_d 0: kein verblassen)")
+	}
+	if u := c.Credit.UnchokeShare; u < 0 || u > 1 {
+		return fmt.Errorf("credit.unchoke_share %v: erlaubt ist 0 bis 1 (0: kein unchoking)", u)
 	}
 	if r := c.Cooperation.CanaryNewcomerRate; r < 0 || r > 1 {
 		return fmt.Errorf("cooperation.canary_newcomer_rate %v: erlaubt ist 0 bis 1", r)

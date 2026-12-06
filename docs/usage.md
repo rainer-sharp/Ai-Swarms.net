@@ -178,7 +178,7 @@ curl -s http://127.0.0.1:7711/v1/feedback -H 'Content-Type: application/json' \
 
 The response is 204, or 404 for an unknown task, 409 if feedback was already given for this step, 400 for an invalid step. `swarmainet bench run` sends its assessments as objective feedback automatically. `GET http://127.0.0.1:7711/api/profile` shows the profile; it is stored in `~/.swarmainet/profile.json`. In the answer, `steps[].verdict` shows each verifier's verdict.
 
-`GET http://127.0.0.1:7711/api/credit` shows the accounts per peer computed from the receipts: units given and received, balance, the credit limit and whether a peer is exempt (trusted) or over its limit. For now this is only a display; no peer is refused ([credit](../spec/credit.md), settings in [configuration](configuration.md)). The web UI shows the same table.
+`GET http://127.0.0.1:7711/api/credit` shows the accounts per peer computed from the receipts: units given and received, balance, the credit limit and whether a peer is exempt (trusted) or over its limit. A foreign peer over its limit gets work only via unchoking; everything else from it is refused as `kredit ausgeschöpft`, without naming the balance ([credit](../spec/credit.md), settings in [configuration](configuration.md); `credit.enforce: false` only shows the accounts). The web UI shows the same table.
 
 ## Commands
 

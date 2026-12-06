@@ -178,7 +178,7 @@ curl -s http://127.0.0.1:7711/v1/feedback -H 'Content-Type: application/json' \
 
 Die Antwort ist 204, bei unbekanntem Auftrag 404, bei schon gemeldetem Schritt 409, bei ungültigem Schritt 400. `swarmainet bench run` sendet seine Bewertungen automatisch als objektive Rückmeldung. `GET http://127.0.0.1:7711/api/profile` zeigt das Profil; gespeichert wird es in `~/.swarmainet/profile.json`. In der Antwort zeigt `steps[].verdict` das Urteil jedes Prüfers.
 
-`GET http://127.0.0.1:7711/api/credit` zeigt die aus den Quittungen berechneten Konten je Peer: geleistete und empfangene Einheiten, Stand, Kreditgrenze und ob ein Peer ausgenommen (vertraut) oder über seiner Grenze ist. Vorerst ist das nur eine Anzeige; abgelehnt wird kein Peer ([Kredit](../../spec/de/credit.md), Einstellungen in der [Konfiguration](configuration.md)). Die Weboberfläche zeigt dieselbe Tabelle.
+`GET http://127.0.0.1:7711/api/credit` zeigt die aus den Quittungen berechneten Konten je Peer: geleistete und empfangene Einheiten, Stand, Kreditgrenze und ob ein Peer ausgenommen (vertraut) oder über seiner Grenze ist. Ein fremder Peer über seiner Grenze bekommt nur noch über Unchoking Arbeit; alles andere von ihm wird mit `kredit ausgeschöpft` abgelehnt, ohne den Stand zu nennen ([Kredit](../../spec/de/credit.md), Einstellungen in der [Konfiguration](configuration.md); `credit.enforce: false` zeigt die Konten nur an). Die Weboberfläche zeigt dieselbe Tabelle.
 
 ## Befehle
 

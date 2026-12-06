@@ -352,3 +352,16 @@ func TestTimeoutsAndDeadlines(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// TestCreditDefaults: Die Kreditgrenze gilt standardmäßig, unchoke_share
+// liegt zwischen 0 und 1.
+func TestCreditDefaults(t *testing.T) {
+	c := Default()
+	if !c.Credit.Enforce || c.Credit.Members || c.Credit.UnchokeShare != 0.1 {
+		t.Fatalf("standard %+v", c.Credit)
+	}
+	c.Credit.UnchokeShare = 1.5
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "credit.unchoke_share") {
+		t.Fatalf("unchoke_share 1.5 nicht abgelehnt: %v", err)
+	}
+}

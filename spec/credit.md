@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/credit.md)
 
-Status: **draft**, stage 1 implemented (accounts and display, no refusals). Makes the incentives of the [concept](../docs/concept.md#trust-incentives-and-sybil-protection) concrete: every node keeps an account per peer and serves foreign peers only as far as they have given something back, without a currency, a global balance or a central authority.
+Status: **draft**, stages 1 and 2 implemented (accounts and display; admission with credit limit and unchoking, on by default). Makes the incentives of the [concept](../docs/concept.md#trust-incentives-and-sybil-protection) concrete: every node keeps an account per peer and serves foreign peers only as far as they have given something back, without a currency, a global balance or a central authority.
 
 Today a provider with `accept_public_tasks` serves every foreign peer within its resource limits (slots, time windows, GPU minutes). Whoever only requests and never provides costs the others computing time without limit, and new identities cost nothing ([threat model](threat-model.md): free riders, Sybil). The data for a settlement already exists: since phase 1, every subtask produces a receipt signed by coordinator and provider (`internal/receipt`), and `GET /api/status` shows given and received work per peer.
 
@@ -33,7 +33,7 @@ A unit is computed from what both sides signed in the receipt; nothing else coun
 - **Basis:** `units = (completion_tokens + prompt_tokens / 4) / 1000`. Generating tokens costs more than reading them; the factor ¼ is a rough average over local models and is the same for everyone.
 - **Only successful work:** receipts with status `failed` count zero.
 - **No weighting by model size** in the first version: the coordinator cannot check which model really answered. A provider that offers a small model as a large one is caught by the competence profile, not by the account.
-- **Plausibility:** the coordinator writes the receipt and signs first ([protocol](protocol-v0.1.md) § 4.4). It takes over the token counts reported by the provider only if `completion_tokens` fit the length of the result (at most about one token per byte of the answer plus the reasoning it received); otherwise it writes this upper bound.
+- **Plausibility:** the coordinator writes the receipt and signs first ([protocol](protocol-v0.1.md) § 4.4). It takes over the token counts reported by the provider only up to upper bounds that both sides can compute from the subtask: `completion_tokens` at most the `max_tokens` of the subtask (not for transcriptions, which have their own limit), `prompt_tokens` at most the bytes of the subtask as JSON plus 1024. Above that it writes the bound; the provider countersigns either the reported or the capped counts. The length of the result is not a usable bound: the coordinator usually does not see the reasoning of a thinking model, which counts towards `completion_tokens`.
 
 Bonuses (§ 6) multiply units; they are local decisions of the node that receives the work and are not signed by the provider.
 
@@ -64,14 +64,14 @@ limit(P) = min(credit.max_units, credit.newcomer_units + credit.growth · given_
 - **Who is exempt:** own agents, `trusted_peers` and members of a private network (PSK) are never refused because of their account. In membership networks the default is the same; `credit.members: true` subjects members to the limit as well (e.g. large groups).
 - **Refusal:** a refused subtask counts like a busy provider (`ErrBusy` at the coordinator): the coordinator tries another candidate and does not rate the provider as failed. The refusal names the reason (`kredit ausgeschöpft`), but not the balance.
 - **Running work** is not interrupted when a limit is reached during a task; the check applies to the next subtask.
-- **Default values (proposal):** `newcomer_units` 20 (roughly 20 short answers), `growth` 2, `max_units` 2000.
+- **Default values:** `newcomer_units` 20 (roughly 20 short answers), `growth` 2, `max_units` 2000; `credit.enforce: false` only shows the accounts.
 
 ## 5. Newcomers and unchoking
 
 Without help, a new node could never get work done in the open network: it has no credit with anyone, and it can only earn credit if someone gives it tasks.
 
 1. **Newcomer credit** (§ 4) for every unknown peer.
-2. **Unchoking:** at most `credit.unchoke_share` (default 10 %) of the foreign slots go to peers beyond their limit, drawn at random, at most one subtask per peer at a time. Like optimistic unchoking in BitTorrent, this lets new nodes show what they can do.
+2. **Unchoking:** at most `credit.unchoke_share` (default 10 %, rounded up, so at least one slot) of the foreign slots go to peers beyond their limit, in order of arrival, at most one subtask per peer at a time. Like optimistic unchoking in BitTorrent, this lets new nodes show what they can do.
 3. **Earning by work:** a new node with a model earns credit by serving others; canary tasks and reviews also produce receipts (proof of useful work, concept).
 
 ## 6. Rewards
@@ -106,7 +106,7 @@ Strangers are never part of a cycle: clearing transfers trust, and the concept r
 | Free riders (only requesting) | credit limit per peer; beyond it only unchoking |
 | Many new identities (Sybil) to get newcomer credit again and again | newcomer credit small; unchoking only a share of capacity and one subtask per peer; a provider can lower `newcomer_units` to 0 and rely on unchoking only |
 | Fake receipts between two own identities | accounts count only one's own receipts; units with third parties never transfer without clearing among trusting peers |
-| Inflated token counts by the provider | the coordinator signs the receipt and checks plausibility against the length of the result (§ 2) |
+| Inflated token counts by the provider | the coordinator signs the receipt and caps the counts at `max_tokens` and the size of the subtask (§ 2) |
 | Coordinator does not sign the receipt to avoid debt | the result goes out before the receipt (protocol § 4.4), so the provider books the work from its own record even without a signature: its account is its own view. Signatures matter only for clearing (§ 7) |
 | Working badly but much (spam answers) | units only for successful work, malus for failed checks, the competence profile chooses others |
 | Linking identities through accounts | accounts stay local and per identity; clearing only among peers that trust each other |
@@ -114,8 +114,8 @@ Strangers are never part of a cycle: clearing transfers trust, and the concept r
 
 ## 9. Implementation in stages
 
-1. ✅ **Accounts and display:** units, fading, `balance` and `limit` per peer from the receipt store, one set of accounts per own identity (network); `GET /api/credit` and the web UI show them, with `exempt` for trusted peers and `over_limit` where stage 2 would refuse. Settings `credit.half_life_d`, `newcomer_units`, `growth`, `max_units`. No refusals yet: measuring what accounts would look like in the open network.
-2. **Admission:** credit check before the REM for foreign peers, newcomer credit, unchoking, `credit.*` settings; refusal as busy; plausibility check of receipts at the coordinator.
+1. ✅ **Accounts and display:** units, fading, `balance` and `limit` per peer from the receipt store, one set of accounts per own identity (network); `GET /api/credit` and the web UI show them, with `exempt` for trusted peers and `over_limit` for peers beyond their limit. Settings `credit.half_life_d`, `newcomer_units`, `growth`, `max_units`. No refusals yet: measuring what accounts would look like in the open network.
+2. ✅ **Admission:** credit check before the REM for foreign peers (`internal/credit`, accounts kept up to date with every receipt), newcomer credit, unchoking; refusal `kredit ausgeschöpft`, which the coordinator treats as busy; token counts capped at the coordinator (§ 2). Settings `credit.enforce` (default on), `unchoke_share`, `members`.
 3. **Rewards:** quality, rarity and verifier bonuses from the competence profile and the checks; relay receipts.
 4. **Clearing** among trusting peers.
 

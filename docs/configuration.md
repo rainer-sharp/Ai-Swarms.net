@@ -11,7 +11,7 @@ The configuration lives in `~/.swarmainet/config.yaml` (create it with `swarmain
 | `resources` | Resource manager: parallel tasks, GPU limits, temperature, RAM reserve (`ram_reserve_gib`, default 16; not for `preloaded` backends), additional VRAM and GPU power of foreign tasks (`vram_budget_gib`, `extra_power_max_w`, default 0 = off; above them, foreign tasks are aborted and similar ones refused for an hour; only measurable with `nvidia-smi`), time windows, GPU minutes, energy (PV surplus, electricity price via Home Assistant) |
 | `tasks` | Default pattern, default privacy class, token limit `max_tokens` (default 8192, applies when a request names none; the provider lowers it to fit the model's `context`), deadlines (`deadline_s`, default 300; `decompose_deadline_s` for the pattern `decompose`, whose planner, subtasks and synthesis run one after another, default 900; `job_deadline_s` for [asynchronous jobs](usage.md#asynchronous-jobs), default 3600), subtasks; `pseudonymize_terms`: own terms (names, projects, customers) that are always replaced for foreign nodes with `reduced` ([usage](usage.md#optional-headers)) |
 | `cooperation` | How the pattern is chosen when a request names none (table below) |
-| `credit` | Mutual credit: accounts per peer from the receipts (table below) |
+| `credit` | Mutual credit: accounts per peer from the receipts and the credit limit for foreign peers (table below) |
 
 Secrets do not belong in the file: the Home Assistant token comes from an environment variable (`token_env`), network keys are kept in separate files with permissions 0600.
 
@@ -29,14 +29,17 @@ Secrets do not belong in the file: the Home Assistant token comes from an enviro
 
 ## Mutual credit (`credit.…`)
 
-Accounts per peer from the signed receipts ([credit](../spec/credit.md)). For now they are only shown (`GET /api/credit`, web UI); no peer is refused yet.
+Accounts per peer from the signed receipts ([credit](../spec/credit.md)), shown at `GET /api/credit` and in the web UI. A foreign peer whose balance has fallen to its credit limit gets work only via unchoking; the subtask is refused with `kredit ausgeschöpft` (“credit exhausted”), which its coordinator treats like a busy provider. Trusted peers, participants of a private network and members of a membership network are never refused.
 
 | Key | Default | Meaning |
 |---|---|---|
+| `enforce` | `true` | Apply the credit limit; `false`: only show the accounts |
 | `half_life_d` | `90` | After this many days, work counts only half; `0`: no fading |
 | `newcomer_units` | `20` | Credit of a peer that has not provided anything yet; one unit is 1000 generated tokens, read tokens count a quarter |
 | `growth` | `2` | Additional credit per unit the peer has provided |
 | `max_units` | `2000` | Highest credit limit |
+| `unchoke_share` | `0.1` | Share of the foreign slots (`resources.hardware.max_parallel_jobs`, rounded up, so at least one) for peers beyond their limit, one subtask per peer at a time; `0`: no unchoking |
+| `members` | `false` | Also apply the limit to members of a membership network (large groups) |
 
 ## Network keys (`node.…`)
 

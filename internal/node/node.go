@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/config"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/credit"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/identity"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/jobs"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/membership"
@@ -38,6 +39,10 @@ type Node struct {
 	P2P      *p2p.Node
 	Nets     []*p2p.Node
 	Receipts *receipt.Store
+	// credit: Konten je Peer aus den Quittungen, creditGate die Zulassung
+	// danach (nil ohne credit.enforce); spec/credit.md.
+	credit     *credit.Ledger
+	creditGate *credit.Gate
 	// Profile: Kompetenzprofil aus eigenen Beobachtungen (spec/cooperation.md § 2).
 	Profile *profile.Profile
 	Orch    *orchestrator.Orchestrator
@@ -118,6 +123,13 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 	local := NewLocal(backends, m)
 	n := &Node{Cfg: cfg, ID: id, REM: m, Local: local, Receipts: store, started: time.Now(), version: o.Version,
 		Profile: profile.Open(filepath.Join(dir, "profile.json")), jobs: jobs.Open(filepath.Join(dir, "jobs.json"))}
+	n.credit = credit.NewLedger(creditParams(cfg.Credit), nil)
+	store.Subscribe(n.credit.Add)
+	if cfg.Credit.Enforce {
+		// Ein Gate für alle Netze: sie teilen sich die Slots.
+		n.creditGate = &credit.Gate{L: n.credit,
+			UnchokeSlots: credit.UnchokeSlots(cfg.Credit.UnchokeShare, cfg.Resources.Hardware.MaxParallelJobs)}
+	}
 	n.jobCtx, n.jobStop = context.WithCancel(context.Background())
 	n.held = map[string]*heldLease{}
 	go n.watchLeases(n.jobCtx)
@@ -154,6 +166,7 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 			PeerCache: filepath.Join(dir, "peers-"+s.NetworkID+".json"),
 			DHTServer: dhtServer(cfg.Node.Helper, s.DHTServer), AnnouncePrivate: s.AnnouncePrivate, Announce: s.Announce, PortMapping: s.PortMapping,
 			Provider: local, Receipts: store, Coordinator: jobCoordinator{n}, Leases: leaseHolder{n},
+			Credit: n.creditGate, CreditMembers: cfg.Credit.Members,
 		})
 		if err != nil {
 			n.Close()

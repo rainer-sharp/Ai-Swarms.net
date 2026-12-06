@@ -132,7 +132,10 @@ cooperation:
 # Gegenseitiger Kredit (spec/credit.md): Konten je Peer aus den Quittungen.
 # Vorerst nur Anzeige (GET /api/credit, Weboberfläche), es wird nichts abgelehnt.
 credit:
+  enforce: true                     # Kreditgrenze für fremde Peers anwenden; false: nur anzeigen
   half_life_d: 90                   # nach so vielen Tagen zählt Arbeit nur noch halb
   newcomer_units: 20                # Kredit eines Peers ohne eigene Leistung (1 Einheit = 1000 erzeugte Tokens)
   growth: 2                         # zusätzlicher Kredit je Einheit, die der Peer geleistet hat
   max_units: 2000                   # höchste Kreditgrenze
+  unchoke_share: 0.1                # Anteil fremder Slots für Peers jenseits ihrer Grenze (0: kein Unchoking)
+  members: false                    # auch Mitglieder eines Mitgliedsnetzes begrenzen

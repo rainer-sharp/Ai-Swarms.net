@@ -11,7 +11,7 @@ Die Konfiguration liegt in `~/.swarmainet/config.yaml` (anlegen mit `swarmainet 
 | `resources` | Ressourcenmanager: parallele Aufträge, GPU-Grenzen, Temperatur, RAM-Reserve (`ram_reserve_gib`, Standard 16; nicht für Backends mit `preloaded`), zusätzlicher Grafikspeicher und zusätzliche GPU-Leistung durch Fremdaufträge (`vram_budget_gib`, `extra_power_max_w`, Standard 0 = aus; darüber werden Fremdaufträge abgebrochen und ähnliche eine Stunde lang abgelehnt; nur mit `nvidia-smi` messbar), Zeitfenster, GPU-Minuten, Energie (PV-Überschuss, Strompreis über Home Assistant) |
 | `tasks` | Standardmuster, Standard-Freigabeklasse, Token-Grenze `max_tokens` (Standard 8192, gilt, wenn eine Anfrage keine nennt; der Anbieter senkt sie auf den `context` des Modells), Fristen (`deadline_s`, Standard 300; `decompose_deadline_s` für das Muster `decompose`, bei dem Planer, Teilaufgaben und Synthese nacheinander laufen, Standard 900; `job_deadline_s` für [asynchrone Aufträge](usage.md#asynchrone-aufträge), Standard 3600), Teilaufträge; `pseudonymize_terms`: eigene Begriffe (Namen, Projekte, Kunden), die bei `reduced` für fremde Knoten immer ersetzt werden ([Nutzung](usage.md#optionale-header)) |
 | `cooperation` | Wie das Muster gewählt wird, wenn eine Anfrage keines nennt (Tabelle unten) |
-| `credit` | Gegenseitiger Kredit: Konten je Peer aus den Quittungen (Tabelle unten) |
+| `credit` | Gegenseitiger Kredit: Konten je Peer aus den Quittungen und die Kreditgrenze für fremde Peers (Tabelle unten) |
 
 Geheimnisse gehören nicht in die Datei: Der Home-Assistant-Token kommt aus einer Umgebungsvariablen (`token_env`), Netzschlüssel stehen in eigenen Dateien mit Rechten 0600.
 
@@ -29,14 +29,17 @@ Geheimnisse gehören nicht in die Datei: Der Home-Assistant-Token kommt aus eine
 
 ## Gegenseitiger Kredit (`credit.…`)
 
-Konten je Peer aus den signierten Quittungen ([Kredit](../../spec/de/credit.md)). Vorerst werden sie nur angezeigt (`GET /api/credit`, Weboberfläche); abgelehnt wird noch kein Peer.
+Konten je Peer aus den signierten Quittungen ([Kredit](../../spec/de/credit.md)), angezeigt unter `GET /api/credit` und in der Weboberfläche. Ein fremder Peer, dessen Stand bis an seine Kreditgrenze gefallen ist, bekommt nur noch über Unchoking Arbeit; der Teilauftrag wird mit `kredit ausgeschöpft` abgelehnt, was sein Koordinator wie einen ausgelasteten Anbieter behandelt. Vertraute Peers, Teilnehmer eines privaten Netzes und Mitglieder eines Mitgliedsnetzes werden nie abgelehnt.
 
 | Schlüssel | Standard | Bedeutung |
 |---|---|---|
+| `enforce` | `true` | Kreditgrenze anwenden; `false`: Konten nur anzeigen |
 | `half_life_d` | `90` | Nach so vielen Tagen zählt Arbeit nur noch halb; `0`: kein Verblassen |
 | `newcomer_units` | `20` | Kredit eines Peers, der noch nichts geleistet hat; eine Einheit sind 1000 erzeugte Tokens, gelesene zählen ein Viertel |
 | `growth` | `2` | Zusätzlicher Kredit je Einheit, die der Peer geleistet hat |
 | `max_units` | `2000` | Höchste Kreditgrenze |
+| `unchoke_share` | `0.1` | Anteil der fremden Slots (`resources.hardware.max_parallel_jobs`, aufgerundet, also mindestens einer) für Peers jenseits ihrer Grenze, je Peer ein Teilauftrag zugleich; `0`: kein Unchoking |
+| `members` | `false` | Die Grenze auch für Mitglieder eines Mitgliedsnetzes anwenden (große Gruppen) |
 
 ## Netz-Schlüssel (`node.…`)
 
