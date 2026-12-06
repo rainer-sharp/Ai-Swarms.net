@@ -1,0 +1,130 @@
+# Gegenseitiger Kredit (Phase 4)
+
+[English](../credit.md) · **Deutsch**
+
+Stand: **Entwurf**, nichts umgesetzt. Macht die Anreize des [Konzepts](../../docs/de/concept.md#vertrauen-anreize-und-sybil-schutz) konkret: Jeder Knoten führt ein Konto je Peer und bedient fremde Peers nur so weit, wie sie etwas zurückgegeben haben, ohne Währung, ohne globalen Kontostand und ohne zentrale Stelle.
+
+Heute bedient ein Anbieter mit `accept_public_tasks` jeden fremden Peer im Rahmen seiner Ressourcengrenzen (Slots, Zeitfenster, GPU-Minuten). Wer nur anfragt und nie anbietet, kostet die anderen unbegrenzt Rechenzeit, und neue Identitäten kosten nichts ([Bedrohungsmodell](threat-model.md): Trittbrettfahrer, Sybil). Die Daten für eine Verrechnung gibt es schon: Seit Phase 1 erzeugt jeder Teilauftrag eine von Koordinator und Anbieter signierte Quittung (`internal/receipt`), und `GET /api/status` zeigt geleistete und empfangene Arbeit je Peer.
+
+**Ziele**
+
+1. Ein fremder Peer, der nur nimmt, bekommt nur einen kleinen, begrenzten Teil der Kapazität eines Anbieters.
+2. Wer beiträgt, bekommt mehr zurück, von denselben Peers, ohne dass jemand einem Dritten vertrauen muss.
+3. Neulinge können anfangen: ein kleiner Kredit und ein Anteil der Kapazität für Fremde.
+4. Kein globaler Zustand: Jeder Knoten berechnet seine Konten aus seinen eigenen Quittungen und entscheidet allein.
+5. Eigene und vertraute Geräte werden nicht beschränkt; Konten werden dort nur zur Anzeige geführt.
+
+**Nicht-Ziele:** eine Währung oder ein Token, Preise, Zahlungen zwischen Menschen; eine globale Rangliste der Knoten; Durchsetzung über das Ablehnen von Arbeit hinaus.
+
+## 1. Begriffe
+
+| Begriff | Bedeutung |
+|---|---|
+| **Einheit** | das Maß für Arbeit in einer Quittung (§ 2) |
+| **Konto** | der Stand eines Knotens mit einem Peer: geleistete minus empfangene Einheiten (§ 3) |
+| **Kreditgrenze** | wie weit der Stand eines Peers bei mir unter null fallen darf, bevor ich weitere Arbeit ablehne (§ 4) |
+| **Unchoking** | einen Peer ohne ausreichenden Kredit trotzdem bedienen, für einen begrenzten Anteil der Kapazität (§ 5) |
+| **Verrechnung** | Ausgleich von Ständen entlang eines Kreises von Peers, die einander vertrauen (§ 7) |
+
+## 2. Einheiten
+
+Eine Einheit wird aus dem berechnet, was beide Seiten in der Quittung signiert haben; sonst zählt nichts.
+
+- **Grundlage:** `einheiten = (completion_tokens + prompt_tokens / 4) / 1000`. Tokens zu erzeugen kostet mehr, als sie zu lesen; der Faktor ¼ ist ein grober Mittelwert über lokale Modelle und für alle gleich.
+- **Nur erfolgreiche Arbeit:** Quittungen mit Status `failed` zählen null.
+- **Keine Gewichtung nach Modellgröße** in der ersten Fassung: Der Koordinator kann nicht prüfen, welches Modell wirklich geantwortet hat. Einen Anbieter, der ein kleines Modell als großes ausgibt, erkennt das Kompetenzprofil, nicht das Konto.
+- **Plausibilität:** Der Koordinator schreibt die Quittung und signiert zuerst ([Protokoll](protocol-v0.1.md) § 4.4). Die vom Anbieter gemeldeten Tokenzahlen übernimmt er nur, wenn `completion_tokens` zur Länge des Ergebnisses passen (höchstens etwa ein Token je Byte der Antwort samt der erhaltenen Denkphase); sonst schreibt er diese Obergrenze.
+
+Boni (§ 6) vervielfachen Einheiten; sie sind lokale Entscheidungen des Knotens, der die Arbeit bekommt, und werden vom Anbieter nicht signiert.
+
+## 3. Konten
+
+Jeder Knoten berechnet seine Konten aus seinem eigenen Quittungsspeicher:
+
+```
+stand(ich, P) = an P geleistete Einheiten  −  von P empfangene Einheiten   (+ Boni, die ich P gewährt habe)
+```
+
+- *Geleistet:* Quittungen, in denen ich Anbieter und P Koordinator war. *Empfangen:* Quittungen, in denen P Anbieter und ich Koordinator war.
+- Das Konto gehört zur **Identität** (Peer-ID), nicht zum Netz. Ein Knoten, der mit eigenem Schlüssel je Netz an mehreren Netzen teilnimmt (P2P-Schicht § 9), hat dort getrennte Konten; das ist gewollt, damit sich offene und private Teilnahme nicht verknüpfen lassen.
+- Alte Arbeit verblasst: Eine Einheit verliert nach `credit.half_life_d` Tagen (Standard 90) die Hälfte ihres Werts, damit ein Peer nicht ewig von frühen Beiträgen lebt und der Speicher nicht alles behalten muss.
+- Quittungen liegen nur lokal (`receipts.jsonl`); Konten werden nie veröffentlicht.
+
+## 4. Kreditgrenze und Zulassung
+
+Fragt ein fremder Peer P nach Arbeit, prüft der Anbieter vor dem Ressourcenmanager (REM):
+
+```
+zulassen, wenn  stand(ich, P) > −grenze(P)
+grenze(P) = min(credit.max_units, credit.newcomer_units + credit.growth · geleistet_von(P))
+```
+
+`geleistet_von(P)` sind die Einheiten, die P für mich erbracht hat (verblasst wie in § 3). Ein Peer, der für mich gearbeitet hat, darf mir also mehr schulden; ein Peer, der nie etwas geleistet hat, hat nur den Neulingskredit.
+
+- **Ausgenommen:** eigene Agenten, `trusted_peers` und Mitglieder eines privaten Netzes (PSK) werden nie wegen ihres Kontos abgelehnt. In Mitgliedsnetzen gilt standardmäßig dasselbe; `credit.members: true` unterwirft auch Mitglieder der Grenze (z. B. große Gruppen).
+- **Ablehnung:** Ein abgelehnter Teilauftrag zählt wie ein ausgelasteter Anbieter (`ErrBusy` beim Koordinator): Der Koordinator versucht einen anderen Kandidaten und wertet den Anbieter nicht als gescheitert. Die Ablehnung nennt den Grund (`kredit ausgeschöpft`), aber nicht den Stand.
+- **Laufende Arbeit** wird nicht abgebrochen, wenn eine Grenze während eines Auftrags erreicht wird; die Prüfung gilt für den nächsten Teilauftrag.
+- **Standardwerte (Vorschlag):** `newcomer_units` 20 (etwa 20 kurze Antworten), `growth` 2, `max_units` 2000.
+
+## 5. Neulinge und Unchoking
+
+Ohne Hilfe bekäme ein neuer Knoten im offenen Netz nie Arbeit erledigt: Er hat bei niemandem Kredit und kann Kredit nur verdienen, wenn ihm jemand Aufträge gibt.
+
+1. **Neulingskredit** (§ 4) für jeden unbekannten Peer.
+2. **Unchoking:** Höchstens `credit.unchoke_share` (Standard 10 %) der fremden Slots gehen an Peers jenseits ihrer Grenze, zufällig gezogen, höchstens ein Teilauftrag je Peer zugleich. Wie das optimistische Unchoking bei BitTorrent lässt das neue Knoten zeigen, was sie können.
+3. **Verdienen durch Arbeit:** Ein neuer Knoten mit Modell verdient Kredit, indem er andere bedient; auch Kanarienaufgaben und Prüfungen erzeugen Quittungen (Nachweis nützlicher Arbeit, Konzept).
+
+## 6. Belohnungen
+
+Das Konzept verlangt Belohnung nach Beitrag statt nach Menge. Sie sind lokale Faktoren auf die Einheiten einer Quittung, gewährt vom Knoten, der die Arbeit bekommen hat:
+
+| Bonus | Wann | Faktor (Vorschlag) |
+|---|---|---|
+| Qualität | das Ergebnis bestand eine objektive Prüfung (Kanarie, Code-Prüfung aus Kooperation § 2.5, Rückmeldung mit `objective`) oder wurde als Endantwort übernommen | × 1,5 |
+| Seltenheit | die Fähigkeit boten zu dem Zeitpunkt höchstens zwei dem Koordinator bekannte Anbieter an | × 1,5 |
+| Prüfer | ein Prüferurteil, das eine objektive Prüfung später bestätigt hat (Treffer oder zutreffendes `ok`) | × 1,5 |
+| gescheiterte Prüfung | das Ergebnis fiel bei einer objektiven Prüfung durch | × 0,5 |
+
+Zusammen nie mehr als × 2. Weil sie lokal sind, kann ein Anbieter sie nicht einfordern; er merkt nur, dass ein Knoten ihn großzügiger bedient.
+
+**Relays** (P2P-Schicht § 6) erzeugen heute keine Quittungen. Vorschlag: Relay und der Knoten, der es genutzt hat, signieren am Ende einer Verbindung eine *Relay-Quittung* mit Bytes und Dauer; 1 GiB zählt als 1 Einheit. Nur für Relays im offenen Netz; private Netze vermitteln unter Mitgliedern weiter ohne Abrechnung.
+
+## 7. Verrechnung über Dritte (spätere Stufe)
+
+Konten sind zweiseitig. Arbeitet A für B, B für C und C für A, steht jeder Knoten bei einem Peer im Plus und bei einem anderen im Minus, obwohl jeder beigetragen hat. Die Verrechnung gleicht solche Kreise aus:
+
+1. Ein Knoten findet einen Kreis, in dem jedes Paar einander vertraut (jeder steht in den `trusted_peers` des anderen oder in einem gemeinsamen Mitgliedsnetz) und jeder dem nächsten schuldet.
+2. Jeder Beteiligte signiert einen *Verrechnungsbeleg* über die kleinste Schuld im Kreis: „Die Schuld von A bei B sinkt um x Einheiten“, mit den IDs aller Beteiligten und einem Ablaufzeitpunkt.
+3. Erst wenn alle Signaturen vorliegen, bucht jeder Knoten den Beleg; sonst ändert sich nichts.
+
+Fremde sind nie Teil eines Kreises: Verrechnung überträgt Vertrauen, und das Konzept verlangt, dass Vertrauen aus eigener Erfahrung und von Peers kommt, denen man vertraut. Die Verrechnung ist optional und kommt, nachdem die zweiseitigen Konten gemessen sind.
+
+## 8. Bedrohungen
+
+| Bedrohung | Gegenmaßnahme |
+|---|---|
+| Trittbrettfahrer (nur anfragen) | Kreditgrenze je Peer; darüber nur Unchoking |
+| Viele neue Identitäten (Sybil), um immer wieder Neulingskredit zu bekommen | Neulingskredit klein; Unchoking nur ein Anteil der Kapazität und ein Teilauftrag je Peer; ein Anbieter kann `newcomer_units` auf 0 setzen und sich nur auf Unchoking verlassen |
+| Gefälschte Quittungen zwischen zwei eigenen Identitäten | Konten zählen nur eigene Quittungen; Einheiten bei Dritten werden nie übertragen, außer durch Verrechnung unter einander vertrauenden Peers |
+| Überhöhte Tokenzahlen durch den Anbieter | der Koordinator schreibt und signiert die Quittung und prüft die Plausibilität an der Länge des Ergebnisses (§ 2) |
+| Koordinator signiert die Quittung nicht, um keine Schuld zu haben | das Ergebnis geht vor der Quittung hinaus (Protokoll § 4.4), deshalb bucht der Anbieter die Arbeit aus seiner eigenen Aufzeichnung auch ohne Signatur: Sein Konto ist seine eigene Sicht. Signaturen zählen nur für die Verrechnung (§ 7) |
+| Schlecht, aber viel arbeiten (Spam-Antworten) | Einheiten nur für erfolgreiche Arbeit, Abzug für gescheiterte Prüfungen, das Kompetenzprofil wählt andere |
+| Identitäten über Konten verknüpfen | Konten bleiben lokal und je Identität; Verrechnung nur unter Peers, die einander vertrauen |
+| Ablehnung als verdeckter Denial of Service | Ablehnungen zählen als ausgelastet, nicht als Fehlschlag; der Koordinator versucht andere |
+
+## 9. Umsetzung in Stufen
+
+1. **Konten und Anzeige:** Einheiten, Verblassen, `stand` und `grenze` je Peer aus dem Quittungsspeicher; `GET /api/credit` und die Weboberfläche zeigen sie. Noch keine Ablehnungen: messen, wie Konten im offenen Netz aussähen.
+2. **Zulassung:** Kreditprüfung vor dem REM für fremde Peers, Neulingskredit, Unchoking, Einstellungen `credit.*`; Ablehnung als ausgelastet; Plausibilitätsprüfung der Quittungen beim Koordinator.
+3. **Belohnungen:** Boni für Qualität, Seltenheit und Prüfer aus Kompetenzprofil und Prüfungen; Relay-Quittungen.
+4. **Verrechnung** unter einander vertrauenden Peers.
+
+**Gate:** In einer Simulation mit ehrlichen Knoten, Trittbrettfahrern und Sybil-Identitäten bekommen die Trittbrettfahrer höchstens den Anteil aus Neulingskredit und Unchoking, und ehrliche Knoten verlieren keinen Durchsatz; auf Hardware mit mindestens drei Knoten im offenen Testnetz wird ein Peer, der nur anfragt, begrenzt, und einer, der auch anbietet, bedient.
+
+## 10. Offene Fragen
+
+1. **Einheiten:** Sind Tokens ein faires Maß über Modelle sehr unterschiedlicher Größe, oder braucht das Konto einen Faktor je Modellklasse, obwohl sich die Angabe nicht prüfen lässt?
+2. **Neulingskredit und Sybil:** Ist ein kleiner Kredit je Identität vertretbar, oder sollen unbekannte Peers nur Unchoking bekommen, mit Kredit erst nach Arbeit oder über eine Bürgschaft eines vertrauten Peers (Konzept)?
+3. **Mitgliedsnetze:** Ist keine Grenze unter Mitgliedern der richtige Standard, oder braucht eine große Gruppe auch Grenzen?
+4. **Relay-Quittungen:** Reicht eine Quittung je Verbindung, oder braucht ein Relay bei langen Verbindungen regelmäßige Quittungen?
+5. **Anzeige:** Soll ein Nutzer seinen Stand bei fremden Peers sehen, und lädt das zum Ausnutzen ein?

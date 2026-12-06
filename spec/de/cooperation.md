@@ -106,6 +106,8 @@ Das Format der Fälle ist das der Sandbox (`args`, `expect` oder `raises`). `ent
 | `cases`, `correct` | Zahl der Fälle und der bestandenen Fälle |
 | `limit` | die erreichte Grenze der Sandbox (`time`, `memory`, `output`, `files`), falls eine griff |
 
+**Auf Hardware (6.12.2026):** 28 Code-Anfragen mit 70 verdeckten Fällen, Inkling-2-Mini, gemma3:4b und llama3.1:8b. Inkling bestand alle 43 geprüften Schritte, die kleinen Modelle 15 von 18 und 11 von 16; im Lauf wanderte der Ersteller bei `draft_verify_synthesize` zu Inkling (3 von 7, dann 6 von 7). Die kleinen Prüfer lösten 7 Fehlalarme aus und übersahen den einzigen falschen Entwurf, den sie sahen; das war die einzige Endantwort, die scheiterte, und sie sagte es ([Bericht](../../bench/de/report-checks.md)).
+
 **Nicht abgedeckt:** Tests, die ein Modell selbst schreibt. Sie sind nicht objektiv (ein Modell prüft sich mit seinem eigenen Verständnis der Aufgabe) und zählen höchstens wie ein Prüferurteil.
 
 **Stufen:**

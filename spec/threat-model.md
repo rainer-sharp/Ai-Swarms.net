@@ -33,7 +33,7 @@
 | Own use displaced | own use aborts foreign jobs | implemented |
 | Coordinator reads or misuses handed-over jobs | only to peers trusted on both sides, coordination opt-in (`coordinate_for_others`), `local` never; at most 4 jobs for others, 2 per peer; each requester only sees its own jobs. The coordinator sees the job in plain text and applies the privacy class with its own trust list. A substitute coordinator (which also sees the task) only on request per job, only if it trusts the requester; checkpoints only in memory. Double execution after a takeover: providers refuse older lease epochs | implemented |
 | Access to the gateway from outside | bound to localhost only, check of sender and Host header | implemented |
-| Free riders | credit limits, tit-for-tat, limited optimistic unchoking | receipts from phase 1, credit from phase 4 |
+| Free riders | credit limits, tit-for-tat, limited optimistic unchoking | receipts from phase 1, credit from phase 4, draft: [credit](credit.md) |
 | Sybil | proof of useful work, earned trust, guarantees | phase 1: trusted circle only |
 | Rating cartels | subjective trust, objective checks before opinions | phase 3 |
 | Benchmark manipulation | canaries only from generators (new task for every use), local reputation of submitters ([canary pool](benchmark-pool.md)) | phase 4 |

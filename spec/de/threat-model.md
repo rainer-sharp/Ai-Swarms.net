@@ -33,7 +33,7 @@
 | Eigenbedarf verdrängt | eigene Nutzung bricht Fremdjobs ab | umgesetzt |
 | Koordinator liest oder missbraucht übergebene Aufträge | nur an beidseitig vertraute Peers, Koordination als Opt-in (`coordinate_for_others`), `local` nie; höchstens 4 Aufträge für andere, 2 je Peer; jeder Auftraggeber sieht nur seine eigenen. Der Koordinator sieht den Auftrag im Klartext und wendet die Freigabeklasse mit seiner eigenen Vertrauensliste an. Ein Ersatzkoordinator (der den Auftrag ebenfalls sieht) nur auf Wunsch je Auftrag und nur, wenn er dem Auftraggeber vertraut; Prüfpunkte nur im Speicher. Doppelte Ausführung nach einer Übernahme: Anbieter lehnen ältere Lease-Epochen ab | umgesetzt |
 | Zugriff auf Gateway von außen | Bindung nur an localhost, Prüfung von Absender und Host-Header | umgesetzt |
-| Trittbrettfahrer | Kreditlimits, Tit-for-Tat, begrenztes Optimistic Unchoking | Quittungen ab Phase 1, Kredit ab Phase 4 |
+| Trittbrettfahrer | Kreditlimits, Tit-for-Tat, begrenztes Optimistic Unchoking | Quittungen ab Phase 1, Kredit ab Phase 4, Entwurf: [Kredit](credit.md) |
 | Sybil | Proof of Useful Work, erarbeitetes Vertrauen, Bürgschaften | Phase 1: nur vertrauter Kreis |
 | Bewertungs-Kartelle | subjektives Vertrauen, objektive Prüfungen vor Meinungen | Phase 3 |
 | Benchmark-Manipulation | Kanarien nur aus Generatoren (neue Aufgabe je Einsatz), lokaler Ruf der Einreicher ([Kanarien-Pool](benchmark-pool.md)) | Phase 4 |

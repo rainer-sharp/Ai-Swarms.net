@@ -106,6 +106,8 @@ The format of the cases is that of the sandbox (`args`, `expect` or `raises`). `
 | `cases`, `correct` | number of cases and of cases passed |
 | `limit` | the sandbox limit that was hit (`time`, `memory`, `output`, `files`), if any |
 
+**On hardware (6 Dec 2026):** 28 coding requests with 70 hidden cases, Inkling-2-Mini, gemma3:4b and llama3.1:8b. Inkling passed all 43 checked steps, the small models 15 of 18 and 11 of 16; within the run, the creator in `draft_verify_synthesize` moved to Inkling (3 of 7, then 6 of 7). The small verifiers raised 7 false alarms and missed the only wrong draft they saw; that was the only final answer that failed, and it said so ([report](../bench/report-checks.md)).
+
 **Not covered:** tests that a model writes itself. They are not objective (a model checks itself with its own understanding of the task) and count at most like a verifier verdict.
 
 **Stages:**

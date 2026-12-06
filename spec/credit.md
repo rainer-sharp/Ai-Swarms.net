@@ -1,0 +1,130 @@
+# Mutual credit (phase 4)
+
+**English** · [Deutsch](de/credit.md)
+
+Status: **draft**, nothing implemented. Makes the incentives of the [concept](../docs/concept.md#trust-incentives-and-sybil-protection) concrete: every node keeps an account per peer and serves foreign peers only as far as they have given something back, without a currency, a global balance or a central authority.
+
+Today a provider with `accept_public_tasks` serves every foreign peer within its resource limits (slots, time windows, GPU minutes). Whoever only requests and never provides costs the others computing time without limit, and new identities cost nothing ([threat model](threat-model.md): free riders, Sybil). The data for a settlement already exists: since phase 1, every subtask produces a receipt signed by coordinator and provider (`internal/receipt`), and `GET /api/status` shows given and received work per peer.
+
+**Goals**
+
+1. A foreign peer that only takes gets only a small, limited share of a provider's capacity.
+2. Whoever contributes gets more in return, from the same peers, without anyone having to trust a third party.
+3. Newcomers can get started: a small credit and a share of capacity for strangers.
+4. No global state: every node computes its accounts from its own receipts and decides alone.
+5. Own and trusted devices are not restricted; accounts are kept there only for display.
+
+**Non-goals:** a currency or token, prices, payments between people; a global ranking of nodes; enforcement beyond refusing work.
+
+## 1. Terms
+
+| Term | Meaning |
+|---|---|
+| **Unit** | the measure of work in a receipt (§ 2) |
+| **Account** | a node's balance with one peer: units given minus units received (§ 3) |
+| **Credit limit** | how far a peer's balance with me may fall below zero before I refuse further work (§ 4) |
+| **Unchoking** | serving a peer without sufficient credit anyway, for a limited share of capacity (§ 5) |
+| **Clearing** | settling balances along a cycle of peers that trust each other (§ 7) |
+
+## 2. Units
+
+A unit is computed from what both sides signed in the receipt; nothing else counts.
+
+- **Basis:** `units = (completion_tokens + prompt_tokens / 4) / 1000`. Generating tokens costs more than reading them; the factor ¼ is a rough average over local models and is the same for everyone.
+- **Only successful work:** receipts with status `failed` count zero.
+- **No weighting by model size** in the first version: the coordinator cannot check which model really answered. A provider that offers a small model as a large one is caught by the competence profile, not by the account.
+- **Plausibility:** the coordinator writes the receipt and signs first ([protocol](protocol-v0.1.md) § 4.4). It takes over the token counts reported by the provider only if `completion_tokens` fit the length of the result (at most about one token per byte of the answer plus the reasoning it received); otherwise it writes this upper bound.
+
+Bonuses (§ 6) multiply units; they are local decisions of the node that receives the work and are not signed by the provider.
+
+## 3. Accounts
+
+Every node computes its accounts from its own receipt store:
+
+```
+balance(me, P) = units given to P  −  units received from P   (+ bonuses I granted P)
+```
+
+- *Given:* receipts where I was the provider and P the coordinator. *Received:* receipts where P was the provider and I the coordinator.
+- The account belongs to the **identity** (peer ID), not to the network. A node that takes part in several networks with its own key per network (P2P layer § 9) has separate accounts there; that is intended, so that open and private participation cannot be linked.
+- Old work fades: a unit loses half of its value after `credit.half_life_d` days (default 90), so that a peer cannot live forever on early contributions and the store does not need to keep everything.
+- Receipts are only kept locally (`receipts.jsonl`); accounts are never published.
+
+## 4. Credit limit and admission
+
+When a foreign peer P asks for work, the provider checks, before the resource manager (REM):
+
+```
+admit if  balance(me, P) > −limit(P)
+limit(P) = min(credit.max_units, credit.newcomer_units + credit.growth · given_by(P))
+```
+
+`given_by(P)` is the units P has provided to me (faded as in § 3). A peer that has worked for me may therefore owe me more; a peer that never provided anything has only the newcomer credit.
+
+- **Who is exempt:** own agents, `trusted_peers` and members of a private network (PSK) are never refused because of their account. In membership networks the default is the same; `credit.members: true` subjects members to the limit as well (e.g. large groups).
+- **Refusal:** a refused subtask counts like a busy provider (`ErrBusy` at the coordinator): the coordinator tries another candidate and does not rate the provider as failed. The refusal names the reason (`kredit ausgeschöpft`), but not the balance.
+- **Running work** is not interrupted when a limit is reached during a task; the check applies to the next subtask.
+- **Default values (proposal):** `newcomer_units` 20 (roughly 20 short answers), `growth` 2, `max_units` 2000.
+
+## 5. Newcomers and unchoking
+
+Without help, a new node could never get work done in the open network: it has no credit with anyone, and it can only earn credit if someone gives it tasks.
+
+1. **Newcomer credit** (§ 4) for every unknown peer.
+2. **Unchoking:** at most `credit.unchoke_share` (default 10 %) of the foreign slots go to peers beyond their limit, drawn at random, at most one subtask per peer at a time. Like optimistic unchoking in BitTorrent, this lets new nodes show what they can do.
+3. **Earning by work:** a new node with a model earns credit by serving others; canary tasks and reviews also produce receipts (proof of useful work, concept).
+
+## 6. Rewards
+
+The concept asks for rewards by contribution instead of by volume. They are local multipliers on the units of a receipt, granted by the node that received the work:
+
+| Bonus | When | Factor (proposal) |
+|---|---|---|
+| quality | the result passed an objective check (canary, code check of cooperation § 2.5, `objective` feedback) or was adopted as the final answer | × 1.5 |
+| rarity | the skill was offered by at most two providers known to the coordinator at the time | × 1.5 |
+| verifier | a verifier verdict later confirmed by an objective check (hit or correct `ok`) | × 1.5 |
+| failed check | the result failed an objective check | × 0.5 |
+
+Bonuses never exceed × 2 in total. Because they are local, a provider cannot claim them; it only sees that a node serves it more generously.
+
+**Relays** (P2P layer § 6) do not produce receipts today. Proposal: a relay and the node that used it sign a *relay receipt* with bytes and duration at the end of a circuit; 1 GiB counts as 1 unit. Only for relays in the open network; private networks keep relaying among members without accounting.
+
+## 7. Clearing over third parties (later stage)
+
+Accounts are bilateral. If A works for B, B for C and C for A, every node is in credit with one peer and in debt with another, although each has contributed. Clearing settles such cycles:
+
+1. A node finds a cycle in which every pair trusts each other (each is in the other's `trusted_peers` or in a common membership network) and each owes the next.
+2. Every participant signs a *clearing record* for the smallest debt on the cycle: “A’s debt to B is reduced by x units”, with the IDs of all participants and an expiry.
+3. Only when all signatures are present does each node book the record; otherwise nothing changes.
+
+Strangers are never part of a cycle: clearing transfers trust, and the concept requires that trust come from one's own experience and from peers one trusts. Clearing is optional and comes after the bilateral accounts have been measured.
+
+## 8. Threats
+
+| Threat | Countermeasure |
+|---|---|
+| Free riders (only requesting) | credit limit per peer; beyond it only unchoking |
+| Many new identities (Sybil) to get newcomer credit again and again | newcomer credit small; unchoking only a share of capacity and one subtask per peer; a provider can lower `newcomer_units` to 0 and rely on unchoking only |
+| Fake receipts between two own identities | accounts count only one's own receipts; units with third parties never transfer without clearing among trusting peers |
+| Inflated token counts by the provider | the coordinator signs the receipt and checks plausibility against the length of the result (§ 2) |
+| Coordinator does not sign the receipt to avoid debt | the result goes out before the receipt (protocol § 4.4), so the provider books the work from its own record even without a signature: its account is its own view. Signatures matter only for clearing (§ 7) |
+| Working badly but much (spam answers) | units only for successful work, malus for failed checks, the competence profile chooses others |
+| Linking identities through accounts | accounts stay local and per identity; clearing only among peers that trust each other |
+| Refusal as a covert denial of service | refusals count as busy, not as failures; the coordinator tries others |
+
+## 9. Implementation in stages
+
+1. **Accounts and display:** units, fading, `balance` and `limit` per peer from the receipt store; `GET /api/credit` and the web UI show them. No refusals yet: measuring what accounts would look like in the open network.
+2. **Admission:** credit check before the REM for foreign peers, newcomer credit, unchoking, `credit.*` settings; refusal as busy; plausibility check of receipts at the coordinator.
+3. **Rewards:** quality, rarity and verifier bonuses from the competence profile and the checks; relay receipts.
+4. **Clearing** among trusting peers.
+
+**Gate:** in a simulation with honest nodes, free riders and Sybil identities, the free riders get at most the newcomer and unchoking share and honest nodes do not lose throughput; on hardware with at least three nodes in the open test network, a peer that only requests is limited, and one that also provides is served.
+
+## 10. Open questions
+
+1. **Units:** are tokens a fair measure across models of very different size, or does the account need a factor per model class, despite the claim being unverifiable?
+2. **Newcomer credit and Sybil:** is a small credit per identity acceptable, or should unknown peers get only unchoking, with credit only after work or via a guarantee by a trusted peer (concept)?
+3. **Membership networks:** is no limit among members the right default, or does a large group need limits too?
+4. **Relay receipts:** is a receipt per circuit enough, or does a relay need periodic receipts for long connections?
+5. **Display:** should a user see their balance with foreign peers, and does that invite gaming?
