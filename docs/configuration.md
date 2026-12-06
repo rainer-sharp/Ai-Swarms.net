@@ -11,6 +11,7 @@ The configuration lives in `~/.swarmainet/config.yaml` (create it with `swarmain
 | `resources` | Resource manager: parallel tasks, GPU limits, temperature, RAM reserve (`ram_reserve_gib`, default 16; not for `preloaded` backends), additional VRAM and GPU power of foreign tasks (`vram_budget_gib`, `extra_power_max_w`, default 0 = off; above them, foreign tasks are aborted and similar ones refused for an hour; only measurable with `nvidia-smi`), time windows, GPU minutes, energy (PV surplus, electricity price via Home Assistant) |
 | `tasks` | Default pattern, default privacy class, token limit `max_tokens` (default 8192, applies when a request names none; the provider lowers it to fit the model's `context`), deadlines (`deadline_s`, default 300; `decompose_deadline_s` for the pattern `decompose`, whose planner, subtasks and synthesis run one after another, default 900; `job_deadline_s` for [asynchronous jobs](usage.md#asynchronous-jobs), default 3600), subtasks; `pseudonymize_terms`: own terms (names, projects, customers) that are always replaced for foreign nodes with `reduced` ([usage](usage.md#optional-headers)) |
 | `cooperation` | How the pattern is chosen when a request names none (table below) |
+| `credit` | Mutual credit: accounts per peer from the receipts (table below) |
 
 Secrets do not belong in the file: the Home Assistant token comes from an environment variable (`token_env`), network keys are kept in separate files with permissions 0600.
 
@@ -25,6 +26,17 @@ Secrets do not belong in the file: the Home Assistant token comes from an enviro
 | `canary_newcomer_rate` | `0.2` | The same for agents in the newcomer phase |
 | `canary_timeout_s` | `180` | How long a canary may take in seconds; after that it gives no signal. Models that think long may need more |
 | `targets` | code 0.9, math 0.95, otherwise 0.85 | Targets per category, e.g. `code: { quality: 0.9, cascade_error: 0.05 }`. With `bandit`, controllers keep the success rate at `quality` (by setting a minimum effort) and the error rate of the cheap stage of the cascade at `cascade_error` (default 0.05, by setting the threshold `θ`) ([cooperation](../spec/cooperation.md) § 4.2); `latency_p90_s` is reserved for the latency loop |
+
+## Mutual credit (`credit.…`)
+
+Accounts per peer from the signed receipts ([credit](../spec/credit.md)). For now they are only shown (`GET /api/credit`, web UI); no peer is refused yet.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `half_life_d` | `90` | After this many days, work counts only half; `0`: no fading |
+| `newcomer_units` | `20` | Credit of a peer that has not provided anything yet; one unit is 1000 generated tokens, read tokens count a quarter |
+| `growth` | `2` | Additional credit per unit the peer has provided |
+| `max_units` | `2000` | Highest credit limit |
 
 ## Network keys (`node.…`)
 

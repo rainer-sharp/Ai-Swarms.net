@@ -28,6 +28,20 @@ type Config struct {
 	Resources   Resources   `yaml:"resources"`
 	Tasks       Tasks       `yaml:"tasks"`
 	Cooperation Cooperation `yaml:"cooperation"`
+	Credit      Credit      `yaml:"credit"`
+}
+
+// Credit: gegenseitiger Kredit (spec/credit.md). In Stufe 1 bestimmen die
+// Werte nur, was die Anzeige als Grenze ausweist; abgelehnt wird nichts.
+type Credit struct {
+	// HalfLifeD: nach so vielen Tagen zählt geleistete Arbeit nur noch halb.
+	HalfLifeD float64 `yaml:"half_life_d"`
+	// NewcomerUnits: Kredit eines Peers, der noch nichts geleistet hat.
+	NewcomerUnits float64 `yaml:"newcomer_units"`
+	// Growth: zusätzlicher Kredit je Einheit, die der Peer geleistet hat.
+	Growth float64 `yaml:"growth"`
+	// MaxUnits: höchste Kreditgrenze.
+	MaxUnits float64 `yaml:"max_units"`
 }
 
 // Cooperation steuert die Auswahl des Musters (spec/cooperation.md § 3).
@@ -481,6 +495,7 @@ func Default() Config {
 			MaxSubtasks:        8,
 		},
 		Cooperation: Cooperation{Selection: "rules", Exploration: 0.05, CanaryRate: 0.05, CanaryNewcomerRate: 0.2, CanaryTimeoutS: 180},
+		Credit:      Credit{HalfLifeD: 90, NewcomerUnits: 20, Growth: 2, MaxUnits: 2000},
 	}
 }
 
@@ -616,6 +631,9 @@ func (c Config) Validate() error {
 	}
 	if t := c.Cooperation.CanaryTimeoutS; t < 0 || t > 3600 {
 		return fmt.Errorf("cooperation.canary_timeout_s %d: erlaubt ist 0 bis 3600 (0: Standard 180)", t)
+	}
+	if cr := c.Credit; cr.HalfLifeD < 0 || cr.NewcomerUnits < 0 || cr.Growth < 0 || cr.MaxUnits < 0 {
+		return fmt.Errorf("credit: keine negativen werte (half_life_d 0: kein verblassen)")
 	}
 	if r := c.Cooperation.CanaryNewcomerRate; r < 0 || r > 1 {
 		return fmt.Errorf("cooperation.canary_newcomer_rate %v: erlaubt ist 0 bis 1", r)

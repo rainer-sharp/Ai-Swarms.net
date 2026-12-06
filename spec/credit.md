@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/credit.md)
 
-Status: **draft**, nothing implemented. Makes the incentives of the [concept](../docs/concept.md#trust-incentives-and-sybil-protection) concrete: every node keeps an account per peer and serves foreign peers only as far as they have given something back, without a currency, a global balance or a central authority.
+Status: **draft**, stage 1 implemented (accounts and display, no refusals). Makes the incentives of the [concept](../docs/concept.md#trust-incentives-and-sybil-protection) concrete: every node keeps an account per peer and serves foreign peers only as far as they have given something back, without a currency, a global balance or a central authority.
 
 Today a provider with `accept_public_tasks` serves every foreign peer within its resource limits (slots, time windows, GPU minutes). Whoever only requests and never provides costs the others computing time without limit, and new identities cost nothing ([threat model](threat-model.md): free riders, Sybil). The data for a settlement already exists: since phase 1, every subtask produces a receipt signed by coordinator and provider (`internal/receipt`), and `GET /api/status` shows given and received work per peer.
 
@@ -21,7 +21,7 @@ Today a provider with `accept_public_tasks` serves every foreign peer within its
 | Term | Meaning |
 |---|---|
 | **Unit** | the measure of work in a receipt (§ 2) |
-| **Account** | a node's balance with one peer: units given minus units received (§ 3) |
+| **Account** | a node's balance with one peer: units the peer gave minus units it received (§ 3) |
 | **Credit limit** | how far a peer's balance with me may fall below zero before I refuse further work (§ 4) |
 | **Unchoking** | serving a peer without sufficient credit anyway, for a limited share of capacity (§ 5) |
 | **Clearing** | settling balances along a cycle of peers that trust each other (§ 7) |
@@ -42,10 +42,10 @@ Bonuses (§ 6) multiply units; they are local decisions of the node that receive
 Every node computes its accounts from its own receipt store:
 
 ```
-balance(me, P) = units given to P  −  units received from P   (+ bonuses I granted P)
+balance(me, P) = units received from P  −  units given to P   (+ bonuses I granted P)
 ```
 
-- *Given:* receipts where I was the provider and P the coordinator. *Received:* receipts where P was the provider and I the coordinator.
+- *Given:* receipts where I was the provider and P the coordinator. *Received:* receipts where P was the provider and I the coordinator. A negative balance means that P has received more from me than it gave.
 - The account belongs to the **identity** (peer ID), not to the network. A node that takes part in several networks with its own key per network (P2P layer § 9) has separate accounts there; that is intended, so that open and private participation cannot be linked.
 - Old work fades: a unit loses half of its value after `credit.half_life_d` days (default 90), so that a peer cannot live forever on early contributions and the store does not need to keep everything.
 - Receipts are only kept locally (`receipts.jsonl`); accounts are never published.
@@ -114,7 +114,7 @@ Strangers are never part of a cycle: clearing transfers trust, and the concept r
 
 ## 9. Implementation in stages
 
-1. **Accounts and display:** units, fading, `balance` and `limit` per peer from the receipt store; `GET /api/credit` and the web UI show them. No refusals yet: measuring what accounts would look like in the open network.
+1. ✅ **Accounts and display:** units, fading, `balance` and `limit` per peer from the receipt store, one set of accounts per own identity (network); `GET /api/credit` and the web UI show them, with `exempt` for trusted peers and `over_limit` where stage 2 would refuse. Settings `credit.half_life_d`, `newcomer_units`, `growth`, `max_units`. No refusals yet: measuring what accounts would look like in the open network.
 2. **Admission:** credit check before the REM for foreign peers, newcomer credit, unchoking, `credit.*` settings; refusal as busy; plausibility check of receipts at the coordinator.
 3. **Rewards:** quality, rarity and verifier bonuses from the competence profile and the checks; relay receipts.
 4. **Clearing** among trusting peers.

@@ -52,6 +52,7 @@ func (f *fakeBackend) Ask(_ context.Context, r orchestrator.Request) (*orchestra
 }
 func (f *fakeBackend) StatusJSON() any  { return map[string]string{"ok": "1"} }
 func (f *fakeBackend) ProfileJSON() any { return map[string]string{"profile": "1"} }
+func (f *fakeBackend) CreditJSON() any  { return map[string]string{"credit": "1"} }
 func (f *fakeBackend) Feedback(fb profile.Feedback) error {
 	f.feedback = append(f.feedback, fb)
 	if fb.TaskID != "t1" {

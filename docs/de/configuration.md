@@ -11,6 +11,7 @@ Die Konfiguration liegt in `~/.swarmainet/config.yaml` (anlegen mit `swarmainet 
 | `resources` | Ressourcenmanager: parallele Aufträge, GPU-Grenzen, Temperatur, RAM-Reserve (`ram_reserve_gib`, Standard 16; nicht für Backends mit `preloaded`), zusätzlicher Grafikspeicher und zusätzliche GPU-Leistung durch Fremdaufträge (`vram_budget_gib`, `extra_power_max_w`, Standard 0 = aus; darüber werden Fremdaufträge abgebrochen und ähnliche eine Stunde lang abgelehnt; nur mit `nvidia-smi` messbar), Zeitfenster, GPU-Minuten, Energie (PV-Überschuss, Strompreis über Home Assistant) |
 | `tasks` | Standardmuster, Standard-Freigabeklasse, Token-Grenze `max_tokens` (Standard 8192, gilt, wenn eine Anfrage keine nennt; der Anbieter senkt sie auf den `context` des Modells), Fristen (`deadline_s`, Standard 300; `decompose_deadline_s` für das Muster `decompose`, bei dem Planer, Teilaufgaben und Synthese nacheinander laufen, Standard 900; `job_deadline_s` für [asynchrone Aufträge](usage.md#asynchrone-aufträge), Standard 3600), Teilaufträge; `pseudonymize_terms`: eigene Begriffe (Namen, Projekte, Kunden), die bei `reduced` für fremde Knoten immer ersetzt werden ([Nutzung](usage.md#optionale-header)) |
 | `cooperation` | Wie das Muster gewählt wird, wenn eine Anfrage keines nennt (Tabelle unten) |
+| `credit` | Gegenseitiger Kredit: Konten je Peer aus den Quittungen (Tabelle unten) |
 
 Geheimnisse gehören nicht in die Datei: Der Home-Assistant-Token kommt aus einer Umgebungsvariablen (`token_env`), Netzschlüssel stehen in eigenen Dateien mit Rechten 0600.
 
@@ -25,6 +26,17 @@ Geheimnisse gehören nicht in die Datei: Der Home-Assistant-Token kommt aus eine
 | `canary_newcomer_rate` | `0.2` | Dasselbe für Agenten in der Neulingsphase |
 | `canary_timeout_s` | `180` | Wie lange eine Kanarie in Sekunden dauern darf; danach gibt sie kein Signal. Modelle, die lange nachdenken, brauchen eventuell mehr |
 | `targets` | code 0,9, math 0,95, sonst 0,85 | Sollwerte je Kategorie, z. B. `code: { quality: 0.9, cascade_error: 0.05 }`. Mit `bandit` halten Regler die Erfolgsquote bei `quality` (über einen Mindestaufwand) und die Fehlerquote der günstigen Stufe der Kaskade bei `cascade_error` (Standard 0,05, über die Schwelle `θ`) ([Kooperation](../../spec/de/cooperation.md) § 4.2); `latency_p90_s` ist für den Latenz-Regler vorgesehen |
+
+## Gegenseitiger Kredit (`credit.…`)
+
+Konten je Peer aus den signierten Quittungen ([Kredit](../../spec/de/credit.md)). Vorerst werden sie nur angezeigt (`GET /api/credit`, Weboberfläche); abgelehnt wird noch kein Peer.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `half_life_d` | `90` | Nach so vielen Tagen zählt Arbeit nur noch halb; `0`: kein Verblassen |
+| `newcomer_units` | `20` | Kredit eines Peers, der noch nichts geleistet hat; eine Einheit sind 1000 erzeugte Tokens, gelesene zählen ein Viertel |
+| `growth` | `2` | Zusätzlicher Kredit je Einheit, die der Peer geleistet hat |
+| `max_units` | `2000` | Höchste Kreditgrenze |
 
 ## Netz-Schlüssel (`node.…`)
 

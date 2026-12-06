@@ -44,7 +44,8 @@
   <h2>Adressen dieses Knotens</h2>
   <div id="addrs" class="muted"></div>
 
-  <h2>Quittungen</h2>
+  <h2>Konten (gegenseitiger Kredit)</h2>
+  <p class="muted">Arbeit in Einheiten aus den Quittungen (1000 erzeugte Tokens, gelesene zu einem Viertel), alte Arbeit verblasst. Noch nur Anzeige: Es wird kein Peer abgelehnt.</p>
   <div class="wrap"><table id="ledger"></table></div>
 <p class="muted" style="margin-top:32px">AI-Swarms.net ist freie Software unter der <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL-3.0 oder später</a>, ein Community-Projekt. <a href="https://github.com/rainer-sharp/Ai-Swarms.net">Quellcode</a></p>
 </main>
@@ -74,8 +75,10 @@ async function refresh() {
   document.getElementById('peers').innerHTML = '<tr><th>Peer</th><th>Netz</th><th>vertraut</th><th>Agenten</th><th>Slots</th></tr>' +
     ((s.peers || []).map(p => `<tr><td><code>${esc(shortId(p.peer_id))}</code></td><td>${esc(p.network || '')}${p.via === 'relay' ? ' (Relay)' : ''}</td><td>${p.trusted ? 'ja' : 'nein'}</td><td>${esc((p.agents || []).map(a => a.agent_id + ' (' + a.model_family + ')').join(', ')) || '–'}</td><td>${p.slots_now}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">keine</td></tr>');
   document.getElementById('addrs').innerHTML = (s.networks || []).map(n => (n.addrs || []).map(a => `<div>${esc(n.network_id)}: <code>${esc(a)}</code></div>`).join('')).join('');
-  document.getElementById('ledger').innerHTML = `<tr><th>Peer</th><th>für Peer geleistet</th><th>von Peer erhalten</th></tr>` +
-    (Object.entries(s.ledger || {}).map(([p, v]) => `<tr><td><code>${esc(shortId(p))}</code></td><td>${v.given}</td><td>${v.received}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">noch keine</td></tr>');
+  let c; try { c = await (await fetch('/api/credit')).json(); } catch { return; }
+  const u = x => x.toFixed(1);
+  document.getElementById('ledger').innerHTML = '<tr><th>Peer</th><th>Netz</th><th>Quittungen</th><th>für Peer geleistet</th><th>vom Peer erhalten</th><th>Stand</th><th>Grenze</th><th></th></tr>' +
+    ((c.accounts || []).map(a => `<tr><td><code>${esc(shortId(a.peer))}</code></td><td>${esc(a.network || '')}</td><td>${a.receipts}</td><td>${u(a.given)}</td><td>${u(a.received)}</td><td>${u(a.balance)}</td><td>${a.exempt ? '–' : u(a.limit)}</td><td>${a.exempt ? 'ausgenommen (vertraut)' : a.over_limit ? '<span class="bad">über der Grenze</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">noch keine</td></tr>');
 }
 refresh(); setInterval(refresh, 3000);
 </script>

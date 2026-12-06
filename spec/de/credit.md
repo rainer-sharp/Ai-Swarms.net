@@ -2,7 +2,7 @@
 
 [English](../credit.md) · **Deutsch**
 
-Stand: **Entwurf**, nichts umgesetzt. Macht die Anreize des [Konzepts](../../docs/de/concept.md#vertrauen-anreize-und-sybil-schutz) konkret: Jeder Knoten führt ein Konto je Peer und bedient fremde Peers nur so weit, wie sie etwas zurückgegeben haben, ohne Währung, ohne globalen Kontostand und ohne zentrale Stelle.
+Stand: **Entwurf**, Stufe 1 umgesetzt (Konten und Anzeige, keine Ablehnungen). Macht die Anreize des [Konzepts](../../docs/de/concept.md#vertrauen-anreize-und-sybil-schutz) konkret: Jeder Knoten führt ein Konto je Peer und bedient fremde Peers nur so weit, wie sie etwas zurückgegeben haben, ohne Währung, ohne globalen Kontostand und ohne zentrale Stelle.
 
 Heute bedient ein Anbieter mit `accept_public_tasks` jeden fremden Peer im Rahmen seiner Ressourcengrenzen (Slots, Zeitfenster, GPU-Minuten). Wer nur anfragt und nie anbietet, kostet die anderen unbegrenzt Rechenzeit, und neue Identitäten kosten nichts ([Bedrohungsmodell](threat-model.md): Trittbrettfahrer, Sybil). Die Daten für eine Verrechnung gibt es schon: Seit Phase 1 erzeugt jeder Teilauftrag eine von Koordinator und Anbieter signierte Quittung (`internal/receipt`), und `GET /api/status` zeigt geleistete und empfangene Arbeit je Peer.
 
@@ -21,7 +21,7 @@ Heute bedient ein Anbieter mit `accept_public_tasks` jeden fremden Peer im Rahme
 | Begriff | Bedeutung |
 |---|---|
 | **Einheit** | das Maß für Arbeit in einer Quittung (§ 2) |
-| **Konto** | der Stand eines Knotens mit einem Peer: geleistete minus empfangene Einheiten (§ 3) |
+| **Konto** | der Stand eines Peers bei einem Knoten: vom Peer geleistete minus von ihm empfangene Einheiten (§ 3) |
 | **Kreditgrenze** | wie weit der Stand eines Peers bei mir unter null fallen darf, bevor ich weitere Arbeit ablehne (§ 4) |
 | **Unchoking** | einen Peer ohne ausreichenden Kredit trotzdem bedienen, für einen begrenzten Anteil der Kapazität (§ 5) |
 | **Verrechnung** | Ausgleich von Ständen entlang eines Kreises von Peers, die einander vertrauen (§ 7) |
@@ -42,10 +42,10 @@ Boni (§ 6) vervielfachen Einheiten; sie sind lokale Entscheidungen des Knotens,
 Jeder Knoten berechnet seine Konten aus seinem eigenen Quittungsspeicher:
 
 ```
-stand(ich, P) = an P geleistete Einheiten  −  von P empfangene Einheiten   (+ Boni, die ich P gewährt habe)
+stand(ich, P) = von P empfangene Einheiten  −  an P geleistete Einheiten   (+ Boni, die ich P gewährt habe)
 ```
 
-- *Geleistet:* Quittungen, in denen ich Anbieter und P Koordinator war. *Empfangen:* Quittungen, in denen P Anbieter und ich Koordinator war.
+- *Geleistet:* Quittungen, in denen ich Anbieter und P Koordinator war. *Empfangen:* Quittungen, in denen P Anbieter und ich Koordinator war. Ein negativer Stand heißt, dass P von mir mehr bekommen als gegeben hat.
 - Das Konto gehört zur **Identität** (Peer-ID), nicht zum Netz. Ein Knoten, der mit eigenem Schlüssel je Netz an mehreren Netzen teilnimmt (P2P-Schicht § 9), hat dort getrennte Konten; das ist gewollt, damit sich offene und private Teilnahme nicht verknüpfen lassen.
 - Alte Arbeit verblasst: Eine Einheit verliert nach `credit.half_life_d` Tagen (Standard 90) die Hälfte ihres Werts, damit ein Peer nicht ewig von frühen Beiträgen lebt und der Speicher nicht alles behalten muss.
 - Quittungen liegen nur lokal (`receipts.jsonl`); Konten werden nie veröffentlicht.
@@ -114,7 +114,7 @@ Fremde sind nie Teil eines Kreises: Verrechnung überträgt Vertrauen, und das K
 
 ## 9. Umsetzung in Stufen
 
-1. **Konten und Anzeige:** Einheiten, Verblassen, `stand` und `grenze` je Peer aus dem Quittungsspeicher; `GET /api/credit` und die Weboberfläche zeigen sie. Noch keine Ablehnungen: messen, wie Konten im offenen Netz aussähen.
+1. ✅ **Konten und Anzeige:** Einheiten, Verblassen, `stand` und `grenze` je Peer aus dem Quittungsspeicher, Konten je eigener Identität (Netz); `GET /api/credit` und die Weboberfläche zeigen sie, mit `exempt` für vertraute Peers und `over_limit`, wo Stufe 2 ablehnen würde. Einstellungen `credit.half_life_d`, `newcomer_units`, `growth`, `max_units`. Noch keine Ablehnungen: messen, wie Konten im offenen Netz aussähen.
 2. **Zulassung:** Kreditprüfung vor dem REM für fremde Peers, Neulingskredit, Unchoking, Einstellungen `credit.*`; Ablehnung als ausgelastet; Plausibilitätsprüfung der Quittungen beim Koordinator.
 3. **Belohnungen:** Boni für Qualität, Seltenheit und Prüfer aus Kompetenzprofil und Prüfungen; Relay-Quittungen.
 4. **Verrechnung** unter einander vertrauenden Peers.

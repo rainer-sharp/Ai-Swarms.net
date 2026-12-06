@@ -43,6 +43,8 @@ type Backend interface {
 	// Feedback und ProfileJSON: Kompetenzprofil (spec/cooperation.md § 2, § 8).
 	Feedback(fb profile.Feedback) error
 	ProfileJSON() any
+	// CreditJSON: Konten je Peer aus den Quittungen (spec/credit.md).
+	CreditJSON() any
 }
 
 //go:embed index.html
@@ -136,6 +138,7 @@ func Handler(b Backend) http.Handler {
 		}
 	})
 	mux.HandleFunc("GET /api/profile", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, b.ProfileJSON()) })
+	mux.HandleFunc("GET /api/credit", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, b.CreditJSON()) })
 	return localOnly(mux)
 }
 

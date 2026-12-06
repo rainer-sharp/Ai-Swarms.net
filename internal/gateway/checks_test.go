@@ -41,3 +41,13 @@ func TestChecksBody(t *testing.T) {
 		}
 	}
 }
+
+func TestCreditEndpoint(t *testing.T) {
+	rec := do(Handler(&fakeBackend{}), "GET", "/api/credit", "", "127.0.0.1:5000", "127.0.0.1:7711")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"credit"`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := do(Handler(&fakeBackend{}), "GET", "/api/credit", "", "192.168.1.5:5000", "127.0.0.1:7711"); rec.Code != 403 {
+		t.Fatalf("fremde adresse: %d", rec.Code)
+	}
+}

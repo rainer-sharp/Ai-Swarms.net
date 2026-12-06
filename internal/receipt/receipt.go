@@ -142,6 +142,13 @@ func (s *Store) Add(r Receipt) error {
 	return nil
 }
 
+// All liefert eine Kopie aller gespeicherten Quittungen.
+func (s *Store) All() []Receipt {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Receipt(nil), s.all...)
+}
+
 func (s *Store) Count() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()

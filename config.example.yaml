@@ -128,3 +128,11 @@ cooperation:
   # targets:                        # Sollwerte je Aufgabenkategorie; mit bandit halten Regler sie ein
   #   code: { quality: 0.9, cascade_error: 0.05 }   # cascade_error: Fehlerquote der günstigen Kaskadenstufe
   #   math: { quality: 0.95 }
+
+# Gegenseitiger Kredit (spec/credit.md): Konten je Peer aus den Quittungen.
+# Vorerst nur Anzeige (GET /api/credit, Weboberfläche), es wird nichts abgelehnt.
+credit:
+  half_life_d: 90                   # nach so vielen Tagen zählt Arbeit nur noch halb
+  newcomer_units: 20                # Kredit eines Peers ohne eigene Leistung (1 Einheit = 1000 erzeugte Tokens)
+  growth: 2                         # zusätzlicher Kredit je Einheit, die der Peer geleistet hat
+  max_units: 2000                   # höchste Kreditgrenze
