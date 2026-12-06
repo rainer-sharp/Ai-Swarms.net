@@ -10,11 +10,12 @@ Terms used in the documentation and the specification, grouped by topic. Configu
 |---|---|
 | **Node** | a running `swarmainet` program: gateway, orchestrator, resource manager and one libp2p host per network. It can offer models, use the models of others, or only carry the network (helper node) |
 | **Peer** | another node, seen from one's own node |
-| **Peer ID** | the identity of a node in a network, derived from its Ed25519 key; every network can have a key of its own, so that participations cannot be linked ([P2P layer](../spec/p2p-layer.md) § 9) |
+| **Peer ID** | the identity of a node in a network, derived from its Ed25519 key. Using a different key per network prevents peers from linking those identities by comparing peer IDs ([P2P layer](../spec/p2p-layer.md) § 9) |
 | **Network ID** (`network_id`) | name of a network, e.g. `swarmainet` for the open network, `p-…` for a private one, `m-…` for a membership network; not a secret |
+| **PSK** (pre-shared key) | shared secret that grants access to a private network. Removing one participant requires a new key for the remaining participants ([network types](networks.md)) |
 | **Private network** | own devices or a closed circle with a shared key (**PSK**); every participant is trusted ([network types](networks.md)) |
 | **Membership network** (group network) | a group network with a certificate per node, roles and individual revocation (§ 2; [membership](../spec/membership.md)) |
-| **Open network** | the public network `swarmainet`; strangers only get `public` tasks and only if the provider has enabled `accept_public_tasks` |
+| **Open network** | the public network `swarmainet`. A provider with `accept_public_tasks` enabled may accept `public` tasks and minimised, pseudonymised `reduced` subtasks from untrusted peers ([privacy classes](../spec/privacy-classes.md)) |
 | **Trusted peer** | a peer listed in `trusted_peers`, a participant of the private network, or an admitted `member`/`issuer` of a membership network; may receive `trusted` tasks |
 | **Gateway** | the node's OpenAI-compatible HTTP interface and web UI, only on `127.0.0.1:7711` ([usage](usage.md)) |
 | **Helper node** (`node.helper`) | a node without models that only carries the network: entry point, DHT server, relay; e.g. on a VPS ([P2P layer](../spec/p2p-layer.md) § 6.1) |
@@ -25,6 +26,7 @@ Terms used in the documentation and the specification, grouped by topic. Configu
 | **mDNS** | discovery in the local network without configuration |
 | **Peer cache** | the peers a node was last connected to; the main entry from the second start on |
 | **Invitation** | a link (`swarmainet invite`, `swarmainet join`) with addresses and, if requested, the network key |
+| **Multiaddr** | structured peer address used in invitations and bootstrap lists. It can include an IP address or DNS name, transport, port and peer ID ([P2P layer](../spec/p2p-layer.md) § 2) |
 | **Start node, bootstrap list** | fixed entry addresses with a peer ID |
 | **DNS seed** (`dns_seeds`) | entry addresses in DNS TXT records; for the open network `seed.ai-swarms.net` |
 | **Tracker** | an HTTPS mailbox in which nodes leave their current addresses and find those of others (`swarmainet tracker`) |
@@ -34,12 +36,12 @@ Terms used in the documentation and the specification, grouped by topic. Configu
 
 | Term | Meaning |
 |---|---|
-| **Root key** | the key from which a membership network's ID is derived; kept offline, only appoints or revokes issuers |
+| **Root key** | the key from which a membership network’s ID is derived. It should be kept offline. It appoints and revokes issuers and may issue node certificates directly in small groups ([membership](../spec/membership.md) §§ 2–3) |
 | **Issuer** (`issuer`) | a role that may admit members and helpers |
 | **Member** (`member`) | an admitted node that is trusted and may give and take tasks |
 | **Helper** (`helper`) | a role for nodes that carry the network without being able to read tasks |
 | **Certificate** | a signed statement “peer ID X has role Y in network Z until …” |
-| **Revocation list** | a signed list per issuer with the certificates no longer valid; spreads within seconds |
+| **Revocation list** | a signed list of revoked peer IDs published by an issuer or the root. When all nodes are online, it spreads within seconds ([membership](../spec/membership.md) § 7) |
 
 ## 3. Tasks and protocol
 
@@ -55,15 +57,18 @@ Terms used in the documentation and the specification, grouped by topic. Configu
 | **Model family** | the origin of a model (e.g. `qwen`, `llama`); creator and verifier come from different families |
 | **Strength** (`strength`) | the operator's own estimate of a model from 1 to 10; only the starting point of the competence profile |
 | **Skill** | an entry of the taxonomy, e.g. `general`, `code.python`, `reasoning.math`, `audio.transcribe` |
+| **Modality** | type of input an agent supports, such as text or images. An agent configured with `vision: true` advertises the `image` modality ([protocol](../spec/protocol-v0.1.md) § 4.2) |
 | **Capability** | a signed advertisement of a node's agents, skills and free slots, valid for 5 minutes |
-| **Privacy class** | who may see a task: `local` (own devices only), `trusted` (trusted peers), `reduced` (strangers only a shortened, pseudonymised version), `public` (anyone) ([privacy classes](../spec/privacy-classes.md)) |
-| **Pseudonymisation** | for `reduced`, personal data (e-mail, IBAN, phone, names) is replaced by placeholders before the task leaves the trusted circle |
+| **Privacy class** | who may see a task: `local` (agents on the requesting node only), `trusted` (own and trusted agents), `reduced` (untrusted agents see only a minimised, pseudonymised subtask), `public` (any peer may see it) ([privacy classes](../spec/privacy-classes.md)) |
+| **Minimisation** | for `reduced`, a local or trusted model turns the request into a self-contained task with only the information the untrusted agent needs ([privacy classes](../spec/privacy-classes.md), rule 9) |
+| **Pseudonymisation** | for `reduced`, the coordinator replaces recognised personal data with placeholders before sending a subtask to an untrusted agent and restores the original terms in the answer. Model-based recognition can miss personal data ([privacy classes](../spec/privacy-classes.md), rule 9) |
+| **Tool call** (function calling) | a structured request by a model for the client application to run a tool and return its result. `tools: true` marks a model as supporting tool calls. `allowed_tools` controls which tools models on a network may see ([usage](usage.md#coding-agents-and-tools)) |
 | **Resource manager** (REM) | decides whether the node takes on foreign work: slots, time windows, GPU minutes, energy, temperature, own use first |
 | **Slot** | one subtask that may run on the node at the same time (`max_parallel_jobs`) |
 | **Receipt** | a record of a subtask signed by coordinator and provider: who, what, status, tokens; the basis of the mutual credit ([protocol](../spec/protocol-v0.1.md) § 4.4) |
 | **Job** | an asynchronous task with a job ID that the requester fetches later ([cooperation](../spec/cooperation.md) § 7) |
-| **Lease, epoch** | the coordinator of a job holds a lease that it keeps renewing; if it expires, the substitute coordinator takes over and increases the epoch, so that old subtasks are refused |
-| **Substitute coordinator, checkpoint** | the trusted peer that receives the job's state (checkpoint) and continues it after a failure |
+| **Lease, epoch** | a renewable lease gives the coordinator time to run a job. If it expires and a substitute takes over, the substitute increments the epoch. A provider rejects subtasks from older epochs once it has seen a newer epoch ([cooperation](../spec/cooperation.md) § 7.4) |
+| **Substitute coordinator, checkpoint** | a trusted peer selected on request for a job. It receives a checkpoint containing the task in plain text and, for `decompose`, the plan and completed partial results. After takeover it resumes `decompose` from the checkpoint and restarts other patterns ([cooperation](../spec/cooperation.md) § 7.4) |
 
 ## 4. Roles and patterns
 
@@ -110,10 +115,10 @@ Terms used in the documentation and the specification, grouped by topic. Configu
 | **Mutual credit** | every node keeps an account per peer and serves strangers only as far as they have given something back; no currency, no global balance ([credit](../spec/credit.md)) |
 | **Unit** | the measure of work in a receipt: 1000 generated tokens, read tokens count a quarter; failed work counts zero |
 | **Account, balance** | units received from a peer minus units given to it; negative means the peer has taken more than it gave |
-| **Fading** (`half_life_d`) | old work loses half its value after 90 days |
-| **Credit limit** | how far a peer's balance may fall below zero: newcomer credit plus twice what the peer has given (`growth`), at most `max_units` |
-| **Newcomer credit** (`newcomer_units`) | the small credit every unknown peer gets (20 units) |
-| **Unchoking** | a small share of the foreign slots for peers beyond their limit, so that newcomers can show what they can do |
+| **Fading** (`half_life_d`) | old work loses half its value after the configured number of days (default: 90) |
+| **Credit limit** | how far a peer’s balance may fall below zero: newcomer credit plus the work the peer has contributed, multiplied by `growth` (default: 2), capped at `max_units` |
+| **Newcomer credit** (`newcomer_units`) | the head start of a peer that has contributed work: its limit lies this much above its contribution multiplied by `growth` (default: 20 units). A peer that has not contributed anything yet gets work only via unchoking |
+| **Unchoking** | a time budget (default 10 % of the slot time) shared by all peers that have contributed nothing yet or are beyond their limit, so that newcomers can show what they can do and new identities gain nothing |
 | **Exempt** | peers the credit limit never applies to: trusted peers, private networks, members (unless `credit.members`) |
 | **Clearing** | settling debts along a cycle of peers that trust each other (later stage) |
 
@@ -122,4 +127,4 @@ Terms used in the documentation and the specification, grouped by topic. Configu
 | Term | Meaning |
 |---|---|
 | **Free rider** | a node that only requests and never provides |
-| **Sybil** | an attacker who creates many identities, e.g. to get newcomer credit again and again ([threat model](../spec/threat-model.md)) |
+| **Sybil** | an attacker who creates many identities, e.g. to be treated as a newcomer again and again ([threat model](../spec/threat-model.md)) |

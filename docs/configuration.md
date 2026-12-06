@@ -29,16 +29,16 @@ Secrets do not belong in the file: the Home Assistant token comes from an enviro
 
 ## Mutual credit (`credit.…`)
 
-Accounts per peer from the signed receipts ([credit](../spec/credit.md)), shown at `GET /api/credit` and in the web UI. A foreign peer whose balance has fallen to its credit limit gets work only via unchoking; the subtask is refused with `kredit ausgeschöpft` (“credit exhausted”), which its coordinator treats like a busy provider. Trusted peers, participants of a private network and members of a membership network are never refused.
+Accounts per peer from the signed receipts ([credit](../spec/credit.md)), shown at `GET /api/credit` and in the web UI. A foreign peer that has not provided anything to this node yet, or whose balance has fallen to its credit limit, gets work only via unchoking; the subtask is refused with `kredit ausgeschöpft` (“credit exhausted”), which its coordinator treats like a busy provider. Trusted peers, participants of a private network and members of a membership network are never refused.
 
 | Key | Default | Meaning |
 |---|---|---|
 | `enforce` | `true` | Apply the credit limit; `false`: only show the accounts |
 | `half_life_d` | `90` | After this many days, work counts only half; `0`: no fading |
-| `newcomer_units` | `20` | Credit of a peer that has not provided anything yet; one unit is 1000 generated tokens, read tokens count a quarter |
+| `newcomer_units` | `20` | Head start of a peer that has provided something: its limit is this much above twice its contribution; one unit is 1000 generated tokens, read tokens count a quarter |
 | `growth` | `2` | Additional credit per unit the peer has provided |
 | `max_units` | `2000` | Highest credit limit |
-| `unchoke_share` | `0.1` | Share of the foreign slots (`resources.hardware.max_parallel_jobs`, rounded up, so at least one) for peers beyond their limit, one subtask per peer at a time; `0`: no unchoking |
+| `unchoke_share` | `0.1` | Share of the slot time (`resources.hardware.max_parallel_jobs`) that peers which have not provided anything yet and peers beyond their limit share; at the same time at most this share of the slots (rounded up, at least one), one subtask per peer; `0`: such peers get no work |
 | `members` | `false` | Also apply the limit to members of a membership network (large groups) |
 
 ## Network keys (`node.…`)

@@ -33,10 +33,12 @@ func (n *Node) CreditJSON() any {
 			accounts = append(accounts, a)
 		}
 	}
-	unchoke := 0
+	out := map[string]any{"stage": 2, "enforced": n.Cfg.Credit.Enforce, "params": n.credit.Params(),
+		"unchoke_share": n.Cfg.Credit.UnchokeShare, "accounts": accounts}
 	if n.creditGate != nil {
-		unchoke = n.creditGate.UnchokeSlots
+		// Zeitbudget für Fremde und Peers jenseits ihrer Grenze, in Slot-Sekunden.
+		b, c := n.creditGate.Budget()
+		out["unchoke_budget_s"], out["unchoke_budget_max_s"] = b, c
 	}
-	return map[string]any{"stage": 2, "enforced": n.Cfg.Credit.Enforce, "params": n.credit.Params(),
-		"unchoke_slots": unchoke, "accounts": accounts}
+	return out
 }

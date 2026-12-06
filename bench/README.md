@@ -21,6 +21,7 @@ Tasks and run plans for the benchmark from [`spec/benchmark.md`](../spec/benchma
 | `results-canary.jsonl`, `results-canary-tasks.jsonl`, `report-canary.md`, `scripts/canary_hw.py` | Canary tasks on hardware (2 Dec 2026): Qwen3.8 Flash solved 14/14 canaries and 37/37 real word problems, the small models mostly failed both; a weak verifier stayed without influence |
 | `results-code-canary.jsonl`, `results-code-canary-tasks.jsonl`, `report-code-canary.md`, `scripts/canary_hw.py --code` | Code canaries on hardware (4 Dec 2026): Inkling-2-Mini and qwen3.8 solved 10/10 code canaries, llama3.1:8b and gemma3:4b 5/10; gemma3:4b fails at calculating but writes simple code |
 | `results-checks.jsonl`, `report-checks.md`, `scripts/checks_hw.py` | Code checks in tasks on hardware (6 Dec 2026): Inkling-2-Mini passed all 43 checked steps, gemma3:4b 15/18, llama3.1:8b 11/16; casting moved to Inkling, the small verifiers raised 7 false alarms and missed the one wrong draft |
+| `results-credit-sim.jsonl`, `report-credit-sim.md` | Simulation of the mutual credit (6 Dec 2026): free riders and a Sybil attacker get 10 % of the capacity instead of up to 77 %, honest nodes keep 99.99–100 % of their requests; the first version of the admission failed and was revised |
 | `tasks-mix-images-draft.jsonl`, `plan-mix-images.yaml` | Draft for coverage: 6 mixed tasks with a generated image each, created by `scripts/make_tasks_mix_images.py` |
 
 ## Procedure

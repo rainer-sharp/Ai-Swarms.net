@@ -29,16 +29,16 @@ Geheimnisse gehören nicht in die Datei: Der Home-Assistant-Token kommt aus eine
 
 ## Gegenseitiger Kredit (`credit.…`)
 
-Konten je Peer aus den signierten Quittungen ([Kredit](../../spec/de/credit.md)), angezeigt unter `GET /api/credit` und in der Weboberfläche. Ein fremder Peer, dessen Stand bis an seine Kreditgrenze gefallen ist, bekommt nur noch über Unchoking Arbeit; der Teilauftrag wird mit `kredit ausgeschöpft` abgelehnt, was sein Koordinator wie einen ausgelasteten Anbieter behandelt. Vertraute Peers, Teilnehmer eines privaten Netzes und Mitglieder eines Mitgliedsnetzes werden nie abgelehnt.
+Konten je Peer aus den signierten Quittungen ([Kredit](../../spec/de/credit.md)), angezeigt unter `GET /api/credit` und in der Weboberfläche. Ein fremder Peer, der für diesen Knoten noch nichts geleistet hat oder dessen Stand bis an seine Kreditgrenze gefallen ist, bekommt nur über Unchoking Arbeit; der Teilauftrag wird mit `kredit ausgeschöpft` abgelehnt, was sein Koordinator wie einen ausgelasteten Anbieter behandelt. Vertraute Peers, Teilnehmer eines privaten Netzes und Mitglieder eines Mitgliedsnetzes werden nie abgelehnt.
 
 | Schlüssel | Standard | Bedeutung |
 |---|---|---|
 | `enforce` | `true` | Kreditgrenze anwenden; `false`: Konten nur anzeigen |
 | `half_life_d` | `90` | Nach so vielen Tagen zählt Arbeit nur noch halb; `0`: kein Verblassen |
-| `newcomer_units` | `20` | Kredit eines Peers, der noch nichts geleistet hat; eine Einheit sind 1000 erzeugte Tokens, gelesene zählen ein Viertel |
+| `newcomer_units` | `20` | Vorschuss eines Peers, der etwas geleistet hat: seine Grenze liegt so viel über dem Doppelten seiner Leistung; eine Einheit sind 1000 erzeugte Tokens, gelesene zählen ein Viertel |
 | `growth` | `2` | Zusätzlicher Kredit je Einheit, die der Peer geleistet hat |
 | `max_units` | `2000` | Höchste Kreditgrenze |
-| `unchoke_share` | `0.1` | Anteil der fremden Slots (`resources.hardware.max_parallel_jobs`, aufgerundet, also mindestens einer) für Peers jenseits ihrer Grenze, je Peer ein Teilauftrag zugleich; `0`: kein Unchoking |
+| `unchoke_share` | `0.1` | Anteil der Slot-Zeit (`resources.hardware.max_parallel_jobs`), den sich Peers, die noch nichts geleistet haben, und Peers jenseits ihrer Grenze teilen; zugleich höchstens dieser Anteil der Slots (aufgerundet, mindestens einer), je Peer ein Teilauftrag; `0`: solche Peers bekommen keine Arbeit |
 | `members` | `false` | Die Grenze auch für Mitglieder eines Mitgliedsnetzes anwenden (große Gruppen) |
 
 ## Netz-Schlüssel (`node.…`)

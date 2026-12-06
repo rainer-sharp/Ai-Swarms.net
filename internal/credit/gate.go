@@ -7,54 +7,95 @@ import (
 	"encoding/json"
 	"math"
 	"sync"
+	"time"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 )
 
 // Gate: Zulassung fremder Teilaufträge nach Kredit (spec/credit.md § 4,
 // § 5). Ausgenommene Peers prüft der Aufrufer vorher selbst.
+//
+// Peers, die für diesen Knoten noch nichts geleistet haben, und Peers
+// jenseits ihrer Grenze teilen sich ein Zeitbudget: im Mittel höchstens
+// Share der Slot-Zeit, zugleich höchstens Share der Slots (aufgerundet) und
+// je Peer ein Teilauftrag (Unchoking). So bekommen alle
+// Fremden zusammen einen festen Anteil, gleich wie viele Identitäten sie
+// anlegen (Simulation: bench/report-credit-sim.md).
 type Gate struct {
 	L *Ledger
-	// UnchokeSlots: so viele Teilaufträge von Peers jenseits ihrer Grenze
-	// dürfen zugleich laufen, je Peer höchstens einer.
-	UnchokeSlots int
+	// Share: Anteil der Slot-Zeit für Fremde und Peers jenseits ihrer
+	// Grenze (credit.unchoke_share); 0: keiner.
+	Share float64
+	// Slots: fremde Slots des Knotens (resources.hardware.max_parallel_jobs).
+	Slots int
 
 	mu       sync.Mutex
+	budget   float64 // angesparte Slot-Sekunden
+	filled   time.Time
 	unchoked map[string]bool
 }
 
-// UnchokeSlots: Anteil share an slots fremden Slots, aufgerundet, damit auch
-// ein Knoten mit wenigen Slots Neulinge zeigen lässt, was sie können; 0
-// schaltet Unchoking ab.
-func UnchokeSlots(share float64, slots int) int {
-	if share <= 0 || slots <= 0 {
-		return 0
+// budgetWindow: Das Budget spart höchstens so viel Zeit an, wie in diesem
+// Zeitraum zufließt.
+const budgetWindow = 10 * time.Minute
+
+// Budget: angesparte Slot-Sekunden und Höchststand.
+func (g *Gate) Budget() (budget, capacity float64) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.refillLocked()
+	return g.budget, g.capLocked()
+}
+
+// concurrentLocked: höchstens so viele Teilaufträge laufen zugleich über
+// das Budget, damit Fremde nicht alle Slots auf einmal belegen.
+func (g *Gate) concurrentLocked() int {
+	return max(1, int(math.Ceil(g.Share*float64(g.Slots))))
+}
+
+func (g *Gate) capLocked() float64 {
+	return g.Share * float64(g.Slots) * budgetWindow.Seconds()
+}
+
+func (g *Gate) refillLocked() {
+	now := g.L.now()
+	if g.filled.IsZero() {
+		g.budget, g.filled = g.capLocked(), now
+		return
 	}
-	return int(math.Ceil(share * float64(slots)))
+	if d := now.Sub(g.filled); d > 0 {
+		g.budget = min(g.capLocked(), g.budget+d.Seconds()*g.Share*float64(g.Slots))
+		g.filled = now
+	}
 }
 
 // Admit prüft einen Teilauftrag von peer an die eigene Identität self. Bei
 // ok muss der Aufrufer release aufrufen, wenn der Teilauftrag endet;
-// unchoked sagt, dass er nur über Unchoking zugelassen wurde.
+// unchoked sagt, dass er über das Budget zugelassen wurde, dem release dann
+// die Laufzeit abbucht.
 func (g *Gate) Admit(self, peer string) (release func(), unchoked, ok bool) {
-	if !g.L.Account(self, peer).OverLimit {
+	if a := g.L.Account(self, peer); a.Received > 0 && !a.OverLimit {
 		return func() {}, false, true
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	g.refillLocked()
 	if g.unchoked == nil {
 		g.unchoked = map[string]bool{}
 	}
-	if g.unchoked[peer] || len(g.unchoked) >= g.UnchokeSlots {
+	if g.budget <= 0 || g.unchoked[peer] || len(g.unchoked) >= g.concurrentLocked() {
 		return nil, false, false
 	}
 	g.unchoked[peer] = true
+	start := g.L.now()
 	var once sync.Once
 	return func() {
 		once.Do(func() {
 			g.mu.Lock()
+			defer g.mu.Unlock()
 			delete(g.unchoked, peer)
-			g.mu.Unlock()
+			g.refillLocked()
+			g.budget -= g.L.now().Sub(start).Seconds()
 		})
 	}, true, true
 }

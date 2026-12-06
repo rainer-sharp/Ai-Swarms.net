@@ -78,10 +78,10 @@ async function refresh() {
   let c; try { c = await (await fetch('/api/credit')).json(); } catch { return; }
   const u = x => x.toFixed(1);
   document.getElementById('credit-mode').textContent = c.enforced
-    ? `Fremde Peers über der Grenze bekommen nur noch über Unchoking Arbeit (${c.unchoke_slots} ${c.unchoke_slots === 1 ? 'Slot' : 'Slots'}).`
+    ? `Peers, die noch nichts geleistet haben, und Peers über der Grenze teilen sich ${Math.round(100 * c.unchoke_share)} % der Slot-Zeit (Unchoking; Budget ${Math.round(c.unchoke_budget_s || 0)} von ${Math.round(c.unchoke_budget_max_s || 0)} Slot-Sekunden).`
     : 'Nur Anzeige (credit.enforce: false): Es wird kein Peer abgelehnt.';
   document.getElementById('ledger').innerHTML = '<tr><th>Peer</th><th>Netz</th><th>Quittungen</th><th>für Peer geleistet</th><th>vom Peer erhalten</th><th>Stand</th><th>Grenze</th><th></th></tr>' +
-    ((c.accounts || []).map(a => `<tr><td><code>${esc(shortId(a.peer))}</code></td><td>${esc(a.network || '')}</td><td>${a.receipts}</td><td>${u(a.given)}</td><td>${u(a.received)}</td><td>${u(a.balance)}</td><td>${a.exempt ? '–' : u(a.limit)}</td><td>${a.exempt ? 'ausgenommen (vertraut)' : a.over_limit ? (c.enforced ? '<span class="bad">über der Grenze, nur Unchoking</span>' : '<span class="bad">über der Grenze</span>') : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">noch keine</td></tr>');
+    ((c.accounts || []).map(a => `<tr><td><code>${esc(shortId(a.peer))}</code></td><td>${esc(a.network || '')}</td><td>${a.receipts}</td><td>${u(a.given)}</td><td>${u(a.received)}</td><td>${u(a.balance)}</td><td>${a.exempt ? '–' : u(a.limit)}</td><td>${a.exempt ? 'ausgenommen (vertraut)' : a.over_limit ? (c.enforced ? '<span class="bad">über der Grenze, nur Unchoking</span>' : '<span class="bad">über der Grenze</span>') : c.enforced && a.received === 0 ? 'noch nichts geleistet, nur Unchoking' : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">noch keine</td></tr>');
 }
 refresh(); setInterval(refresh, 3000);
 </script>

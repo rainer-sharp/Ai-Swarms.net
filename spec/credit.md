@@ -23,7 +23,7 @@ Today a provider with `accept_public_tasks` serves every foreign peer within its
 | **Unit** | the measure of work in a receipt (§ 2) |
 | **Account** | a node's balance with one peer: units the peer gave minus units it received (§ 3) |
 | **Credit limit** | how far a peer's balance with me may fall below zero before I refuse further work (§ 4) |
-| **Unchoking** | serving a peer without sufficient credit anyway, for a limited share of capacity (§ 5) |
+| **Unchoking** | serving peers without credit (strangers and peers beyond their limit) anyway, from a shared time budget (§ 5) |
 | **Clearing** | settling balances along a cycle of peers that trust each other (§ 7) |
 
 ## 2. Units
@@ -55,11 +55,12 @@ balance(me, P) = units received from P  −  units given to P   (+ bonuses I gra
 When a foreign peer P asks for work, the provider checks, before the resource manager (REM):
 
 ```
-admit if  balance(me, P) > −limit(P)
+admit if  given_by(P) > 0  and  balance(me, P) > −limit(P)
+otherwise only via unchoking (§ 5)
 limit(P) = min(credit.max_units, credit.newcomer_units + credit.growth · given_by(P))
 ```
 
-`given_by(P)` is the units P has provided to me (faded as in § 3). A peer that has worked for me may therefore owe me more; a peer that never provided anything has only the newcomer credit.
+`given_by(P)` is the units P has provided to me (faded as in § 3). A peer that has worked for me may therefore owe me more; the newcomer credit is its head start beyond that. A peer that has never provided anything to me gets work only via unchoking, however many identities it has.
 
 - **Who is exempt:** own agents, `trusted_peers` and members of a private network (PSK) are never refused because of their account. In membership networks the default is the same; `credit.members: true` subjects members to the limit as well (e.g. large groups).
 - **Refusal:** a refused subtask counts like a busy provider (`ErrBusy` at the coordinator): the coordinator tries another candidate and does not rate the provider as failed. The refusal names the reason (`kredit ausgeschöpft`), but not the balance.
@@ -70,8 +71,8 @@ limit(P) = min(credit.max_units, credit.newcomer_units + credit.growth · given_
 
 Without help, a new node could never get work done in the open network: it has no credit with anyone, and it can only earn credit if someone gives it tasks.
 
-1. **Newcomer credit** (§ 4) for every unknown peer.
-2. **Unchoking:** at most `credit.unchoke_share` (default 10 %, rounded up, so at least one slot) of the foreign slots go to peers beyond their limit, in order of arrival, at most one subtask per peer at a time. Like optimistic unchoking in BitTorrent, this lets new nodes show what they can do.
+1. **Unchoking:** peers that have not provided anything to me yet and peers beyond their limit share a time budget: on average at most `credit.unchoke_share` (default 10 %) of the slot time, at the same time at most that share of the slots (rounded up, at least one), at most one subtask per peer at a time, in order of arrival. The budget refills continuously and saves up for at most 10 minutes; a subtask is charged with its running time when it ends. All strangers together thus get a fixed share, however many identities they create ([simulation](../bench/report-credit-sim.md)). Like optimistic unchoking in BitTorrent, this lets new nodes show what they can do.
+2. **Newcomer credit** (§ 4): once a peer has provided something, its limit starts at `newcomer_units` above twice its contribution.
 3. **Earning by work:** a new node with a model earns credit by serving others; canary tasks and reviews also produce receipts (proof of useful work, concept).
 
 ## 6. Rewards
@@ -104,7 +105,7 @@ Strangers are never part of a cycle: clearing transfers trust, and the concept r
 | Threat | Countermeasure |
 |---|---|
 | Free riders (only requesting) | credit limit per peer; beyond it only unchoking |
-| Many new identities (Sybil) to get newcomer credit again and again | newcomer credit small; unchoking only a share of capacity and one subtask per peer; a provider can lower `newcomer_units` to 0 and rely on unchoking only |
+| Many new identities (Sybil) to get newcomer credit again and again | peers that have provided nothing share one time budget (unchoking), so new identities gain nothing; in the simulation a Sybil attacker with a new identity per request got 10 % of the capacity instead of 64 % |
 | Fake receipts between two own identities | accounts count only one's own receipts; units with third parties never transfer without clearing among trusting peers |
 | Inflated token counts by the provider | the coordinator signs the receipt and caps the counts at `max_tokens` and the size of the subtask (§ 2) |
 | Coordinator does not sign the receipt to avoid debt | the result goes out before the receipt (protocol § 4.4), so the provider books the work from its own record even without a signature: its account is its own view. Signatures matter only for clearing (§ 7) |
@@ -115,16 +116,16 @@ Strangers are never part of a cycle: clearing transfers trust, and the concept r
 ## 9. Implementation in stages
 
 1. ✅ **Accounts and display:** units, fading, `balance` and `limit` per peer from the receipt store, one set of accounts per own identity (network); `GET /api/credit` and the web UI show them, with `exempt` for trusted peers and `over_limit` for peers beyond their limit. Settings `credit.half_life_d`, `newcomer_units`, `growth`, `max_units`. No refusals yet: measuring what accounts would look like in the open network.
-2. ✅ **Admission:** credit check before the REM for foreign peers (`internal/credit`, accounts kept up to date with every receipt), newcomer credit, unchoking; refusal `kredit ausgeschöpft`, which the coordinator treats as busy; token counts capped at the coordinator (§ 2). Settings `credit.enforce` (default on), `unchoke_share`, `members`.
+2. ✅ **Admission:** credit check before the REM for foreign peers (`internal/credit`, accounts kept up to date with every receipt), unchoking as a time budget shared by strangers and peers beyond their limit (revised after the simulation, § 5); refusal `kredit ausgeschöpft`, which the coordinator treats as busy; token counts capped at the coordinator (§ 2). Settings `credit.enforce` (default on), `unchoke_share`, `members`.
 3. **Rewards:** quality, rarity and verifier bonuses from the competence profile and the checks; relay receipts.
 4. **Clearing** among trusting peers.
 
-**Gate:** in a simulation with honest nodes, free riders and Sybil identities, the free riders get at most the newcomer and unchoking share and honest nodes do not lose throughput; on hardware with at least three nodes in the open test network, a peer that only requests is limited, and one that also provides is served.
+**Gate:** in a simulation with honest nodes, free riders and Sybil identities, free riders and Sybil identities get at most `unchoke_share` of the capacity (plus the initial budget) and honest nodes get at most 2 percentage points fewer of their requests answered than without attackers (✅ [simulation](../bench/report-credit-sim.md)); on hardware with at least three nodes in the open test network, a peer that only requests is limited, and one that also provides is served.
 
 ## 10. Questions (all decided)
 
 1. ~~**Units**~~ – *decided:* no factor per model class. The coordinator cannot check which model answered, so a factor would reward claiming a large model. Quality pays off through the competence profile and the quality bonus (§ 6), not through the token count.
-2. ~~**Newcomer credit and Sybil**~~ – *decided:* every unknown peer gets a small newcomer credit (`newcomer_units`, default 20) in addition to unchoking. New identities get only this small amount each; a provider that wants less sets `newcomer_units` lower, down to 0 (unchoking only). A guarantee by a trusted peer may come later.
+2. ~~**Newcomer credit and Sybil**~~ – *decided, revised after the simulation:* the first decision gave every unknown peer a newcomer credit of its own; in the simulation that did not limit a Sybil attacker at all. Unknown peers now share the unchoking budget (§ 5); the newcomer credit is the head start of peers that have provided something. A guarantee by a trusted peer may come later.
 3. ~~**Membership networks**~~ – *decided:* no limit among members by default; `credit.members: true` subjects members to the limit (large groups). The setting comes with stage 2.
 4. ~~**Relay receipts**~~ – *decided:* one receipt at the end of a circuit, and for long circuits additionally a periodic one (about every 15 minutes or 256 MiB), so that a relay does not lose all its work when a long connection breaks. Comes with stage 3.
 5. ~~**Display**~~ – *decided:* a user sees their own accounts, as in stage 1, only via localhost (`GET /api/credit`, web UI). This hardly invites gaming: accounts stay local, and a refusal does not name the balance.

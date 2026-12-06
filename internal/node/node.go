@@ -127,8 +127,7 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 	store.Subscribe(n.credit.Add)
 	if cfg.Credit.Enforce {
 		// Ein Gate für alle Netze: sie teilen sich die Slots.
-		n.creditGate = &credit.Gate{L: n.credit,
-			UnchokeSlots: credit.UnchokeSlots(cfg.Credit.UnchokeShare, cfg.Resources.Hardware.MaxParallelJobs)}
+		n.creditGate = &credit.Gate{L: n.credit, Share: cfg.Credit.UnchokeShare, Slots: cfg.Resources.Hardware.MaxParallelJobs}
 	}
 	n.jobCtx, n.jobStop = context.WithCancel(context.Background())
 	n.held = map[string]*heldLease{}

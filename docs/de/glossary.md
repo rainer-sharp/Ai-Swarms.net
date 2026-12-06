@@ -10,11 +10,12 @@ Begriffe aus Dokumentation und Spezifikation, nach Themen geordnet. Konfiguratio
 |---|---|
 | **Knoten** (node) | ein laufendes `swarmainet`-Programm: Gateway, Orchestrator, Ressourcenmanager und je Netz ein libp2p-Host. Er kann Modelle anbieten, Modelle anderer nutzen oder nur das Netz tragen (Helferknoten) |
 | **Peer** | ein anderer Knoten, vom eigenen aus gesehen |
-| **Peer-ID** | die Identität eines Knotens in einem Netz, abgeleitet aus seinem Ed25519-Schlüssel; jedes Netz kann einen eigenen Schlüssel haben, damit sich Teilnahmen nicht verknüpfen lassen ([P2P-Schicht](../../spec/de/p2p-layer.md) § 9) |
+| **Peer-ID** | die aus dem Ed25519-Schlüssel abgeleitete Identität eines Knotens. Mit einem eigenen Schlüssel je Netz können Peers die Identitäten nicht durch einen Vergleich der Peer-IDs verknüpfen ([P2P-Schicht](../../spec/de/p2p-layer.md) § 9) |
 | **Netz-ID** (`network_id`) | Name eines Netzes, z. B. `swarmainet` für das offene Netz, `p-…` für ein privates, `m-…` für ein Mitgliedsnetz; kein Geheimnis |
+| **PSK** (*Pre-Shared Key*) | gemeinsamer geheimer Schlüssel für den Zugang zu einem privaten Netz. Um einen Teilnehmer auszuschließen, brauchen die übrigen Teilnehmer einen neuen Schlüssel ([Netzarten](networks.md)) |
 | **Privates Netz** | eigene Geräte oder ein geschlossener Kreis mit gemeinsamem Schlüssel (**PSK**); jeder Teilnehmer ist vertraut ([Netzarten](networks.md)) |
 | **Mitgliedsnetz** (Gruppennetz) | ein Gruppennetz mit Zertifikat je Knoten, Rollen und Widerruf einzelner (§ 2; [Mitgliedsnetze](../../spec/de/membership.md)) |
-| **Offenes Netz** | das öffentliche Netz `swarmainet`; Fremde bekommen nur `public`-Aufträge und nur, wenn der Anbieter `accept_public_tasks` eingeschaltet hat |
+| **Offenes Netz** | das öffentliche Netz `swarmainet`. Mit aktiviertem `accept_public_tasks` kann ein Anbieter von fremden Peers `public`-Aufträge und minimierte, pseudonymisierte `reduced`-Teilaufträge annehmen ([Freigabeklassen](../../spec/de/privacy-classes.md)) |
 | **Vertrauter Peer** | ein Peer aus `trusted_peers`, ein Teilnehmer des privaten Netzes oder ein zugelassenes `member`/`issuer` eines Mitgliedsnetzes; darf `trusted`-Aufträge bekommen |
 | **Gateway** | die OpenAI-kompatible HTTP-Schnittstelle und Weboberfläche des Knotens, nur auf `127.0.0.1:7711` ([Nutzung](usage.md)) |
 | **Helferknoten** (`node.helper`) | ein Knoten ohne Modelle, der nur das Netz trägt: Einstieg, DHT-Server, Relay; z. B. auf einem VPS ([P2P-Schicht](../../spec/de/p2p-layer.md) § 6.1) |
@@ -25,6 +26,7 @@ Begriffe aus Dokumentation und Spezifikation, nach Themen geordnet. Konfiguratio
 | **mDNS** | Erkennung im lokalen Netz ohne Konfiguration |
 | **Peer-Cache** | die Peers, mit denen ein Knoten zuletzt verbunden war; ab dem zweiten Start der wichtigste Einstieg |
 | **Einladung** | ein Link (`swarmainet invite`, `swarmainet join`) mit Adressen und auf Wunsch dem Netzschlüssel |
+| **Multiaddr** | strukturiertes Adressformat für Peers in Einladungen und Bootstrap-Listen. Eine Multiaddr kann IP-Adresse oder DNS-Namen, Transportprotokoll, Port und Peer-ID enthalten ([P2P-Schicht](../../spec/de/p2p-layer.md) § 2) |
 | **Startknoten, Bootstrap-Liste** | feste Einstiegsadressen mit Peer-ID |
 | **DNS-Seed** (`dns_seeds`) | Einstiegsadressen in DNS-TXT-Einträgen; für das offene Netz `seed.ai-swarms.net` |
 | **Tracker** | ein HTTPS-Adressbriefkasten, in dem Knoten ihre aktuellen Adressen hinterlegen und die anderer finden (`swarmainet tracker`) |
@@ -34,12 +36,12 @@ Begriffe aus Dokumentation und Spezifikation, nach Themen geordnet. Konfiguratio
 
 | Begriff | Bedeutung |
 |---|---|
-| **Wurzelschlüssel** | der Schlüssel, aus dem die ID eines Mitgliedsnetzes abgeleitet ist; offline verwahrt, ernennt oder widerruft nur Aussteller |
+| **Wurzelschlüssel** | der Schlüssel, aus dem die ID eines Mitgliedsnetzes abgeleitet wird. Er soll offline bleiben. Mit ihm lassen sich Aussteller ernennen und widerrufen. Kleine Gruppen können damit Knotenzertifikate direkt ausstellen ([Mitgliedsnetze](../../spec/de/membership.md) §§ 2–3) |
 | **Aussteller** (`issuer`) | Rolle, die Mitglieder und Helfer zulassen darf |
 | **Mitglied** (`member`) | ein zugelassener Knoten, der vertraut ist und Aufträge geben und annehmen darf |
 | **Helfer** (`helper`) | Rolle für Knoten, die das Netz tragen, ohne Aufträge lesen zu können |
 | **Zertifikat** | eine signierte Aussage „Peer-ID X hat Rolle Y in Netz Z bis …“ |
-| **Sperrliste** | eine signierte Liste je Aussteller mit den nicht mehr gültigen Zertifikaten; verbreitet sich in Sekunden |
+| **Sperrliste** | eine vom Aussteller oder von der Wurzel signierte Liste gesperrter Peer-IDs. Sind alle Knoten online, verbreitet sie sich in Sekunden ([Mitgliedsnetze](../../spec/de/membership.md) § 7) |
 
 ## 3. Aufträge und Protokoll
 
@@ -55,15 +57,18 @@ Begriffe aus Dokumentation und Spezifikation, nach Themen geordnet. Konfiguratio
 | **Modellfamilie** | die Herkunft eines Modells (z. B. `qwen`, `llama`); Ersteller und Prüfer kommen aus verschiedenen Familien |
 | **Stärke** (`strength`) | die eigene Einschätzung eines Modells durch den Betreiber von 1 bis 10; nur der Startpunkt des Kompetenzprofils |
 | **Fähigkeit** (skill) | ein Eintrag der Taxonomie, z. B. `general`, `code.python`, `reasoning.math`, `audio.transcribe` |
+| **Modalität** (modality) | Art der Eingabe, die ein Agent verarbeiten kann, etwa Text oder Bilder. Ein Agent mit `vision: true` meldet die Modalität `image` ([Protokoll](../../spec/de/protocol-v0.1.md) § 4.2) |
 | **Fähigkeitsanzeige** (capability) | eine signierte Anzeige der Agenten, Fähigkeiten und freien Slots eines Knotens, 5 Minuten gültig |
-| **Freigabeklasse** (privacy class) | wer einen Auftrag sehen darf: `local` (nur eigene Geräte), `trusted` (vertraute Peers), `reduced` (Fremde nur eine gekürzte, pseudonymisierte Fassung), `public` (alle) ([Freigabeklassen](../../spec/de/privacy-classes.md)) |
-| **Pseudonymisierung** | bei `reduced` werden personenbezogene Daten (E-Mail, IBAN, Telefon, Namen) durch Platzhalter ersetzt, bevor der Auftrag den vertrauten Kreis verlässt |
+| **Freigabeklasse** (privacy class) | wer einen Auftrag sehen darf: `local` (nur Agenten auf dem anfragenden Knoten), `trusted` (eigene und vertraute Agenten), `reduced` (fremde Agenten sehen nur einen minimierten, pseudonymisierten Teilauftrag), `public` (jeder Peer darf ihn sehen) ([Freigabeklassen](../../spec/de/privacy-classes.md)) |
+| **Minimierung** (minimisation) | bei `reduced` formuliert ein lokales oder vertrautes Modell die Anfrage als eigenständige Aufgabe mit den Informationen, die der fremde Agent dafür braucht ([Freigabeklassen](../../spec/de/privacy-classes.md), Regel 9) |
+| **Pseudonymisierung** | bei `reduced` ersetzt der Koordinator erkannte personenbezogene Daten durch Platzhalter, bevor er einen Teilauftrag an einen fremden Agenten sendet. In der Antwort setzt er die Originale wieder ein. Die modellgestützte Erkennung kann personenbezogene Daten übersehen ([Freigabeklassen](../../spec/de/privacy-classes.md), Regel 9) |
+| **Werkzeugaufruf** (Function Calling) | strukturierte Aufforderung eines Modells an die Client-Anwendung, ein Werkzeug auszuführen und das Ergebnis zurückzugeben. `tools: true` kennzeichnet Modelle, die Werkzeugaufrufe unterstützen. `allowed_tools` legt fest, welche Werkzeuge die Modelle eines Netzes sehen dürfen ([Nutzung](usage.md#coding-agenten-und-werkzeuge)) |
 | **Ressourcenmanager** (REM) | entscheidet, ob der Knoten fremde Arbeit übernimmt: Slots, Zeitfenster, GPU-Minuten, Energie, Temperatur, eigene Nutzung zuerst |
 | **Slot** | ein Teilauftrag, der zugleich auf dem Knoten laufen darf (`max_parallel_jobs`) |
 | **Quittung** (receipt) | ein von Koordinator und Anbieter signierter Beleg über einen Teilauftrag: wer, was, Status, Tokens; Grundlage des gegenseitigen Kredits ([Protokoll](../../spec/de/protocol-v0.1.md) § 4.4) |
 | **Job** | ein asynchroner Auftrag mit Job-ID, dessen Ergebnis der Auftraggeber später abholt ([Kooperation](../../spec/de/cooperation.md) § 7) |
-| **Lease, Epoche** | der Koordinator eines Jobs hält einen Lease, den er laufend verlängert; läuft er ab, übernimmt der Ersatzkoordinator und erhöht die Epoche, damit alte Teilaufträge abgelehnt werden |
-| **Ersatzkoordinator, Prüfpunkt** | der vertraute Peer, der den Stand des Jobs (Prüfpunkt) bekommt und ihn nach einem Ausfall fortsetzt |
+| **Lease, Epoche** | der Lease gibt dem Koordinator ein verlängerbares Zeitfenster, in dem er den Job ausführt. Läuft er ab und übernimmt ein Ersatzkoordinator, erhöht dieser die Epoche. Ein Anbieter weist Teilaufträge älterer Epochen ab, sobald er eine neuere Epoche gesehen hat ([Kooperation](../../spec/de/cooperation.md) § 7.4) |
+| **Ersatzkoordinator, Prüfpunkt** | ein vertrauter Peer, der auf Wunsch für einen Job ausgewählt wird. Er erhält einen Prüfpunkt mit dem Auftrag im Klartext und bei `decompose` auch mit dem Plan und den fertigen Teilergebnissen. Nach der Übernahme setzt er `decompose` am Prüfpunkt fort und startet andere Muster neu ([Kooperation](../../spec/de/cooperation.md) § 7.4) |
 
 ## 4. Rollen und Muster
 
@@ -110,10 +115,10 @@ Begriffe aus Dokumentation und Spezifikation, nach Themen geordnet. Konfiguratio
 | **Gegenseitiger Kredit** | jeder Knoten führt ein Konto je Peer und bedient Fremde nur so weit, wie sie etwas zurückgegeben haben; ohne Währung und ohne globalen Kontostand ([Kredit](../../spec/de/credit.md)) |
 | **Einheit** (unit) | das Maß der Arbeit in einer Quittung: 1000 erzeugte Tokens, gelesene zählen ein Viertel; fehlgeschlagene Arbeit zählt nicht |
 | **Konto, Stand** (account, balance) | vom Peer erhaltene minus für ihn geleistete Einheiten; negativ heißt, der Peer hat mehr genommen als gegeben |
-| **Verblassen** (`half_life_d`) | alte Arbeit verliert nach 90 Tagen die Hälfte ihres Werts |
-| **Kreditgrenze** | wie weit der Stand eines Peers unter null fallen darf: Neulingskredit plus das Doppelte dessen, was der Peer geleistet hat (`growth`), höchstens `max_units` |
-| **Neulingskredit** (`newcomer_units`) | der kleine Kredit, den jeder unbekannte Peer bekommt (20 Einheiten) |
-| **Unchoking** | ein kleiner Anteil der fremden Slots für Peers jenseits ihrer Grenze, damit Neulinge zeigen können, was sie können |
+| **Verblassen** (`half_life_d`) | alte Arbeit verliert nach der eingestellten Zahl von Tagen die Hälfte ihres Werts (Standard: 90 Tage) |
+| **Kreditgrenze** | wie weit der Kontostand eines Peers unter null fallen darf: Neulingskredit plus die bisherige Leistung des Peers multipliziert mit `growth` (Standard: 2), insgesamt höchstens `max_units` |
+| **Neulingskredit** (`newcomer_units`) | der Vorschuss eines Peers, der schon Arbeit geleistet hat: seine Grenze liegt so viel über seiner Leistung multipliziert mit `growth` (Standard: 20 Einheiten). Ein Peer, der noch nichts geleistet hat, bekommt Arbeit nur über Unchoking |
+| **Unchoking** | ein Zeitbudget (Standard 10 % der Slot-Zeit), das sich alle Peers teilen, die noch nichts geleistet haben oder jenseits ihrer Grenze sind, damit Neulinge zeigen können, was sie können, und neue Identitäten nichts bringen |
 | **Ausgenommen** (exempt) | Peers, die die Kreditgrenze nie trifft: vertraute Peers, private Netze, Mitglieder (außer bei `credit.members`) |
 | **Verrechnung** (clearing) | Ausgleich von Schulden entlang eines Kreises einander vertrauender Peers (spätere Stufe) |
 
@@ -122,4 +127,4 @@ Begriffe aus Dokumentation und Spezifikation, nach Themen geordnet. Konfiguratio
 | Begriff | Bedeutung |
 |---|---|
 | **Trittbrettfahrer** | ein Knoten, der nur anfragt und nie etwas anbietet |
-| **Sybil** | ein Angreifer, der viele Identitäten anlegt, z. B. um immer wieder Neulingskredit zu bekommen ([Bedrohungsmodell](../../spec/de/threat-model.md)) |
+| **Sybil** | ein Angreifer, der viele Identitäten anlegt, z. B. um immer wieder als Neuling behandelt zu werden ([Bedrohungsmodell](../../spec/de/threat-model.md)) |

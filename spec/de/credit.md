@@ -23,7 +23,7 @@ Heute bedient ein Anbieter mit `accept_public_tasks` jeden fremden Peer im Rahme
 | **Einheit** | das Maß für Arbeit in einer Quittung (§ 2) |
 | **Konto** | der Stand eines Peers bei einem Knoten: vom Peer geleistete minus von ihm empfangene Einheiten (§ 3) |
 | **Kreditgrenze** | wie weit der Stand eines Peers bei mir unter null fallen darf, bevor ich weitere Arbeit ablehne (§ 4) |
-| **Unchoking** | einen Peer ohne ausreichenden Kredit trotzdem bedienen, für einen begrenzten Anteil der Kapazität (§ 5) |
+| **Unchoking** | Peers ohne Kredit (Fremde und Peers jenseits ihrer Grenze) trotzdem bedienen, aus einem gemeinsamen Zeitbudget (§ 5) |
 | **Verrechnung** | Ausgleich von Ständen entlang eines Kreises von Peers, die einander vertrauen (§ 7) |
 
 ## 2. Einheiten
@@ -55,11 +55,12 @@ stand(ich, P) = von P empfangene Einheiten  −  an P geleistete Einheiten   (+ 
 Fragt ein fremder Peer P nach Arbeit, prüft der Anbieter vor dem Ressourcenmanager (REM):
 
 ```
-zulassen, wenn  stand(ich, P) > −grenze(P)
+zulassen, wenn  geleistet_von(P) > 0  und  stand(ich, P) > −grenze(P)
+sonst nur über Unchoking (§ 5)
 grenze(P) = min(credit.max_units, credit.newcomer_units + credit.growth · geleistet_von(P))
 ```
 
-`geleistet_von(P)` sind die Einheiten, die P für mich erbracht hat (verblasst wie in § 3). Ein Peer, der für mich gearbeitet hat, darf mir also mehr schulden; ein Peer, der nie etwas geleistet hat, hat nur den Neulingskredit.
+`geleistet_von(P)` sind die Einheiten, die P für mich erbracht hat (verblasst wie in § 3). Ein Peer, der für mich gearbeitet hat, darf mir also mehr schulden; der Neulingskredit ist sein Vorschuss darüber hinaus. Ein Peer, der für mich noch nichts geleistet hat, bekommt Arbeit nur über Unchoking, gleich wie viele Identitäten er hat.
 
 - **Ausgenommen:** eigene Agenten, `trusted_peers` und Mitglieder eines privaten Netzes (PSK) werden nie wegen ihres Kontos abgelehnt. In Mitgliedsnetzen gilt standardmäßig dasselbe; `credit.members: true` unterwirft auch Mitglieder der Grenze (z. B. große Gruppen).
 - **Ablehnung:** Ein abgelehnter Teilauftrag zählt wie ein ausgelasteter Anbieter (`ErrBusy` beim Koordinator): Der Koordinator versucht einen anderen Kandidaten und wertet den Anbieter nicht als gescheitert. Die Ablehnung nennt den Grund (`kredit ausgeschöpft`), aber nicht den Stand.
@@ -70,8 +71,8 @@ grenze(P) = min(credit.max_units, credit.newcomer_units + credit.growth · gelei
 
 Ohne Hilfe bekäme ein neuer Knoten im offenen Netz nie Arbeit erledigt: Er hat bei niemandem Kredit und kann Kredit nur verdienen, wenn ihm jemand Aufträge gibt.
 
-1. **Neulingskredit** (§ 4) für jeden unbekannten Peer.
-2. **Unchoking:** Höchstens `credit.unchoke_share` (Standard 10 %, aufgerundet, also mindestens ein Slot) der fremden Slots gehen an Peers jenseits ihrer Grenze, in der Reihenfolge ihres Eintreffens, höchstens ein Teilauftrag je Peer zugleich. Wie das optimistische Unchoking bei BitTorrent lässt das neue Knoten zeigen, was sie können.
+1. **Unchoking:** Peers, die für mich noch nichts geleistet haben, und Peers jenseits ihrer Grenze teilen sich ein Zeitbudget: im Mittel höchstens `credit.unchoke_share` (Standard 10 %) der Slot-Zeit, zugleich höchstens dieser Anteil der Slots (aufgerundet, mindestens einer), höchstens ein Teilauftrag je Peer zugleich, in der Reihenfolge des Eintreffens. Das Budget füllt sich laufend auf und spart höchstens 10 Minuten an; ein Teilauftrag wird bei seinem Ende mit seiner Laufzeit abgebucht. Alle Fremden zusammen bekommen so einen festen Anteil, gleich wie viele Identitäten sie anlegen ([Simulation](../../bench/de/report-credit-sim.md)). Wie das optimistische Unchoking bei BitTorrent lässt das neue Knoten zeigen, was sie können.
+2. **Neulingskredit** (§ 4): Sobald ein Peer etwas geleistet hat, beginnt seine Grenze `newcomer_units` über dem Doppelten seiner Leistung.
 3. **Verdienen durch Arbeit:** Ein neuer Knoten mit Modell verdient Kredit, indem er andere bedient; auch Kanarienaufgaben und Prüfungen erzeugen Quittungen (Nachweis nützlicher Arbeit, Konzept).
 
 ## 6. Belohnungen
@@ -104,7 +105,7 @@ Fremde sind nie Teil eines Kreises: Verrechnung überträgt Vertrauen, und das K
 | Bedrohung | Gegenmaßnahme |
 |---|---|
 | Trittbrettfahrer (nur anfragen) | Kreditgrenze je Peer; darüber nur Unchoking |
-| Viele neue Identitäten (Sybil), um immer wieder Neulingskredit zu bekommen | Neulingskredit klein; Unchoking nur ein Anteil der Kapazität und ein Teilauftrag je Peer; ein Anbieter kann `newcomer_units` auf 0 setzen und sich nur auf Unchoking verlassen |
+| Viele neue Identitäten (Sybil), um immer wieder Neulingskredit zu bekommen | Peers, die nichts geleistet haben, teilen sich ein Zeitbudget (Unchoking), neue Identitäten bringen also nichts; in der Simulation bekam ein Sybil-Angreifer mit neuer Identität je Anfrage 10 % der Kapazität statt 64 % |
 | Gefälschte Quittungen zwischen zwei eigenen Identitäten | Konten zählen nur eigene Quittungen; Einheiten bei Dritten werden nie übertragen, außer durch Verrechnung unter einander vertrauenden Peers |
 | Überhöhte Tokenzahlen durch den Anbieter | der Koordinator schreibt und signiert die Quittung und kappt die Zahlen bei `max_tokens` und der Größe des Teilauftrags (§ 2) |
 | Koordinator signiert die Quittung nicht, um keine Schuld zu haben | das Ergebnis geht vor der Quittung hinaus (Protokoll § 4.4), deshalb bucht der Anbieter die Arbeit aus seiner eigenen Aufzeichnung auch ohne Signatur: Sein Konto ist seine eigene Sicht. Signaturen zählen nur für die Verrechnung (§ 7) |
@@ -115,16 +116,16 @@ Fremde sind nie Teil eines Kreises: Verrechnung überträgt Vertrauen, und das K
 ## 9. Umsetzung in Stufen
 
 1. ✅ **Konten und Anzeige:** Einheiten, Verblassen, `stand` und `grenze` je Peer aus dem Quittungsspeicher, Konten je eigener Identität (Netz); `GET /api/credit` und die Weboberfläche zeigen sie, mit `exempt` für vertraute Peers und `over_limit` für Peers jenseits ihrer Grenze. Einstellungen `credit.half_life_d`, `newcomer_units`, `growth`, `max_units`. Noch keine Ablehnungen: messen, wie Konten im offenen Netz aussähen.
-2. ✅ **Zulassung:** Kreditprüfung vor dem REM für fremde Peers (`internal/credit`, Konten mit jeder Quittung fortgeschrieben), Neulingskredit, Unchoking; Ablehnung `kredit ausgeschöpft`, die der Koordinator wie ausgelastet behandelt; Tokenzahlen beim Koordinator gekappt (§ 2). Einstellungen `credit.enforce` (standardmäßig an), `unchoke_share`, `members`.
+2. ✅ **Zulassung:** Kreditprüfung vor dem REM für fremde Peers (`internal/credit`, Konten mit jeder Quittung fortgeschrieben), Unchoking als Zeitbudget für Fremde und Peers jenseits ihrer Grenze (nach der Simulation überarbeitet, § 5); Ablehnung `kredit ausgeschöpft`, die der Koordinator wie ausgelastet behandelt; Tokenzahlen beim Koordinator gekappt (§ 2). Einstellungen `credit.enforce` (standardmäßig an), `unchoke_share`, `members`.
 3. **Belohnungen:** Boni für Qualität, Seltenheit und Prüfer aus Kompetenzprofil und Prüfungen; Relay-Quittungen.
 4. **Verrechnung** unter einander vertrauenden Peers.
 
-**Gate:** In einer Simulation mit ehrlichen Knoten, Trittbrettfahrern und Sybil-Identitäten bekommen die Trittbrettfahrer höchstens den Anteil aus Neulingskredit und Unchoking, und ehrliche Knoten verlieren keinen Durchsatz; auf Hardware mit mindestens drei Knoten im offenen Testnetz wird ein Peer, der nur anfragt, begrenzt, und einer, der auch anbietet, bedient.
+**Gate:** In einer Simulation mit ehrlichen Knoten, Trittbrettfahrern und Sybil-Identitäten bekommen Trittbrettfahrer und Sybil-Identitäten höchstens `unchoke_share` der Kapazität (plus das Startguthaben des Budgets), und ehrliche Knoten bekommen höchstens 2 Prozentpunkte weniger ihrer Anfragen beantwortet als ohne Angreifer (✅ [Simulation](../../bench/de/report-credit-sim.md)); auf Hardware mit mindestens drei Knoten im offenen Testnetz wird ein Peer, der nur anfragt, begrenzt, und einer, der auch anbietet, bedient.
 
 ## 10. Fragen (alle entschieden)
 
 1. ~~**Einheiten**~~ – *entschieden:* kein Faktor je Modellklasse. Der Koordinator kann nicht prüfen, welches Modell geantwortet hat; ein Faktor würde belohnen, ein großes Modell zu behaupten. Qualität zahlt sich über das Kompetenzprofil und den Qualitätsbonus (§ 6) aus, nicht über die Tokenzahl.
-2. ~~**Neulingskredit und Sybil**~~ – *entschieden:* Jeder unbekannte Peer bekommt zusätzlich zum Unchoking einen kleinen Neulingskredit (`newcomer_units`, Standard 20). Neue Identitäten bekommen je nur diesen kleinen Betrag; ein Anbieter, der weniger will, setzt `newcomer_units` niedriger, bis 0 (nur Unchoking). Eine Bürgschaft durch einen vertrauten Peer kann später dazukommen.
+2. ~~**Neulingskredit und Sybil**~~ – *entschieden, nach der Simulation überarbeitet:* Die erste Entscheidung gab jedem unbekannten Peer einen eigenen Neulingskredit; in der Simulation begrenzte das einen Sybil-Angreifer gar nicht. Unbekannte Peers teilen sich jetzt das Unchoking-Budget (§ 5); der Neulingskredit ist der Vorschuss von Peers, die etwas geleistet haben. Eine Bürgschaft durch einen vertrauten Peer kann später dazukommen.
 3. ~~**Mitgliedsnetze**~~ – *entschieden:* standardmäßig keine Grenze unter Mitgliedern; `credit.members: true` unterwirft Mitglieder der Grenze (große Gruppen). Die Einstellung kommt mit Stufe 2.
 4. ~~**Relay-Quittungen**~~ – *entschieden:* eine Quittung am Ende einer Verbindung und bei langen Verbindungen zusätzlich regelmäßig (etwa alle 15 Minuten oder 256 MiB), damit ein Relay nicht die ganze Arbeit verliert, wenn eine lange Verbindung abbricht. Kommt mit Stufe 3.
 5. ~~**Anzeige**~~ – *entschieden:* Ein Nutzer sieht seine eigenen Konten wie in Stufe 1, nur über localhost (`GET /api/credit`, Weboberfläche). Das lädt kaum zum Ausnutzen ein: Die Konten bleiben lokal, und eine Ablehnung nennt den Stand nicht.

@@ -50,9 +50,9 @@ func TestCreditAccounts(t *testing.T) {
 	}
 }
 
-// TestCreditAdmission: Ein Anbieter ohne Neulingskredit lehnt einen fremden
-// Auftraggeber ab, und der sieht das als ausgelastet; mit Unchoking oder
-// wenn er ihm vertraut, nimmt er an.
+// TestCreditAdmission: Ein Anbieter ohne Budget für Fremde lehnt einen
+// fremden Auftraggeber ab, und der sieht das als ausgelastet; mit Budget
+// oder wenn er ihm vertraut, nimmt er an.
 func TestCreditAdmission(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -62,7 +62,6 @@ func TestCreditAdmission(t *testing.T) {
 		id, _ := identity.New()
 		n := newTestNodeWith(t, ctx, id, "qwen2.5-coder:7b", "qwen", []string{"general"}, 32000, true, func(c *config.Config) {
 			c.Resources.AcceptPublicTasks = true
-			c.Credit.NewcomerUnits = 0 // nur Unchoking
 			c.Credit.UnchokeShare = unchoke
 		}, trusted...)
 		if err := a.P2P.Connect(ctx, n.P2P.Addrs()[0]); err != nil {
@@ -104,7 +103,8 @@ func TestCreditAdmission(t *testing.T) {
 	if err := run(idT, 3); err != nil {
 		t.Fatalf("vertrauter auftraggeber: %v", err)
 	}
-	// Der Anbieter verbucht die Arbeit: Der Auftraggeber steht bei ihm im Minus.
+	// Der Anbieter verbucht die Arbeit: Der Auftraggeber steht bei ihm im
+	// Minus und hat nichts geleistet, kommt also weiter nur über Unchoking.
 	waitFor(t, func() bool {
 		return unchoking.Receipts.Count() == 1 && trusting.Receipts.Count() == 1 && a.Receipts.Count() == 2
 	})
@@ -113,10 +113,10 @@ func TestCreditAdmission(t *testing.T) {
 			t.Fatalf("quittung von %s: %d erzeugte tokens, erwartet %d", r.Provider, r.CompletionTokens, want)
 		}
 	}
-	if acc := unchoking.credit.Account(idU.ID.String(), idA.ID.String()); !acc.OverLimit || acc.Given <= 0 {
+	if acc := unchoking.credit.Account(idU.ID.String(), idA.ID.String()); acc.Received != 0 || acc.Given <= 0 || acc.Balance >= 0 {
 		t.Fatalf("konto beim anbieter: %+v", acc)
 	}
-	if got := unchoking.CreditJSON().(map[string]any); got["enforced"] != true || got["unchoke_slots"] != 2 {
+	if got := unchoking.CreditJSON().(map[string]any); got["enforced"] != true || got["unchoke_share"] != 1.0 {
 		t.Fatalf("anzeige %v", got)
 	}
 }

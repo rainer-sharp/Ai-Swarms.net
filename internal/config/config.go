@@ -38,14 +38,15 @@ type Credit struct {
 	Enforce bool `yaml:"enforce"`
 	// HalfLifeD: nach so vielen Tagen zählt geleistete Arbeit nur noch halb.
 	HalfLifeD float64 `yaml:"half_life_d"`
-	// NewcomerUnits: Kredit eines Peers, der noch nichts geleistet hat.
+	// NewcomerUnits: Vorschuss eines Peers über dem Doppelten seiner Leistung.
 	NewcomerUnits float64 `yaml:"newcomer_units"`
 	// Growth: zusätzlicher Kredit je Einheit, die der Peer geleistet hat.
 	Growth float64 `yaml:"growth"`
 	// MaxUnits: höchste Kreditgrenze.
 	MaxUnits float64 `yaml:"max_units"`
-	// UnchokeShare: Anteil der fremden Slots (resources.hardware.
-	// max_parallel_jobs, aufgerundet) für Peers jenseits ihrer Grenze.
+	// UnchokeShare: Anteil der Slot-Zeit (resources.hardware.
+	// max_parallel_jobs) für Peers, die noch nichts geleistet haben, und
+	// Peers jenseits ihrer Grenze zusammen; 0: sie bekommen keine Arbeit.
 	UnchokeShare float64 `yaml:"unchoke_share"`
 	// Members: auch Mitglieder eines Mitgliedsnetzes begrenzen.
 	Members bool `yaml:"members"`

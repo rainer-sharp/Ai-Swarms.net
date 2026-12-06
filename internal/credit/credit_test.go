@@ -94,47 +94,49 @@ func TestLedger(t *testing.T) {
 	}
 }
 
-// TestGate: innerhalb der Grenze zugelassen; jenseits nur über Unchoking, je
-// Peer einer zugleich und höchstens UnchokeSlots insgesamt.
+// TestGate: Peers, die geleistet haben und innerhalb der Grenze sind, kommen
+// immer durch; Fremde und Peers jenseits der Grenze nur über das Zeitbudget,
+// je Peer einer zugleich, zugleich höchstens Share der Slots, und nur solange
+// Budget da ist.
 func TestGate(t *testing.T) {
 	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
-	l := NewLedger(Params{NewcomerUnits: 1, Growth: 2, MaxUnits: 2000}, func() time.Time { return now })
-	for _, p := range []string{"a", "b"} {
-		l.Add(receipt.Receipt{Coordinator: p, Provider: "me", Status: protocol.StatusOK, CompletionTokens: 5000, FinishedAt: now})
+	clock := now
+	l := NewLedger(Params{NewcomerUnits: 1, Growth: 2, MaxUnits: 2000}, func() time.Time { return clock })
+	ok := func(coord, prov string, completion int) {
+		l.Add(receipt.Receipt{Coordinator: coord, Provider: prov, Status: protocol.StatusOK, CompletionTokens: completion, FinishedAt: clock})
 	}
-	g := &Gate{L: l, UnchokeSlots: 1}
-	if _, unchoked, ok := g.Admit("me", "fresh"); !ok || unchoked {
-		t.Fatal("neuer peer abgelehnt")
+	ok("me", "friend", 1000)                // friend hat für mich geleistet
+	ok("taker", "me", 5000)                 // taker hat nur genommen
+	ok("me", "taker", 1000)                 // ... und wenig gegeben: jenseits der Grenze
+	g := &Gate{L: l, Share: 0.1, Slots: 10} // 1 Teilauftrag zugleich, 600 Slot-Sekunden Budget
+	if _, unchoked, ok := g.Admit("me", "friend"); !ok || unchoked {
+		t.Fatal("peer mit leistung abgelehnt")
 	}
-	release, unchoked, ok := g.Admit("me", "a")
-	if !ok || !unchoked {
-		t.Fatal("unchoking für a erwartet")
+	release, unchoked, ok2 := g.Admit("me", "taker")
+	if !ok2 || !unchoked {
+		t.Fatal("taker nicht über das budget zugelassen")
 	}
-	if _, _, ok := g.Admit("me", "a"); ok {
-		t.Fatal("zweiter teilauftrag von a zugleich zugelassen")
+	if _, _, ok := g.Admit("me", "stranger"); ok {
+		t.Fatal("zweiter budget-teilauftrag zugleich zugelassen")
 	}
-	if _, _, ok := g.Admit("me", "b"); ok {
-		t.Fatal("b über die unchoking-slots hinaus zugelassen")
-	}
+	clock = clock.Add(20 * time.Minute) // läuft lange: bucht 1200 s ab, Budget im Minus
 	release()
 	release() // zweimal schadet nicht
-	if _, unchoked, ok := g.Admit("me", "b"); !ok || !unchoked {
-		t.Fatal("b nach freigabe nicht zugelassen")
+	if b, c := g.Budget(); c != 600 || b > -500 {
+		t.Fatalf("budget %v von %v", b, c)
 	}
-	if _, _, ok := (&Gate{L: l}).Admit("me", "a"); ok {
-		t.Fatal("ohne unchoking-slots zugelassen")
+	if _, _, ok := g.Admit("me", "stranger"); ok {
+		t.Fatal("fremder trotz leerem budget zugelassen")
 	}
-}
-
-func TestUnchokeSlots(t *testing.T) {
-	for _, c := range []struct {
-		share float64
-		slots int
-		want  int
-	}{{0.1, 2, 1}, {0.1, 20, 2}, {0.1, 21, 3}, {0, 4, 0}, {0.5, 0, 0}, {1, 3, 3}} {
-		if got := UnchokeSlots(c.share, c.slots); got != c.want {
-			t.Errorf("UnchokeSlots(%v, %d) = %d, erwartet %d", c.share, c.slots, got, c.want)
-		}
+	clock = clock.Add(2 * time.Hour) // Budget füllt sich wieder, höchstens bis zum Höchststand
+	if b, _ := g.Budget(); b != 600 {
+		t.Fatalf("budget nach pause %v", b)
+	}
+	if _, unchoked, ok := g.Admit("me", "stranger"); !ok || !unchoked {
+		t.Fatal("fremder nach pause nicht zugelassen")
+	}
+	if _, _, ok := (&Gate{L: l, Slots: 4}).Admit("me", "stranger"); ok {
+		t.Fatal("ohne unchoke_share zugelassen")
 	}
 }
 
