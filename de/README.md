@@ -71,6 +71,7 @@ Oder in Open WebUI unter *Einstellungen → Verbindungen* die URL `http://127.0.
 | [Konfiguration](../docs/de/configuration.md) | Alle Schlüssel und Dateien |
 | [Stand](../docs/de/status.md) | Was erprobt ist, was fehlt |
 | [Gesamtkonzept](../docs/de/concept.md) | Vision, Entscheidungen, Rollen, Vertrauen, Roadmap |
+| [Glossar](../docs/de/glossary.md) | Begriffe aus Netz, Aufträgen, Kooperation und Kredit |
 | [Spezifikation](../spec/de/README.md) | Protokoll, Netzschicht, Sicherheitsmodell |
 | [Änderungen](CHANGELOG.md) | Änderungen je Version |
 

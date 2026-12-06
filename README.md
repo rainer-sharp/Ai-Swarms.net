@@ -73,6 +73,7 @@ Or in Open WebUI, enter the URL `http://127.0.0.1:7711/v1` under *Settings → C
 | [Configuration](docs/configuration.md) | All keys and files |
 | [Status](docs/status.md) | What has been tested, what is missing |
 | [Concept](docs/concept.md) | Vision, decisions, roles, trust, roadmap |
+| [Glossary](docs/glossary.md) | Terms from network, tasks, cooperation and credit |
 | [Specification](spec/README.md) | Protocol, network layer, security model |
 | [Changelog](CHANGELOG.md) | Changes per version |
 

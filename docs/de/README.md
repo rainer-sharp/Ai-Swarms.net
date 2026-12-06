@@ -11,6 +11,7 @@
 | [Netzarten](networks.md) | Privates Netz, Mitgliedsnetz, offenes Netz; mehrere Standorte, Einladungen, Helfer |
 | [Konfiguration](configuration.md) | Schlüssel der Konfiguration und Dateien des Knotens |
 | [Stand](status.md) | Was erprobt ist, was fehlt, Benchmark |
+| [Glossar](glossary.md) | Begriffe aus Netz, Aufträgen, Kooperation und Kredit |
 
 **Betrieb**
 

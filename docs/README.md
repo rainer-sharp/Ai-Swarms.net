@@ -11,6 +11,7 @@
 | [Network types](networks.md) | Private network, membership network, open network; multiple sites, invitations, helpers |
 | [Configuration](configuration.md) | Configuration keys and the node's files |
 | [Status](status.md) | What has been tested, what is missing, benchmark |
+| [Glossary](glossary.md) | Terms from network, tasks, cooperation and credit |
 
 **Operation**
 
