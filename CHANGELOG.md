@@ -24,6 +24,7 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 ### Changed
 
 - **Gate of phase 3 met:** decided on 6 Dec 2026 in the form “strong coordinator plus specialists” of hypothesis 2 (27 of 30 mixed tasks against 0 of 30 for both generalists). A team of small models only and hypothesis 1 remain open. ([status](docs/status.md), [measurement plan](spec/measurement-plan.md))
+- **Mutual credit, questions decided:** unknown peers get a small newcomer credit in addition to unchoking; units stay without a factor per model size; no limit among members by default (`credit.members: true` for large groups); relay receipts at the end of a circuit and periodically for long ones; users see their own accounts via localhost only. ([credit](spec/credit.md) § 10)
 
 ### Fixed
 

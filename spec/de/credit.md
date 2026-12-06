@@ -87,7 +87,7 @@ Das Konzept verlangt Belohnung nach Beitrag statt nach Menge. Sie sind lokale Fa
 
 Zusammen nie mehr als × 2. Weil sie lokal sind, kann ein Anbieter sie nicht einfordern; er merkt nur, dass ein Knoten ihn großzügiger bedient.
 
-**Relays** (P2P-Schicht § 6) erzeugen heute keine Quittungen. Vorschlag: Relay und der Knoten, der es genutzt hat, signieren am Ende einer Verbindung eine *Relay-Quittung* mit Bytes und Dauer; 1 GiB zählt als 1 Einheit. Nur für Relays im offenen Netz; private Netze vermitteln unter Mitgliedern weiter ohne Abrechnung.
+**Relays** (P2P-Schicht § 6) erzeugen heute keine Quittungen. Vorschlag: Relay und der Knoten, der es genutzt hat, signieren am Ende einer Verbindung, bei langen Verbindungen auch regelmäßig (§ 10), eine *Relay-Quittung* mit Bytes und Dauer; 1 GiB zählt als 1 Einheit. Nur für Relays im offenen Netz; private Netze vermitteln unter Mitgliedern weiter ohne Abrechnung.
 
 ## 7. Verrechnung über Dritte (spätere Stufe)
 
@@ -121,10 +121,10 @@ Fremde sind nie Teil eines Kreises: Verrechnung überträgt Vertrauen, und das K
 
 **Gate:** In einer Simulation mit ehrlichen Knoten, Trittbrettfahrern und Sybil-Identitäten bekommen die Trittbrettfahrer höchstens den Anteil aus Neulingskredit und Unchoking, und ehrliche Knoten verlieren keinen Durchsatz; auf Hardware mit mindestens drei Knoten im offenen Testnetz wird ein Peer, der nur anfragt, begrenzt, und einer, der auch anbietet, bedient.
 
-## 10. Offene Fragen
+## 10. Fragen (alle entschieden)
 
-1. **Einheiten:** Sind Tokens ein faires Maß über Modelle sehr unterschiedlicher Größe, oder braucht das Konto einen Faktor je Modellklasse, obwohl sich die Angabe nicht prüfen lässt?
-2. **Neulingskredit und Sybil:** Ist ein kleiner Kredit je Identität vertretbar, oder sollen unbekannte Peers nur Unchoking bekommen, mit Kredit erst nach Arbeit oder über eine Bürgschaft eines vertrauten Peers (Konzept)?
-3. **Mitgliedsnetze:** Ist keine Grenze unter Mitgliedern der richtige Standard, oder braucht eine große Gruppe auch Grenzen?
-4. **Relay-Quittungen:** Reicht eine Quittung je Verbindung, oder braucht ein Relay bei langen Verbindungen regelmäßige Quittungen?
-5. **Anzeige:** Soll ein Nutzer seinen Stand bei fremden Peers sehen, und lädt das zum Ausnutzen ein?
+1. ~~**Einheiten**~~ – *entschieden:* kein Faktor je Modellklasse. Der Koordinator kann nicht prüfen, welches Modell geantwortet hat; ein Faktor würde belohnen, ein großes Modell zu behaupten. Qualität zahlt sich über das Kompetenzprofil und den Qualitätsbonus (§ 6) aus, nicht über die Tokenzahl.
+2. ~~**Neulingskredit und Sybil**~~ – *entschieden:* Jeder unbekannte Peer bekommt zusätzlich zum Unchoking einen kleinen Neulingskredit (`newcomer_units`, Standard 20). Neue Identitäten bekommen je nur diesen kleinen Betrag; ein Anbieter, der weniger will, setzt `newcomer_units` niedriger, bis 0 (nur Unchoking). Eine Bürgschaft durch einen vertrauten Peer kann später dazukommen.
+3. ~~**Mitgliedsnetze**~~ – *entschieden:* standardmäßig keine Grenze unter Mitgliedern; `credit.members: true` unterwirft Mitglieder der Grenze (große Gruppen). Die Einstellung kommt mit Stufe 2.
+4. ~~**Relay-Quittungen**~~ – *entschieden:* eine Quittung am Ende einer Verbindung und bei langen Verbindungen zusätzlich regelmäßig (etwa alle 15 Minuten oder 256 MiB), damit ein Relay nicht die ganze Arbeit verliert, wenn eine lange Verbindung abbricht. Kommt mit Stufe 3.
+5. ~~**Anzeige**~~ – *entschieden:* Ein Nutzer sieht seine eigenen Konten wie in Stufe 1, nur über localhost (`GET /api/credit`, Weboberfläche). Das lädt kaum zum Ausnutzen ein: Die Konten bleiben lokal, und eine Ablehnung nennt den Stand nicht.

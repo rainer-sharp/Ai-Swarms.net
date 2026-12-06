@@ -24,6 +24,7 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 ### Geändert
 
 - **Gate von Phase 3 erfüllt:** am 6.12.2026 entschieden, in der Form „starker Koordinator plus Spezialisten“ von Hypothese 2 (27 von 30 gemischten Aufgaben gegen 0 von 30 bei beiden Generalisten). Ein Team nur aus kleinen Modellen und Hypothese 1 bleiben offen. ([Stand](../docs/de/status.md), [Messplan](../spec/de/measurement-plan.md))
+- **Gegenseitiger Kredit, Fragen entschieden:** Unbekannte Peers bekommen zusätzlich zum Unchoking einen kleinen Neulingskredit; Einheiten bleiben ohne Faktor je Modellgröße; standardmäßig keine Grenze unter Mitgliedern (`credit.members: true` für große Gruppen); Relay-Quittungen am Ende einer Verbindung und bei langen regelmäßig; Nutzer sehen ihre eigenen Konten nur über localhost. ([Kredit](../spec/de/credit.md) § 10)
 
 ### Behoben
 

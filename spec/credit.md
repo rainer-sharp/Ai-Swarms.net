@@ -87,7 +87,7 @@ The concept asks for rewards by contribution instead of by volume. They are loca
 
 Bonuses never exceed × 2 in total. Because they are local, a provider cannot claim them; it only sees that a node serves it more generously.
 
-**Relays** (P2P layer § 6) do not produce receipts today. Proposal: a relay and the node that used it sign a *relay receipt* with bytes and duration at the end of a circuit; 1 GiB counts as 1 unit. Only for relays in the open network; private networks keep relaying among members without accounting.
+**Relays** (P2P layer § 6) do not produce receipts today. Proposal: a relay and the node that used it sign a *relay receipt* with bytes and duration at the end of a circuit, and for long circuits periodically (§ 10); 1 GiB counts as 1 unit. Only for relays in the open network; private networks keep relaying among members without accounting.
 
 ## 7. Clearing over third parties (later stage)
 
@@ -121,10 +121,10 @@ Strangers are never part of a cycle: clearing transfers trust, and the concept r
 
 **Gate:** in a simulation with honest nodes, free riders and Sybil identities, the free riders get at most the newcomer and unchoking share and honest nodes do not lose throughput; on hardware with at least three nodes in the open test network, a peer that only requests is limited, and one that also provides is served.
 
-## 10. Open questions
+## 10. Questions (all decided)
 
-1. **Units:** are tokens a fair measure across models of very different size, or does the account need a factor per model class, despite the claim being unverifiable?
-2. **Newcomer credit and Sybil:** is a small credit per identity acceptable, or should unknown peers get only unchoking, with credit only after work or via a guarantee by a trusted peer (concept)?
-3. **Membership networks:** is no limit among members the right default, or does a large group need limits too?
-4. **Relay receipts:** is a receipt per circuit enough, or does a relay need periodic receipts for long connections?
-5. **Display:** should a user see their balance with foreign peers, and does that invite gaming?
+1. ~~**Units**~~ – *decided:* no factor per model class. The coordinator cannot check which model answered, so a factor would reward claiming a large model. Quality pays off through the competence profile and the quality bonus (§ 6), not through the token count.
+2. ~~**Newcomer credit and Sybil**~~ – *decided:* every unknown peer gets a small newcomer credit (`newcomer_units`, default 20) in addition to unchoking. New identities get only this small amount each; a provider that wants less sets `newcomer_units` lower, down to 0 (unchoking only). A guarantee by a trusted peer may come later.
+3. ~~**Membership networks**~~ – *decided:* no limit among members by default; `credit.members: true` subjects members to the limit (large groups). The setting comes with stage 2.
+4. ~~**Relay receipts**~~ – *decided:* one receipt at the end of a circuit, and for long circuits additionally a periodic one (about every 15 minutes or 256 MiB), so that a relay does not lose all its work when a long connection breaks. Comes with stage 3.
+5. ~~**Display**~~ – *decided:* a user sees their own accounts, as in stage 1, only via localhost (`GET /api/credit`, web UI). This hardly invites gaming: accounts stay local, and a refusal does not name the balance.
