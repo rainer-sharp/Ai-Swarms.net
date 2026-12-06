@@ -2,14 +2,14 @@
 
 [English](../sandbox.md) · **Deutsch**
 
-Stand: **Entwurf**; Stufe 1 umgesetzt (`internal/sandbox` mit dem `bwrap`-Backend, genutzt von `swarmainet bench`). Macht die „WebAssembly-Sandbox ohne Netz- und Dateizugriff, unter Linux zusätzlich in einem Container“ aus dem [Konzept](../../docs/de/concept.md) und dem [Bedrohungsmodell](threat-model.md) konkret.
+Stand: **Entwurf**; Stufe 1 umgesetzt (`internal/sandbox` mit dem `bwrap`-Backend, genutzt von `swarmainet bench`, Code-Kanarien und Code-Prüfungen), Stufe 3 umgesetzt; Stufe 2 (WebAssembly) **zurückgestellt** (§ 8). Macht die „WebAssembly-Sandbox ohne Netz- und Dateizugriff, unter Linux zusätzlich in einem Container“ aus dem [Konzept](../../docs/de/concept.md) und dem [Bedrohungsmodell](threat-model.md) konkret.
 
 Code von Modellen läuft heute nur in `swarmainet bench`, in einer `bwrap`-Sandbox unter Linux ([Benchmark](benchmark.md)). Drei Dinge warten auf eine Sandbox, die jeder Knoten hat: **Code-Kanarien**, denn Kanarien prüfen heute nur Rechnungen ([Kooperation](cooperation.md) § 2.3, [Kanarien-Bericht](../../bench/de/report-canary.md)); **Code-Prüfungen als objektives Signal** für das Kompetenzprofil (Kooperation § 2.2, Rang 1); und **Code-Prüfungen und Generatoren mit Code** im [Kanarien-Pool](benchmark-pool.md) (§ 3, § 8 Stufe 4).
 
 **Ziele**
 
 1. Fremden Python-Code mit Tests auf dem eigenen Knoten ausführen, ohne Netz, ohne Zugriff auf die Dateien des Knotens, mit Grenzen für Zeit, Speicher und Ausgabe.
-2. Auf allen Plattformen der Release-Matrix (Linux, macOS, Windows), ohne weitere Programme zu installieren.
+2. Auf allen Plattformen der Release-Matrix (Linux, macOS, Windows), ohne weitere Programme zu installieren. *Mit Stufe 2 zurückgestellt; heute nur Linux.*
 3. Eine Prüfung, die der geprüfte Code nicht fälschen kann: Eine Antwort, die den Prozess vorzeitig beendet oder die Tests verändert, darf nicht als bestanden zählen.
 4. Eine Schnittstelle für `swarmainet bench`, Kanarien, das Kompetenzprofil und den Kanarien-Pool.
 
@@ -64,6 +64,8 @@ Ein Paket `internal/sandbox` ersetzt den `bwrap`-Aufruf in `internal/bench`:
 
 ### 4.2 WebAssembly-Backend
 
+*Zurückgestellt (§ 8, Stufe 2); das Folgende beschreibt den Plan.*
+
 - **Laufzeit:** CPython für WASI (`wasm32-wasip1`), seit 3.13 eine Tier-2-Plattform von CPython; gepackt etwa 16 MB, entpackt mit Standardbibliothek 44 MB.
 - **Engine:** [wazero](https://wazero.io), WebAssembly in reinem Go ohne cgo, für alle Plattformen der Release-Matrix; übersetzte Module werden auf der Platte zwischengespeichert.
 - **Dateien:** die Standardbibliothek nur lesbar eingehängt, das Job-Verzeichnis als einziges beschreibbares Verzeichnis; kein anderes Verzeichnis wird vorab geöffnet.
@@ -104,22 +106,22 @@ sandbox:
   max_parallel: 0    # gleichzeitige Jobs; 0: Zahl der Kerne minus eins
 ```
 
-`auto` wählt unter Linux WebAssembly in `bwrap`, sonst WebAssembly allein; `off` schaltet Code-Prüfungen ab, und der Knoten kündigt dann keine Fähigkeit an, deren Prüfung die Sandbox braucht.
+`auto` wählt unter Linux WebAssembly in `bwrap`, sonst WebAssembly allein (mit Stufe 2; heute ist die Sandbox immer `bwrap` und nicht einstellbar); `off` schaltet Code-Prüfungen ab, und der Knoten kündigt dann keine Fähigkeit an, deren Prüfung die Sandbox braucht.
 
 ## 8. Umsetzung in Stufen
 
 1. ✅ **Paket `internal/sandbox`** mit dem `bwrap`-Backend aus `internal/bench`; Tests für jede Grenze (Zeit, Speicher, Ausgabe, Dateien) und für Ausbruchsversuche (Netz, Dateien außerhalb lesen, in die Standardbibliothek schreiben); `swarmainet bench` nutzt es. Dateien kommen über Dateideskriptoren in ein größenbegrenztes tmpfs, sodass kein Verzeichnis des Rechners beschreibbar eingebunden ist; der Netztest läuft gegen einen Listener des Tests an `127.0.0.1` und scheitert mit „connection refused“, weil die Sandbox nur ein eigenes, leeres Loopback hat.
-2. **WebAssembly-Backend:** wazero, CPython für WASI, `swarmainet sandbox install`, dieselben Tests wie Stufe 1, Messung der Geschwindigkeit gegenüber nativem Python.
+2. ⏸ **WebAssembly-Backend** (zurückgestellt, Entscheidung vom 6.12.2026): wazero, CPython für WASI, `swarmainet sandbox install`, dieselben Tests wie Stufe 1, Messung der Geschwindigkeit gegenüber nativem Python. Grund: Die Sandbox dient nur internen Messungen – Code-Kanarien mit `cooperation.selection: bandit`, Code-Prüfungen über `swarmainet.checks`, `swarmainet bench`. Gewöhnliche Anfragen über die OpenAI-Schnittstelle (Open WebUI, Coding-Agenten und andere Clients) führen auf dem Knoten nie Code aus, und unter Linux reicht `bwrap` für die Messungen. Ohne Sandbox (macOS, Windows) antwortet ein Knoten wie gewohnt, nur ohne Code-Kanarien und Code-Prüfungen. Braucht später ein Koordinator ohne Sandbox Prüfungen, ist die Übergabe an einen vertrauten Linux-Knoten mit `bwrap` (Werkzeug-Knoten, Stufe 5) der erste Weg, vor WebAssembly.
 3. **Fälschungssichere Prüfung (§ 5)** mit Paaren aus Eingabe und Ausgabe (✅ umgesetzt); Code-Kanarien (✅ umgesetzt, Kooperation § 2.3, auf Hardware geprüft: [Bericht](../../bench/de/report-code-canary.md)) und Code-Prüfung in Aufträgen als objektives Signal (✅ Stufe 1 umgesetzt, Kooperation § 2.5).
 4. **Generatoren mit Code** im Kanarien-Pool, mit fester Uhr und Startwert (§ 6).
 5. **Werkzeug-Knoten:** Code für andere ausführen, nur mit Kredit und Grenzen je Peer, erst nach einem externen Audit (Bedrohungsmodell, „Sandbox-Audit“).
 
-**Gate:** Stufe 1 bis 3 unter Linux, macOS und Windows; alle Ausbruchs- und Grenztests bestehen auf jeder Plattform; Code-Kanarien auf Hardware mit echten Modellen geprüft, wie die Rechen-Kanarien ([Kanarien-Bericht](../../bench/de/report-canary.md)).
+**Gate:** Stufe 1 und 3 unter Linux (macOS und Windows erst mit Stufe 2); alle Ausbruchs- und Grenztests bestehen; Code-Kanarien auf Hardware mit echten Modellen geprüft, wie die Rechen-Kanarien ([Kanarien-Bericht](../../bench/de/report-canary.md)).
 
 ## 9. Offene Fragen
 
-1. **CPython unter wazero:** Läuft es vollständig, und um wie viel langsamer ist es als natives Python? Ein erster Probelauf ließ sich hier nicht ausführen, weil das Ausführen der heruntergeladenen Laufzeit noch nicht freigegeben war.
-2. **Verteilung der Laufzeit:** bei Bedarf laden (`sandbox install`) oder als Teil der Release-Archive? Entpackt 44 MB sind mehr als das Programm selbst. Die Lizenz von CPython (PSF) erlaubt die Weitergabe; der Hinweis muss beiliegen.
+1. **CPython unter wazero:** Läuft es vollständig, und um wie viel langsamer ist es als natives Python? Nicht erprobt; mit Stufe 2 zurückgestellt.
+2. **Verteilung der Laufzeit** (mit Stufe 2): bei Bedarf laden (`sandbox install`) oder als Teil der Release-Archive? Entpackt 44 MB sind mehr als das Programm selbst. Die Lizenz von CPython (PSF) erlaubt die Weitergabe; der Hinweis muss beiliegen.
 3. **Reine Python-Pakete:** Sollen Aufgaben Pakete aus einer festen Liste nennen können, die in das nur lesbare Verzeichnis der Laufzeit installiert werden?
 4. **Weitere Sprachen:** JavaScript, z. B. mit QuickJS für WASI, und andere nur bei Bedarf, jede mit eigener festgelegter Laufzeit.
 5. **Container-Schicht über `bwrap` hinaus:** `seccomp`-Filter und cgroup-Grenzen, oder reicht `bwrap` mit `prlimit`, wenn WebAssembly die innere Schicht ist? Stufe 1 begrenzt die Zahl der Prozesse noch nicht: Eine Fork-Bombe endet erst mit der Zeitgrenze. `RLIMIT_NPROC` zählt alle Prozesse des Benutzers und taugt deshalb nicht; passen würde eine cgroup mit `pids.max`.

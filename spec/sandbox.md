@@ -2,14 +2,14 @@
 
 **English** · [Deutsch](de/sandbox.md)
 
-Status: **draft**; stage 1 implemented (`internal/sandbox` with the `bwrap` backend, used by `swarmainet bench`). Makes the “WebAssembly sandbox without network and file access, on Linux additionally in a container” of the [concept](../docs/concept.md) and the [threat model](threat-model.md) concrete.
+Status: **draft**; stage 1 implemented (`internal/sandbox` with the `bwrap` backend, used by `swarmainet bench`, code canaries and code checks), stage 3 implemented; stage 2 (WebAssembly) **postponed** (§ 8). Makes the “WebAssembly sandbox without network and file access, on Linux additionally in a container” of the [concept](../docs/concept.md) and the [threat model](threat-model.md) concrete.
 
 Code from models runs today only in `swarmainet bench`, in a `bwrap` sandbox on Linux ([benchmark](benchmark.md)). Three things wait for a sandbox that every node has: **code canaries**, because canaries today only test arithmetic ([cooperation](cooperation.md) § 2.3, [canary report](../bench/report-canary.md)); **code checks as an objective signal** for the competence profile (cooperation § 2.2, rank 1); and **code checks and generators with code** in the [canary pool](benchmark-pool.md) (§ 3, § 8 stage 4).
 
 **Goals**
 
 1. Run untrusted Python code with tests on one's own node, without network, without access to the node's files, with limits for time, memory and output.
-2. On every platform of the release matrix (Linux, macOS, Windows), without installing further programs.
+2. On every platform of the release matrix (Linux, macOS, Windows), without installing further programs. *Postponed with stage 2; today only Linux.*
 3. A check that the checked code cannot fake: an answer that ends the process early or changes the tests must not count as passed.
 4. One interface for `swarmainet bench`, canaries, the competence profile and the canary pool.
 
@@ -64,6 +64,8 @@ The caller chooses nothing about isolation; the configuration does (§ 7).
 
 ### 4.2 WebAssembly backend
 
+*Postponed (§ 8, stage 2); the following describes the plan.*
+
 - **Runtime:** CPython for WASI (`wasm32-wasip1`), tier 2 platform of CPython since 3.13; about 16 MB compressed, 44 MB unpacked with the standard library.
 - **Engine:** [wazero](https://wazero.io), WebAssembly in pure Go without cgo, for all platforms of the release matrix; compiled modules are cached on disk.
 - **Files:** the standard library mounted read-only, the job directory as the only writable directory; no other directory is preopened.
@@ -104,22 +106,22 @@ sandbox:
   max_parallel: 0    # simultaneous jobs; 0: number of cores minus one
 ```
 
-`auto` chooses WebAssembly inside `bwrap` on Linux, otherwise WebAssembly alone; `off` disables code checks, and the node then announces no skill whose check needs the sandbox.
+`auto` chooses WebAssembly inside `bwrap` on Linux, otherwise WebAssembly alone (with stage 2; today the sandbox is always `bwrap` and is not configurable); `off` disables code checks, and the node then announces no skill whose check needs the sandbox.
 
 ## 8. Implementation in stages
 
 1. ✅ **Package `internal/sandbox`** with the `bwrap` backend from `internal/bench`; tests for every limit (time, memory, output, files) and for escape attempts (network, reading files outside, writing to the standard library); `swarmainet bench` uses it. Files enter via file descriptors into a size-limited tmpfs, so that no directory of the computer is mounted writable; the network test runs against a listener of the test on `127.0.0.1` and fails with “connection refused”, because the sandbox has only its own empty loopback.
-2. **WebAssembly backend:** wazero, CPython for WASI, `swarmainet sandbox install`, the same tests as stage 1, measurement of the speed against native Python.
+2. ⏸ **WebAssembly backend** (postponed, decision of 6 Dec 2026): wazero, CPython for WASI, `swarmainet sandbox install`, the same tests as stage 1, measurement of the speed against native Python. Reason: the sandbox only serves internal measurements – code canaries with `cooperation.selection: bandit`, code checks via `swarmainet.checks`, `swarmainet bench`. Ordinary requests through the OpenAI interface (Open WebUI, coding agents and other clients) never run code on the node, and on Linux `bwrap` is enough for the measurements. Without a sandbox (macOS, Windows), a node answers as usual, only without code canaries and code checks. If a coordinator without a sandbox needs checks later, handing them to a trusted Linux node with `bwrap` (tool node, stage 5) is the first option, before WebAssembly.
 3. **Unfakeable check (§ 5)** with input/output pairs (✅ implemented); code canaries (✅ implemented, cooperation § 2.3, checked on hardware: [report](../bench/report-code-canary.md)) and code checks in tasks as an objective signal (✅ stage 1 implemented, cooperation § 2.5).
 4. **Generators with code** in the canary pool, with fixed clock and seed (§ 6).
 5. **Tool node:** running code for others, only with credit and limits per peer, only after an external audit (threat model, “sandbox audit”).
 
-**Gate:** stage 1 to 3 on Linux, macOS and Windows; all escape and limit tests pass on every platform; code canaries checked on hardware with real models, as the arithmetic canaries ([canary report](../bench/report-canary.md)).
+**Gate:** stage 1 and 3 on Linux (macOS and Windows only with stage 2); all escape and limit tests pass; code canaries checked on hardware with real models, as the arithmetic canaries ([canary report](../bench/report-canary.md)).
 
 ## 9. Open questions
 
-1. **CPython under wazero:** does it run completely, and how much slower is it than native Python? A first probe failed to run here because executing the downloaded runtime was not yet approved.
-2. **Distribution of the runtime:** download on demand (`sandbox install`) or as part of the release archives? 44 MB unpacked is larger than the program itself. CPython’s licence (PSF) allows redistribution; the notice has to be included.
+1. **CPython under wazero:** does it run completely, and how much slower is it than native Python? Not probed; postponed with stage 2.
+2. **Distribution of the runtime** (with stage 2): download on demand (`sandbox install`) or as part of the release archives? 44 MB unpacked is larger than the program itself. CPython’s licence (PSF) allows redistribution; the notice has to be included.
 3. **Pure-Python packages:** should tasks be able to name packages from a fixed list that is installed into the runtime’s read-only directory?
 4. **Further languages:** JavaScript, e.g. with QuickJS for WASI, and others only on demand, each with its own pinned runtime.
 5. **Container layer beyond `bwrap`:** `seccomp` filter and cgroup limits, or is `bwrap` with `prlimit` enough when WebAssembly is the inner layer? Stage 1 does not yet limit the number of processes: a fork bomb only ends with the time limit. `RLIMIT_NPROC` counts all processes of the user and is therefore unsuitable; a cgroup with `pids.max` would fit.

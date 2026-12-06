@@ -302,7 +302,7 @@ Keine personenbezogenen Daten in öffentliche Aufträge. Confidential Computing 
 
 - Gateway, Inferenz-Backend und Verwaltung lauschen nur auf `localhost`.
 - Keine Shell-, Datei-, Browser- oder Netzwerkrechte für fremde Aufträge.
-- Fremder Code läuft künftig in einer WebAssembly-Sandbox ohne Netz- und Dateizugriff, unter Linux zusätzlich im Container (Phase 4).
+- Fremder Code, den der Knoten nur für eigene Messungen ausführt (Code-Kanarien, Code-Prüfungen), läuft in einer Sandbox ohne Netz- und Dateizugriff: heute `bwrap` unter Linux; eine WebAssembly-Sandbox für andere Plattformen ist zurückgestellt (Phase 4, [Sandbox](../../spec/de/sandbox.md)).
 - Größen-, Raten-, Zeit- und Bandbreitenlimits pro Peer; Replay-Schutz über Nonces und Ablaufzeiten.
 - Sofort-Stopp: laufende Fremdjobs abbrechen, keine weiteren Annahmen.
 

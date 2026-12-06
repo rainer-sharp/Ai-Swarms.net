@@ -302,7 +302,7 @@ No personal data in public tasks. Confidential computing (TEE) remains a later o
 
 - Gateway, inference backend and management listen on `localhost` only.
 - No shell, file, browser or network rights for foreign tasks.
-- In future, foreign code runs in a WebAssembly sandbox without network and file access, on Linux additionally in a container (phase 4).
+- Foreign code, which the node only runs for its own measurements (code canaries, code checks), runs in a sandbox without network and file access: today `bwrap` on Linux; a WebAssembly sandbox for other platforms is postponed (phase 4, [sandbox](../spec/sandbox.md)).
 - Size, rate, time and bandwidth limits per peer; replay protection via nonces and expiry times.
 - Emergency stop: abort running foreign jobs, accept nothing further.
 
