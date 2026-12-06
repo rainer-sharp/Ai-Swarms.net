@@ -105,7 +105,7 @@ Roles are dynamic: the same node can be a specialist for one task and a verifier
 | Verifier | Check a result, run tests, name errors | model of another family, tool node |
 | Synthesiser | Merge verified partial results, name open risks | strong generalist, preferably local |
 | Tool node | Embeddings, reranking, OCR, transcription (implemented), running code in a sandbox | special models, also weak hardware |
-| Network helper | Entry, DHT server, relay; later storing the benchmark pool | reachable nodes without a GPU, e.g. a VPS |
+| Network helper | Entry, DHT server, relay; later storing the canary pool | reachable nodes without a GPU, e.g. a VPS |
 
 | Pattern | Flow | Use | Status |
 |---|---|---|---|

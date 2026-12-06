@@ -4,14 +4,14 @@
 
 Status: **draft**; stage 1 implemented (`internal/sandbox` with the `bwrap` backend, used by `swarmainet bench`). Makes the “WebAssembly sandbox without network and file access, on Linux additionally in a container” of the [concept](../docs/concept.md) and the [threat model](threat-model.md) concrete.
 
-Code from models runs today only in `swarmainet bench`, in a `bwrap` sandbox on Linux ([benchmark](benchmark.md)). Three things wait for a sandbox that every node has: **code canaries**, because canaries today only test arithmetic ([cooperation](cooperation.md) § 2.3, [canary report](../bench/report-canary.md)); **code checks as an objective signal** for the competence profile (cooperation § 2.2, rank 1); and **code checks and generators with code** in the [benchmark pool](benchmark-pool.md) (§ 3.2, § 8 stage 5).
+Code from models runs today only in `swarmainet bench`, in a `bwrap` sandbox on Linux ([benchmark](benchmark.md)). Three things wait for a sandbox that every node has: **code canaries**, because canaries today only test arithmetic ([cooperation](cooperation.md) § 2.3, [canary report](../bench/report-canary.md)); **code checks as an objective signal** for the competence profile (cooperation § 2.2, rank 1); and **code checks and generators with code** in the [canary pool](benchmark-pool.md) (§ 3, § 8 stage 4).
 
 **Goals**
 
 1. Run untrusted Python code with tests on one's own node, without network, without access to the node's files, with limits for time, memory and output.
 2. On every platform of the release matrix (Linux, macOS, Windows), without installing further programs.
 3. A check that the checked code cannot fake: an answer that ends the process early or changes the tests must not count as passed.
-4. One interface for `swarmainet bench`, canaries, the competence profile and the benchmark pool.
+4. One interface for `swarmainet bench`, canaries, the competence profile and the canary pool.
 
 **Non-goals:** general computing for strangers in the first version (the tool node of the concept comes last, § 8); GPU access; native libraries such as numpy in the WebAssembly sandbox; protection against side channels (timing, cache) – the sandbox protects the node’s data and resources, not secrets in the same process.
 
@@ -87,7 +87,7 @@ Today the harness runs solution and tests in the same Python process and counts 
 2. The harness calls the entry point with each input and writes the outputs as JSON lines (value, or type of the exception) to stdout.
 3. The node compares them outside with the expected outputs. Missing, superfluous or malformed lines count as failed; so does exceeding a limit.
 
-The solution can thus end the process or change the harness, but it cannot know which outputs are expected. Tests in the form `check(f)` with `assert` stay allowed for `swarmainet bench` with own models; canaries and objective signals use only input/output pairs. Generators (benchmark pool § 3.2) produce such pairs directly.
+The solution can thus end the process or change the harness, but it cannot know which outputs are expected. Tests in the form `check(f)` with `assert` stay allowed for `swarmainet bench` with own models; canaries and objective signals use only input/output pairs. Generators (canary pool § 3) produce such pairs directly.
 
 **Implementation (`sandbox.CheckIO`):** a case is `{"args": [...], "expect": <value>}` or `{"args": [...], "raises": "<type name>"}`, values in JSON (tuples arrive as lists). The harness swallows the solution’s own output (`print`) and writes one line per case with a control character as prefix, `{"i": <number>, "value" | "raises" | "unserializable"}`. The node requires exactly one line per case; duplicate, missing or unreadable lines count as failed. Numbers are compared exactly as fractions (`2` equals `2.0`, long integers digit by digit). In `swarmainet bench`, a code part with `cases` instead of `tests` is checked this way.
 
@@ -111,7 +111,7 @@ sandbox:
 1. ✅ **Package `internal/sandbox`** with the `bwrap` backend from `internal/bench`; tests for every limit (time, memory, output, files) and for escape attempts (network, reading files outside, writing to the standard library); `swarmainet bench` uses it. Files enter via file descriptors into a size-limited tmpfs, so that no directory of the computer is mounted writable; the network test runs against a listener of the test on `127.0.0.1` and fails with “connection refused”, because the sandbox has only its own empty loopback.
 2. **WebAssembly backend:** wazero, CPython for WASI, `swarmainet sandbox install`, the same tests as stage 1, measurement of the speed against native Python.
 3. **Unfakeable check (§ 5)** with input/output pairs (✅ implemented); code canaries (✅ implemented, cooperation § 2.3, checked on hardware: [report](../bench/report-code-canary.md)) and code checks in tasks as an objective signal (draft: cooperation § 2.5).
-4. **Generators with code** in the benchmark pool, with fixed clock and seed (§ 6).
+4. **Generators with code** in the canary pool, with fixed clock and seed (§ 6).
 5. **Tool node:** running code for others, only with credit and limits per peer, only after an external audit (threat model, “sandbox audit”).
 
 **Gate:** stage 1 to 3 on Linux, macOS and Windows; all escape and limit tests pass on every platform; code canaries checked on hardware with real models, as the arithmetic canaries ([canary report](../bench/report-canary.md)).

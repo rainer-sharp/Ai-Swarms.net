@@ -92,7 +92,7 @@ Full report: [`bench/report-r1.md`](../bench/report-r1.md). Runtime just under 4
 - The verifier probably reports flaws too often (17 times in `draft-verify`, mostly on maths drafts of a model that solves all maths tasks on its own).
 - The errors of the single models hardly overlap – the precondition for a swarm advantage remains.
 
-**For round 2:** harder tasks (goal: best single model at 50–70 %), record intermediate texts (implemented, see implementation item 5), `reasoning.math` also for the Qwen models, a more restrained verifier for maths (implemented, see implementation item 6).
+**For round 2:** harder tasks from existing, recognised benchmarks (goal: best single model at 50–70 %; own generated tasks did not get there, see [canary pool](benchmark-pool.md)), record intermediate texts (implemented, see implementation item 5), `reasoning.math` also for the Qwen models, a more restrained verifier for maths (implemented, see implementation item 6).
 
 ## Mixed task set (hypothesis 2)
 

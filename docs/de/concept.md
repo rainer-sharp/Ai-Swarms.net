@@ -105,7 +105,7 @@ Rollen sind dynamisch: Derselbe Knoten kann bei einer Aufgabe Spezialist sein un
 | Prüfer | Ergebnis prüfen, Tests ausführen, Fehler benennen | Modell anderer Familie, Werkzeug-Knoten |
 | Synthesizer | Geprüfte Teilergebnisse zusammenführen, offene Risiken nennen | starker Generalist, bevorzugt lokal |
 | Werkzeug-Knoten | Embeddings, Reranking, OCR, Transkription (umgesetzt), Code in Sandbox ausführen | Spezialmodelle, auch schwache Hardware |
-| Netzwerkhelfer | Einstieg, DHT-Server, Relay; später Benchmark-Pool speichern | erreichbare Knoten ohne GPU, z. B. ein VPS |
+| Netzwerkhelfer | Einstieg, DHT-Server, Relay; später Kanarien-Pool speichern | erreichbare Knoten ohne GPU, z. B. ein VPS |
 
 | Muster | Ablauf | Einsatz | Stand |
 |---|---|---|---|

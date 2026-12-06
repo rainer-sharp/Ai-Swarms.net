@@ -4,14 +4,14 @@
 
 Stand: **Entwurf**; Stufe 1 umgesetzt (`internal/sandbox` mit dem `bwrap`-Backend, genutzt von `swarmainet bench`). Macht die „WebAssembly-Sandbox ohne Netz- und Dateizugriff, unter Linux zusätzlich in einem Container“ aus dem [Konzept](../../docs/de/concept.md) und dem [Bedrohungsmodell](threat-model.md) konkret.
 
-Code von Modellen läuft heute nur in `swarmainet bench`, in einer `bwrap`-Sandbox unter Linux ([Benchmark](benchmark.md)). Drei Dinge warten auf eine Sandbox, die jeder Knoten hat: **Code-Kanarien**, denn Kanarien prüfen heute nur Rechnungen ([Kooperation](cooperation.md) § 2.3, [Kanarien-Bericht](../../bench/de/report-canary.md)); **Code-Prüfungen als objektives Signal** für das Kompetenzprofil (Kooperation § 2.2, Rang 1); und **Code-Prüfungen und Generatoren mit Code** im [Benchmark-Pool](benchmark-pool.md) (§ 3.2, § 8 Stufe 5).
+Code von Modellen läuft heute nur in `swarmainet bench`, in einer `bwrap`-Sandbox unter Linux ([Benchmark](benchmark.md)). Drei Dinge warten auf eine Sandbox, die jeder Knoten hat: **Code-Kanarien**, denn Kanarien prüfen heute nur Rechnungen ([Kooperation](cooperation.md) § 2.3, [Kanarien-Bericht](../../bench/de/report-canary.md)); **Code-Prüfungen als objektives Signal** für das Kompetenzprofil (Kooperation § 2.2, Rang 1); und **Code-Prüfungen und Generatoren mit Code** im [Kanarien-Pool](benchmark-pool.md) (§ 3, § 8 Stufe 4).
 
 **Ziele**
 
 1. Fremden Python-Code mit Tests auf dem eigenen Knoten ausführen, ohne Netz, ohne Zugriff auf die Dateien des Knotens, mit Grenzen für Zeit, Speicher und Ausgabe.
 2. Auf allen Plattformen der Release-Matrix (Linux, macOS, Windows), ohne weitere Programme zu installieren.
 3. Eine Prüfung, die der geprüfte Code nicht fälschen kann: Eine Antwort, die den Prozess vorzeitig beendet oder die Tests verändert, darf nicht als bestanden zählen.
-4. Eine Schnittstelle für `swarmainet bench`, Kanarien, das Kompetenzprofil und den Benchmark-Pool.
+4. Eine Schnittstelle für `swarmainet bench`, Kanarien, das Kompetenzprofil und den Kanarien-Pool.
 
 **Nicht-Ziele:** allgemeines Rechnen für Fremde in der ersten Fassung (der Werkzeug-Knoten aus dem Konzept kommt zuletzt, § 8); GPU-Zugriff; native Bibliotheken wie numpy in der WebAssembly-Sandbox; Schutz vor Seitenkanälen (Laufzeit, Cache) – die Sandbox schützt Daten und Ressourcen des Knotens, nicht Geheimnisse im selben Prozess.
 
@@ -87,7 +87,7 @@ Heute führt das Harness Lösung und Tests im selben Python-Prozess aus und wert
 2. Das Harness ruft den Einstiegspunkt mit jeder Eingabe auf und schreibt die Ausgaben als JSON-Zeilen (Wert oder Typ der Ausnahme) nach stdout.
 3. Der Knoten vergleicht sie außerhalb mit den erwarteten Ausgaben. Fehlende, überzählige oder fehlerhafte Zeilen zählen als nicht bestanden, ebenso das Überschreiten einer Grenze.
 
-Die Lösung kann so den Prozess beenden oder das Harness verändern, aber nicht wissen, welche Ausgaben erwartet werden. Tests in der Form `check(f)` mit `assert` bleiben für `swarmainet bench` mit eigenen Modellen erlaubt; Kanarien und objektive Signale nutzen nur Paare aus Eingabe und Ausgabe. Generatoren (Benchmark-Pool § 3.2) erzeugen solche Paare direkt.
+Die Lösung kann so den Prozess beenden oder das Harness verändern, aber nicht wissen, welche Ausgaben erwartet werden. Tests in der Form `check(f)` mit `assert` bleiben für `swarmainet bench` mit eigenen Modellen erlaubt; Kanarien und objektive Signale nutzen nur Paare aus Eingabe und Ausgabe. Generatoren (Kanarien-Pool § 3) erzeugen solche Paare direkt.
 
 **Umsetzung (`sandbox.CheckIO`):** Ein Fall ist `{"args": [...], "expect": <Wert>}` oder `{"args": [...], "raises": "<Typname>"}`, Werte in JSON (Tupel kommen als Listen an). Das Harness verschluckt die eigene Ausgabe der Lösung (`print`) und schreibt je Fall eine Zeile mit einem Steuerzeichen als Präfix, `{"i": <Nummer>, "value" | "raises" | "unserializable"}`. Der Knoten verlangt genau eine Zeile je Fall; doppelte, fehlende oder unlesbare Zeilen zählen als nicht bestanden. Zahlen werden exakt als Bruch verglichen (`2` gleich `2.0`, lange ganze Zahlen Ziffer für Ziffer). In `swarmainet bench` wird ein Code-Teil mit `cases` statt `tests` so geprüft.
 
@@ -111,7 +111,7 @@ sandbox:
 1. ✅ **Paket `internal/sandbox`** mit dem `bwrap`-Backend aus `internal/bench`; Tests für jede Grenze (Zeit, Speicher, Ausgabe, Dateien) und für Ausbruchsversuche (Netz, Dateien außerhalb lesen, in die Standardbibliothek schreiben); `swarmainet bench` nutzt es. Dateien kommen über Dateideskriptoren in ein größenbegrenztes tmpfs, sodass kein Verzeichnis des Rechners beschreibbar eingebunden ist; der Netztest läuft gegen einen Listener des Tests an `127.0.0.1` und scheitert mit „connection refused“, weil die Sandbox nur ein eigenes, leeres Loopback hat.
 2. **WebAssembly-Backend:** wazero, CPython für WASI, `swarmainet sandbox install`, dieselben Tests wie Stufe 1, Messung der Geschwindigkeit gegenüber nativem Python.
 3. **Fälschungssichere Prüfung (§ 5)** mit Paaren aus Eingabe und Ausgabe (✅ umgesetzt); Code-Kanarien (✅ umgesetzt, Kooperation § 2.3, auf Hardware geprüft: [Bericht](../../bench/de/report-code-canary.md)) und Code-Prüfung in Aufträgen als objektives Signal (Entwurf: Kooperation § 2.5).
-4. **Generatoren mit Code** im Benchmark-Pool, mit fester Uhr und Startwert (§ 6).
+4. **Generatoren mit Code** im Kanarien-Pool, mit fester Uhr und Startwert (§ 6).
 5. **Werkzeug-Knoten:** Code für andere ausführen, nur mit Kredit und Grenzen je Peer, erst nach einem externen Audit (Bedrohungsmodell, „Sandbox-Audit“).
 
 **Gate:** Stufe 1 bis 3 unter Linux, macOS und Windows; alle Ausbruchs- und Grenztests bestehen auf jeder Plattform; Code-Kanarien auf Hardware mit echten Modellen geprüft, wie die Rechen-Kanarien ([Kanarien-Bericht](../../bench/de/report-canary.md)).

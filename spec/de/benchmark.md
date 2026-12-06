@@ -92,7 +92,7 @@ Vollständiger Bericht: [`bench/de/report-r1.md`](../../bench/de/report-r1.md). 
 - Der Prüfer meldet vermutlich zu oft Mängel (17-mal in `draft-verify`, überwiegend bei Mathe-Entwürfen eines Modells, das allein alle Matheaufgaben löst).
 - Die Fehler der Einzelmodelle überlappen kaum – die Voraussetzung für einen Schwarm-Vorteil bleibt bestehen.
 
-**Für Runde 2:** schwerere Aufgaben (Ziel: bestes Einzelmodell bei 50–70 %), Zwischentexte mitschreiben (umgesetzt, siehe Umsetzung Punkt 5), `reasoning.math` auch bei den Qwen-Modellen, zurückhaltenderer Prüfer bei Mathe (umgesetzt, siehe Umsetzung Punkt 6).
+**Für Runde 2:** schwerere Aufgaben aus vorhandenen, anerkannten Benchmarks (Ziel: bestes Einzelmodell bei 50–70 %; eigene erzeugte Aufgaben kamen nicht dahin, siehe [Kanarien-Pool](benchmark-pool.md)), Zwischentexte mitschreiben (umgesetzt, siehe Umsetzung Punkt 5), `reasoning.math` auch bei den Qwen-Modellen, zurückhaltenderer Prüfer bei Mathe (umgesetzt, siehe Umsetzung Punkt 6).
 
 ## Gemischter Aufgabensatz (Hypothese 2)
 

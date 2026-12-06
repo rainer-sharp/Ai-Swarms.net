@@ -171,7 +171,7 @@ Das Präfix trennt den Schwarm von anderen libp2p-Netzen (z. B. IPFS) und privat
 - **Zweck 1, Peer-Routing:** Adressen zu einer bekannten Peer-ID finden. Damit erreicht ein Knoten seine `trusted_peers` an anderen Standorten, ohne deren IP zu kennen.
 - **Zweck 2, Fähigkeitsverweise:** Abschnitt 5.
 - Der Knoten SOLL keine beliebigen Werte (`PUT_VALUE`) annehmen. Gespeichert werden nur Provider-Einträge und Peer-Adressen. Damit gibt es keinen frei beschreibbaren Speicher, den Fremde füllen können.
-- Validator-Namensraum `/swarmainet/` ist reserviert für spätere signierte Einträge (z. B. Benchmark-Pool, Phase 4).
+- Validator-Namensraum `/swarmainet/` ist reserviert für spätere signierte Einträge (z. B. Kanarien-Pool, Phase 4).
 
 ## 5. Fähigkeiten finden
 

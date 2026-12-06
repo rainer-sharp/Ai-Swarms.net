@@ -36,7 +36,7 @@
 | Trittbrettfahrer | Kreditlimits, Tit-for-Tat, begrenztes Optimistic Unchoking | Quittungen ab Phase 1, Kredit ab Phase 4 |
 | Sybil | Proof of Useful Work, erarbeitetes Vertrauen, Bürgschaften | Phase 1: nur vertrauter Kreis |
 | Bewertungs-Kartelle | subjektives Vertrauen, objektive Prüfungen vor Meinungen | Phase 3 |
-| Benchmark-Manipulation | Commit-Reveal, Rotation, Reputation der Einreicher | Phase 4 |
+| Benchmark-Manipulation | Kanarien nur aus Generatoren (neue Aufgabe je Einsatz), lokaler Ruf der Einreicher ([Kanarien-Pool](benchmark-pool.md)) | Phase 4 |
 | Eclipse | viele Einstiegsquellen, Peers aus verschiedenen Netzen, vertraute Peers merken, Diversitätsfilter in Peer-Cache und Routing-Tabelle | Phase 2, umgesetzt ([P2P-Schicht](p2p-layer.md) § 2.1, § 8) |
 | DHT-Vergiftung, Gossip-Spam | keine frei beschreibbaren DHT-Werte, Provider-Einträge nur für sich selbst, Fähigkeiten signiert direkt beim Peer, kein Gossip in Phase 2, Ratenlimits | Phase 2, umgesetzt ([P2P-Schicht](p2p-layer.md) § 4, § 5, § 8) |
 | Missbrauch fremder Relays | im offenen Netz automatisch nur bei öffentlich erreichbaren Knoten und mit sparsamem Zeit-, Daten- und Verbindungsbudget, abschaltbar; Inhalt Ende-zu-Ende verschlüsselt, Metadaten sichtbar | Phase 2, umgesetzt ([P2P-Schicht](p2p-layer.md) § 6) |

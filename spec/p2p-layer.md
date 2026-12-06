@@ -171,7 +171,7 @@ The prefix separates the swarm from other libp2p networks (e.g. IPFS) and privat
 - **Purpose 1, peer routing:** finding addresses for a known peer ID. With this a node reaches its `trusted_peers` at other sites without knowing their IP.
 - **Purpose 2, capability references:** section 5.
 - The node SHOULD NOT accept arbitrary values (`PUT_VALUE`). Only provider records and peer addresses are stored. There is thus no freely writable storage that strangers can fill.
-- The validator namespace `/swarmainet/` is reserved for later signed records (e.g. benchmark pool, phase 4).
+- The validator namespace `/swarmainet/` is reserved for later signed records (e.g. canary pool, phase 4).
 
 ## 5. Finding capabilities
 

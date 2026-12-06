@@ -36,7 +36,7 @@
 | Free riders | credit limits, tit-for-tat, limited optimistic unchoking | receipts from phase 1, credit from phase 4 |
 | Sybil | proof of useful work, earned trust, guarantees | phase 1: trusted circle only |
 | Rating cartels | subjective trust, objective checks before opinions | phase 3 |
-| Benchmark manipulation | commit-reveal, rotation, reputation of submitters | phase 4 |
+| Benchmark manipulation | canaries only from generators (new task for every use), local reputation of submitters ([canary pool](benchmark-pool.md)) | phase 4 |
 | Eclipse | many entry sources, peers from different networks, remember trusted peers, diversity filter in peer cache and routing table | phase 2, implemented ([P2P layer](p2p-layer.md) § 2.1, § 8) |
 | DHT poisoning, gossip spam | no freely writable DHT values, provider records only for oneself, capabilities signed directly at the peer, no gossip in phase 2, rate limits | phase 2, implemented ([P2P layer](p2p-layer.md) § 4, § 5, § 8) |
 | Abuse of foreign relays | in the open network automatic only for publicly reachable nodes and with a conservative time, data and connection budget, can be disabled; content end-to-end encrypted, metadata visible | phase 2, implemented ([P2P layer](p2p-layer.md) § 6) |
