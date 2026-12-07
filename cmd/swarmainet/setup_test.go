@@ -1,0 +1,231 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Rainer Sestig und Mitwirkende.
+
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// fakeOllama antwortet wie Ollama auf /v1/models und /api/show.
+func fakeOllama(t *testing.T) *httptest.Server {
+	t.Helper()
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /v1/models", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"object":"list","data":[{"id":"qwen3:8b"},{"id":"nomic-embed-text:latest"},{"id":"llama3.1:8b"}]}`))
+	})
+	mux.HandleFunc("POST /api/show", func(w http.ResponseWriter, r *http.Request) {
+		var req struct{ Model string }
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		if req.Model == "qwen3:8b" {
+			_, _ = w.Write([]byte(`{"capabilities":["completion","tools"],"model_info":{"general.architecture":"qwen3","qwen3.context_length":40960}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"capabilities":["completion"],"model_info":{"llama.context_length":131072}}`))
+	})
+	srv := httptest.NewServer(mux)
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+type setupRun struct {
+	env   setupEnv
+	out   *bytes.Buffer
+	calls []string
+	dir   string
+}
+
+// newSetupRun: Umgebung ohne Eingriffe ins System; busy sind belegte Ports.
+func newSetupRun(t *testing.T, input string, busy ...int) *setupRun {
+	t.Helper()
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "download", "swarmainet")
+	if err := os.MkdirAll(filepath.Dir(exe), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(exe, []byte("programm"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r := &setupRun{out: &bytes.Buffer{}, dir: dir}
+	r.env = setupEnv{
+		in: bufio.NewReader(strings.NewReader(input)), out: r.out, home: dir,
+		defaultPath: filepath.Join(dir, ".swarmainet", "config.yaml"),
+		exe:         exe,
+		binDir:      filepath.Join(dir, "bin"),
+		unitDir:     filepath.Join(dir, "units"),
+		portFree:    func(p int, udp bool) bool { return !slices.Contains(busy, p) },
+		run: func(name string, args ...string) error {
+			r.calls = append(r.calls, name+" "+strings.Join(args, " "))
+			return nil
+		},
+		status: func(string) (*setupStatus, error) {
+			return &setupStatus{Version: "v0.13.0", PeerID: "12D3KooWTest", Peers: []any{map[string]any{}}}, nil
+		},
+	}
+	return r
+}
+
+// TestSetupOpenProvider: offenes Netz, Modelle von Ollama, Anbieten für
+// Fremde, immer; Standardports belegt, Programm kopiert, Dienst eingerichtet.
+func TestSetupOpenProvider(t *testing.T) {
+	srv := fakeOllama(t)
+	r := newSetupRun(t, "1\n\n\nj\n2\n\n\n", 4711, 7711)
+	r.env.servers = []modelServer{{"ollama", srv.URL + "/v1"}}
+	path := filepath.Join(r.dir, ".swarmainet", "config.yaml")
+	if err := cmdSetup(path, r.env); err != nil {
+		t.Fatalf("%v\n%s", err, r.out)
+	}
+	cfg := loadCfg(t, path)
+	n := cfg.Node
+	if n.NetworkID != "swarmainet" || n.NetworkKeyFile != "" {
+		t.Fatalf("netz %q schlüssel %q", n.NetworkID, n.NetworkKeyFile)
+	}
+	if n.Gateway != "127.0.0.1:7712" {
+		t.Fatalf("gateway %s", n.Gateway)
+	}
+	for _, a := range n.Listen {
+		if !strings.HasSuffix(a, "/4712") && !strings.HasSuffix(a, "/4712/quic-v1") {
+			t.Fatalf("listen %v", n.Listen)
+		}
+	}
+	if !n.Provide || !cfg.Resources.AcceptPublicTasks || len(cfg.Resources.Schedule.Windows) != 0 {
+		t.Fatalf("anbieten: provide %v public %v fenster %v", n.Provide, cfg.Resources.AcceptPublicTasks, cfg.Resources.Schedule.Windows)
+	}
+	if len(cfg.Backends) != 1 || cfg.Backends[0].URL != srv.URL+"/v1" {
+		t.Fatalf("backends %+v", cfg.Backends)
+	}
+	ms := cfg.Backends[0].Models
+	if len(ms) != 2 || ms[0].Name != "qwen3:8b" || ms[1].Name != "llama3.1:8b" {
+		t.Fatalf("modelle %+v (embedding-modell nicht standardmäßig)", ms)
+	}
+	if !ms[0].Tools || ms[0].Context != 40960 || !ms[0].Offer || ms[1].Tools || ms[1].Context != 131072 {
+		t.Fatalf("modelldetails %+v", ms)
+	}
+	if b, err := os.ReadFile(filepath.Join(r.dir, "bin", "swarmainet")); err != nil || string(b) != "programm" {
+		t.Fatalf("programmkopie: %q %v", b, err)
+	}
+	unit, err := os.ReadFile(filepath.Join(r.dir, "units", "swarmainet.service"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "ExecStart=" + filepath.Join(r.dir, "bin", "swarmainet") + " run -config " + path + "\n"; !strings.Contains(string(unit), want) {
+		t.Fatalf("dienst:\n%s\nerwartet %q", unit, want)
+	}
+	want := []string{"systemctl --user daemon-reload", "systemctl --user enable swarmainet", "systemctl --user restart swarmainet", "loginctl enable-linger"}
+	if !slices.Equal(r.calls, want) {
+		t.Fatalf("aufrufe %q", r.calls)
+	}
+	if !strings.Contains(r.out.String(), "Peer-ID:   12D3KooWTest") || !strings.Contains(r.out.String(), "http://127.0.0.1:7712/v1") {
+		t.Fatalf("ausgabe:\n%s", r.out)
+	}
+}
+
+// TestSetupSecondInstance: eine weitere Instanz meidet die Ports des
+// vorhandenen Knotens, auch wenn er nicht läuft; ohne Modelle wird nichts
+// angeboten, und ohne Zustimmung entsteht weder Kopie noch Dienst.
+func TestSetupSecondInstance(t *testing.T) {
+	r := newSetupRun(t, "1\n\nn\nn\n")
+	if _, _, err := createConfig(r.env.defaultPath, true); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(r.dir, "kredit-test", "config.yaml")
+	if err := cmdSetup(path, r.env); err != nil {
+		t.Fatalf("%v\n%s", err, r.out)
+	}
+	cfg := loadCfg(t, path)
+	if cfg.Node.Gateway != "127.0.0.1:7712" || !strings.HasSuffix(cfg.Node.Listen[0], "/4712/quic-v1") {
+		t.Fatalf("ports: %s %v", cfg.Node.Gateway, cfg.Node.Listen)
+	}
+	if cfg.Node.DataDir != filepath.Dir(path) {
+		t.Fatalf("datenverzeichnis %s", cfg.Node.DataDir)
+	}
+	if cfg.Node.Provide || len(cfg.Backends) != 1 || len(cfg.Backends[0].Models) != 0 {
+		t.Fatalf("ohne modelle: provide %v backends %v", cfg.Node.Provide, cfg.Backends)
+	}
+	if len(r.calls) != 0 {
+		t.Fatalf("aufrufe ohne zustimmung: %q", r.calls)
+	}
+	if _, err := os.Stat(filepath.Join(r.dir, "bin")); !os.IsNotExist(err) {
+		t.Fatalf("programm ohne zustimmung kopiert: %v", err)
+	}
+	if !strings.Contains(r.out.String(), "run -config "+path) {
+		t.Fatalf("startbefehl fehlt:\n%s", r.out)
+	}
+	if got := unitName(path, r.env.defaultPath); got != "swarmainet-kredit-test" {
+		t.Fatalf("dienstname %s", got)
+	}
+}
+
+// TestSetupJoinPrivate: Beitritt per Link in ein privates Netz; es lauscht
+// nur über TCP, die Modelle bietet es den eigenen Geräten an.
+func TestSetupJoinPrivate(t *testing.T) {
+	srv := fakeOllama(t)
+	link := inviteLink(t, "p-home", true)
+	r := newSetupRun(t, "3\nkein-link\n"+link+"\n1\n\n\n1\nn\nn\n")
+	r.env.servers = []modelServer{{"ollama", srv.URL + "/v1"}}
+	path := filepath.Join(r.dir, ".swarmainet", "config.yaml")
+	if err := cmdSetup(path, r.env); err != nil {
+		t.Fatalf("%v\n%s", err, r.out)
+	}
+	cfg := loadCfg(t, path)
+	n := cfg.Node
+	if n.NetworkID != "p-home" || n.NetworkKeyFile == "" || len(n.Bootstrap) != 1 {
+		t.Fatalf("netz %+v", n)
+	}
+	for _, a := range n.Listen {
+		if !strings.Contains(a, "/tcp/4711") {
+			t.Fatalf("privates netz lauscht auf %v", n.Listen)
+		}
+	}
+	if !n.Provide || cfg.Resources.AcceptPublicTasks || len(cfg.Resources.Schedule.Windows) == 0 {
+		t.Fatalf("anbieten: provide %v public %v fenster %v", n.Provide, cfg.Resources.AcceptPublicTasks, cfg.Resources.Schedule.Windows)
+	}
+	if ms := cfg.Backends[0].Models; len(ms) != 1 || ms[0].Name != "qwen3:8b" {
+		t.Fatalf("modelle %+v", ms)
+	}
+	if !strings.Contains(r.out.String(), "Ungültiger Link") {
+		t.Fatalf("ungültiger link nicht gemeldet:\n%s", r.out)
+	}
+}
+
+// TestSetupKeepsConfig: Eine vorhandene Konfiguration bleibt unverändert.
+func TestSetupKeepsConfig(t *testing.T) {
+	r := newSetupRun(t, "n\n")
+	path := initAt(t, true)
+	before, _ := os.ReadFile(path)
+	if err := cmdSetup(path, r.env); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := os.ReadFile(path)
+	if !bytes.Equal(before, after) || len(r.calls) != 0 {
+		t.Fatalf("konfiguration geändert oder dienst angefasst: %q", r.calls)
+	}
+}
+
+// TestJoinPrivateAfterOpenInit: Wer mit init -open begann und dann einem
+// privaten Netz beitritt, lauscht nur noch über TCP (sonst startet der
+// Knoten nicht).
+func TestJoinPrivateAfterOpenInit(t *testing.T) {
+	path := initAt(t, true)
+	if err := cmdJoin(path, inviteLink(t, "p-home", true), ""); err != nil {
+		t.Fatal(err)
+	}
+	cfg := loadCfg(t, path)
+	if len(cfg.Node.Listen) != 2 {
+		t.Fatalf("listen %v", cfg.Node.Listen)
+	}
+	for _, a := range cfg.Node.Listen {
+		if !strings.Contains(a, "/tcp/") {
+			t.Fatalf("listen %v", cfg.Node.Listen)
+		}
+	}
+}

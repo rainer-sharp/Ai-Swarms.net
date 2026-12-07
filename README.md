@@ -38,13 +38,20 @@ What has not been shown yet: whether a team of chat models gives better answers 
 
 ## Quick start
 
-Requirements: a running inference server with an OpenAI-compatible API, e.g. Ollama. From version 0.4.0, [releases](https://github.com/rainer-sharp/Ai-Swarms.net/releases) contain the program ready to run for Linux, macOS and Windows ([installation](docs/installation.md#prebuilt-binaries)); building it yourself needs Go 1.27:
+Requirements: a running inference server with an OpenAI-compatible API, e.g. Ollama. On Linux and macOS, one command installs the latest release and sets up the node – network, models, offering, service – in a short dialogue ([installation](docs/installation.md#quick-start)):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.sh | sh
+```
+
+By hand instead: [releases](https://github.com/rainer-sharp/Ai-Swarms.net/releases) contain the program ready to run for Linux, macOS and Windows ([installation](docs/installation.md#prebuilt-binaries)); building it yourself needs Go 1.27:
 
 ```sh
 git clone https://github.com/rainer-sharp/Ai-Swarms.net.git
 cd Ai-Swarms.net
 go build -o swarmainet ./cmd/swarmainet
 
+./swarmainet setup                   # dialogue as above; or step by step:
 ./swarmainet init                    # creates ~/.swarmainet/config.yaml and a private network of your own
 $EDITOR ~/.swarmainet/config.yaml    # add your models under backends
 ./swarmainet run

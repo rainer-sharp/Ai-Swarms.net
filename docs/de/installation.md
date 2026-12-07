@@ -8,6 +8,27 @@
 - **Go 1.27** nur zum Bauen aus den Quellen (Version siehe `go.mod`); ab Version 0.4.0 gibt es [fertige Programmdateien](#fertige-programmdateien).
 - Linux ist das Hauptsystem. macOS sollte laufen, ist aber nicht geprüft. Windows ist ebenfalls nicht geprüft.
 
+## Schnellstart
+
+Unter Linux und macOS installiert ein Befehl das neueste Release und richtet den Knoten ein, ohne root und ohne Go:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.sh | sh
+```
+
+[`install.sh`](../../install.sh) lädt das Archiv für das System, prüft es gegen `SHA256SUMS`, legt das Programm nach `~/.local/bin` und startet `swarmainet setup`. `setup` stellt einige Fragen:
+
+1. **Netz:** das offene Netz, ein eigenes privates Netz oder ein Einladungslink (privates Netz, Gruppennetz oder offenes Netz mit Einstieg).
+2. **Modelle:** Es sucht Ollama, llama.cpp, LM Studio und vLLM auf ihren üblichen Ports, zeigt deren Modelle und fragt, welche der Knoten nutzt; weitere Server im LAN lassen sich per URL ergänzen. Bei Ollama übernimmt es auch Kontextlänge und ob ein Modell Werkzeuge und Bilder beherrscht. Ohne Modelle stellt der Knoten nur Aufträge und trägt das Netz mit.
+3. **Anbieten:** ob der Knoten für andere rechnet – im offenen Netz auch für Fremde (`accept_public_tasks`) – und ob nur werktags nachts und am Wochenende oder immer.
+4. **Start:** unter Linux als systemd-Benutzerdienst, der mit dem Rechner startet; sonst nennt es den Startbefehl.
+
+Danach wartet es auf die erste Verbindung und zeigt Peer-ID, Netz und den OpenAI-Endpunkt. Belegte Ports (ein anderer Knoten auf demselben Rechner) meidet es von selbst: `swarmainet setup -config ~/test/config.yaml` richtet eine weitere Instanz neben einem vorhandenen Knoten ein, mit eigenen Ports, Schlüsseln und dem Dienst `swarmainet-test` (über das Installationsskript: `… | sh -s -- -config ~/test/config.yaml`). Eine vorhandene Konfiguration bleibt unverändert; `setup` richtet dann nur Programm und Dienst ein.
+
+**Aktualisieren:** denselben Befehl erneut ausführen. Ist schon ein Knoten eingerichtet, ersetzt das Skript nur das Programm und startet die laufenden Dienste, die es nutzen, neu.
+
+`setup` geht auch mit einem heruntergeladenen oder selbst gebauten Programm (`./swarmainet setup`); es bietet dann an, das Programm nach `~/.local/bin` zu kopieren, damit der Dienst eine feste Fassung startet. Alle Einstellungen bleiben danach in der Konfigurationsdatei zugänglich ([unten](#die-wichtigsten-einstellungen)).
+
 ## Fertige Programmdateien
 
 Ab Version 0.4.0 enthält jedes [Release](https://github.com/rainer-sharp/Ai-Swarms.net/releases) Archive für Linux, macOS und Windows, je für `amd64` und `arm64` (`arm64` etwa für einen Raspberry Pi 4 oder 5 mit 64-Bit-System oder einen Mac mit Apple-Chip). Jedes Archiv enthält das Programm, die Lizenzen, `README.md`, `CHANGELOG.md` und `config.example.yaml`. Unter Linux:
@@ -45,7 +66,9 @@ go install github.com/rainer-sharp/Ai-Swarms.net/cmd/swarmainet@latest
 
 Unter Ubuntu ohne installiertes Go erledigt [`deploy/linux/gruppe-beitreten.sh`](../../deploy/linux/de/README.md#knoten-für-ein-gruppennetz-einrichten) die Installation von Go mit, allerdings nur für den Beitritt zu einem Gruppennetz.
 
-## Ersten Knoten einrichten
+## Ersten Knoten von Hand einrichten
+
+Statt mit `swarmainet setup` Schritt für Schritt:
 
 ```sh
 ./swarmainet init               # legt ~/.swarmainet/config.yaml, Schlüssel und ein eigenes privates Netz an
@@ -72,11 +95,11 @@ Der Ressourcenmanager unter `resources` begrenzt, wie viel ein Knoten für ander
 
 ## Dauerbetrieb
 
-- **Linux:** als systemd-Benutzerdienst, siehe [`deploy/linux/`](../../deploy/linux/de/README.md).
+- **Linux:** `swarmainet setup` richtet den systemd-Benutzerdienst ein; von Hand siehe [`deploy/linux/`](../../deploy/linux/de/README.md).
 - **Docker:** für Helferknoten ohne Modelle, siehe [Netzarten – Helfer mit Docker](networks.md#helferknoten-mit-docker). Für ein Gateway, das lange Aufnahmen teilt, die Image-Variante mit `ffmpeg`: `docker build --target audio -t swarmainet:audio .` ([Transkription](usage.md#transkription)).
 - **Raspberry Pi** als Helfer hinter einer Portfreigabe: [`deploy/raspberry-pi/`](../../deploy/raspberry-pi/de/README.md).
 - **VPS** mit Startknoten und Helfer: [`deploy/vps/`](../../deploy/vps/de/README.md).
 
 ## Aktualisieren
 
-Neu bauen und den Knoten neu starten. Konfiguration und Schlüssel unter `~/.swarmainet/` bleiben erhalten. Das Protokoll ist noch in Version 0.1; zwischen Entwicklungsständen kann es inkompatible Änderungen geben, deshalb sollten alle Knoten eines Netzes auf demselben Stand sein.
+Mit dem Installationsskript: erneut ausführen ([Schnellstart](#schnellstart)). Sonst: Programm ersetzen oder neu bauen und den Knoten neu starten. Konfiguration und Schlüssel unter `~/.swarmainet/` bleiben erhalten. Das Protokoll ist noch in Version 0.1; zwischen Entwicklungsständen kann es inkompatible Änderungen geben, deshalb sollten alle Knoten eines Netzes auf demselben Stand sein.

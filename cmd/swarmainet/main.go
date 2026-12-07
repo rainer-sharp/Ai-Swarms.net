@@ -3,6 +3,7 @@
 
 // swarmainet ist der AI-Swarms.net-Knoten.
 //
+//	swarmainet setup     Knoten im Dialog einrichten und als Dienst starten
 //	swarmainet init      Konfiguration und Schlüssel anlegen
 //	swarmainet run       Knoten starten
 //	swarmainet status    Diagnose des laufenden Knotens
@@ -44,6 +45,8 @@ func usage() {
 	fmt.Fprintln(os.Stderr, `AI-Swarms.net Knoten
 
 Befehle:
+  setup     Knoten im Dialog einrichten: Netz, Modelle, Anbieten, Dienst, Start
+              mit -config PFAD eine weitere Instanz neben einem vorhandenen Knoten
   init      Konfiguration und Schlüssel anlegen, standardmäßig mit eigenem privatem Netz
               -open      stattdessen dem offenen Netz beitreten (für andere sichtbar)
   run       Knoten starten
@@ -133,6 +136,8 @@ func main() {
 
 	var err error
 	switch cmd {
+	case "setup":
+		err = cmdSetup(*cfgPath, newSetupEnv())
 	case "init":
 		err = cmdInit(*cfgPath, *openNet, os.Stdout)
 	case "run":

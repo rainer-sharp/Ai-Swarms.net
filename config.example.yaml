@@ -130,7 +130,7 @@ cooperation:
   #   math: { quality: 0.95 }
 
 # Gegenseitiger Kredit (spec/credit.md): Konten je Peer aus den Quittungen.
-# Vorerst nur Anzeige (GET /api/credit, Weboberfläche), es wird nichts abgelehnt.
+# Konten in GET /api/credit und der Weboberfläche; mit enforce gilt die Kreditgrenze.
 credit:
   enforce: true                     # Kreditgrenze für fremde Peers anwenden; false: nur anzeigen
   half_life_d: 90                   # nach so vielen Tagen zählt Arbeit nur noch halb

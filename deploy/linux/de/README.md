@@ -2,7 +2,7 @@
 
 [English](../README.md) · **Deutsch**
 
-Für Rechner, auf denen ein Knoten dauerhaft laufen soll (VM, Server, Arbeitsplatz), ohne root: als **systemd-Benutzerdienst** des Benutzers, dem `~/.swarmainet/` gehört. Für einen eigenen Systembenutzer, wie beim Helfer auf dem Raspberry Pi, siehe [`deploy/raspberry-pi/`](../../raspberry-pi/de/README.md).
+Für Rechner, auf denen ein Knoten dauerhaft laufen soll (VM, Server, Arbeitsplatz), ohne root: als **systemd-Benutzerdienst** des Benutzers, dem `~/.swarmainet/` gehört. `swarmainet setup` richtet diesen Dienst selbst ein ([Installation](../../../docs/de/installation.md#schnellstart)); die Schritte unten tun dasselbe von Hand. Für einen eigenen Systembenutzer, wie beim Helfer auf dem Raspberry Pi, siehe [`deploy/raspberry-pi/`](../../raspberry-pi/de/README.md).
 
 ```sh
 # Programm bauen und an einen festen Ort kopieren (ein späteres go build im

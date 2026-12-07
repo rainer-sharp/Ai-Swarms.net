@@ -4,6 +4,16 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
+## [Unveröffentlicht]
+
+### Hinzugefügt
+
+- **Einrichtung in einem Schritt** (erster Teil des Ein-Klick-Clients): `swarmainet setup` richtet einen Knoten in einem kurzen Dialog ein – Netz (offen, eigenes privates Netz oder Einladungslink), Modelle (findet Ollama, llama.cpp, LM Studio und vLLM auf ihren üblichen Ports; bei Ollama auch Kontextlänge, Werkzeuge und Bilder), Anbieten (im offenen Netz auch für Fremde, werktags nachts und am Wochenende oder immer), Programm in `~/.local/bin`, systemd-Benutzerdienst unter Linux – und zeigt Peer-ID und Verbindungen, sobald der Knoten läuft. Belegte Ports meidet es, so richtet `-config` eine weitere Instanz neben einem vorhandenen Knoten ein. Das neue [`install.sh`](../install.sh) installiert das neueste Release unter Linux und macOS ohne root und Go, prüft es gegen `SHA256SUMS` und startet `setup`; erneut ausgeführt, aktualisiert es das Programm und startet die laufenden Dienste neu. ([Installation](../docs/de/installation.md#schnellstart))
+
+### Behoben
+
+- **Beitritt zu einem privaten Netz nach `init -open`:** Die Konfiguration behielt die QUIC-Adressen des offenen Netzes, die private Netze nicht unterstützen; `join` behält jetzt nur die TCP-Adressen.
+
 ## [0.13.0] – 2026-12-07
 
 Phase 3 ist abgeschlossen, Phase 4 beginnt. Im offenen Netz bedient ein Anbieter Fremde jetzt nur im Verhältnis zu dem, was sie zurückgeben (gegenseitiger Kredit): Peers, die nichts beigetragen haben, teilen sich ein Zehntel seiner Slot-Zeit, gleich wie viele Identitäten sie anlegen; eine Simulation mit Trittbrettfahrern und einem Sybil-Angreifer bestätigt das. Anfragen können verdeckte Testfälle für Code mitbringen, die der Koordinator in einer Sandbox prüft und im Kompetenzprofil verbucht, und Code-Kanarien prüfen Coding-Agenten auf dieselbe Weise. Das Protokoll bleibt bei Version 0.1, Knoten mit 0.13.0 und 0.12.x arbeiten also zusammen (siehe Hinweise zum Umstieg). Bestehende Konfigurationen laufen ohne Änderung weiter; die Kreditgrenze ist standardmäßig an.

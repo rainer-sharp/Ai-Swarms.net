@@ -36,13 +36,20 @@ Noch nicht gezeigt ist, ob ein Team von Chat-Modellen bei Text, Code und Rechnen
 
 ## Schnellstart
 
-Voraussetzungen: ein laufender Inferenz-Server mit OpenAI-kompatibler API, z. B. Ollama. Ab Version 0.4.0 enthalten die [Releases](https://github.com/rainer-sharp/Ai-Swarms.net/releases) das Programm fertig für Linux, macOS und Windows ([Installation](../docs/de/installation.md#fertige-programmdateien)); selbst bauen braucht Go 1.27:
+Voraussetzungen: ein laufender Inferenz-Server mit OpenAI-kompatibler API, z. B. Ollama. Unter Linux und macOS installiert ein Befehl das neueste Release und richtet den Knoten in einem kurzen Dialog ein – Netz, Modelle, Anbieten, Dienst ([Installation](../docs/de/installation.md#schnellstart)):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.sh | sh
+```
+
+Stattdessen von Hand: Die [Releases](https://github.com/rainer-sharp/Ai-Swarms.net/releases) enthalten das Programm fertig für Linux, macOS und Windows ([Installation](../docs/de/installation.md#fertige-programmdateien)); selbst bauen braucht Go 1.27:
 
 ```sh
 git clone https://github.com/rainer-sharp/Ai-Swarms.net.git
 cd Ai-Swarms.net
 go build -o swarmainet ./cmd/swarmainet
 
+./swarmainet setup                   # Dialog wie oben; oder Schritt für Schritt:
 ./swarmainet init                    # legt ~/.swarmainet/config.yaml und ein eigenes privates Netz an
 $EDITOR ~/.swarmainet/config.yaml    # Modelle unter backends eintragen
 ./swarmainet run

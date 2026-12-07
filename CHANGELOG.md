@@ -4,6 +4,16 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
+## [Unreleased]
+
+### Added
+
+- **Setup in one step** (first part of the one-click client): `swarmainet setup` sets up a node in a short dialogue – network (open, own private network or invitation link), models (finds Ollama, llama.cpp, LM Studio and vLLM on their usual ports; with Ollama also context length, tools and images), offering (in the open network also for strangers, on weekday nights and weekends or always), program in `~/.local/bin`, systemd user service on Linux – and shows peer ID and connections once the node runs. Taken ports are avoided, so `-config` sets up a further instance next to an existing node. The new [`install.sh`](install.sh) installs the latest release on Linux and macOS without root and Go, checks it against `SHA256SUMS` and starts `setup`; run again, it updates the program and restarts the running services. ([installation](docs/installation.md#quick-start))
+
+### Fixed
+
+- **Joining a private network after `init -open`:** the configuration kept the QUIC addresses of the open network, which private networks do not support; `join` now keeps only the TCP addresses.
+
 ## [0.13.0] – 2026-12-07
 
 Phase 3 is complete, and phase 4 begins. In the open network, a provider now serves strangers only in proportion to what they give back (mutual credit): peers that have contributed nothing share a tenth of its slot time, however many identities they create; a simulation with free riders and a Sybil attacker confirms this. Requests can bring hidden test cases for code, which the coordinator checks in a sandbox and records in the competence profile, and code canaries test coding agents the same way. The protocol stays at version 0.1, so nodes with 0.13.0 and 0.12.x work together (see upgrade notes). Existing configurations keep working without changes; the credit limit is on by default.

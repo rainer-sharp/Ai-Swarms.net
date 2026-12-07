@@ -8,6 +8,27 @@
 - **Go 1.27** only for building from source (version see `go.mod`); from version 0.4.0, [prebuilt binaries](#prebuilt-binaries) are available.
 - Linux is the main platform. macOS should work but has not been tested. Windows has not been tested either.
 
+## Quick start
+
+On Linux and macOS, one command installs the latest release and sets up the node, without root and without Go:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.sh | sh
+```
+
+[`install.sh`](../install.sh) downloads the archive for the system, checks it against `SHA256SUMS`, puts the program into `~/.local/bin` and starts `swarmainet setup`. `setup` asks a few questions:
+
+1. **Network:** the open network, an own private network, or an invitation link (private network, group network or open network with an entry point).
+2. **Models:** it looks for Ollama, llama.cpp, LM Studio and vLLM on their usual ports, lists their models and asks which to use; further servers in the LAN can be added by URL. With Ollama it also takes over context length and whether a model handles tools and images. Without models, the node only submits tasks and carries the network.
+3. **Offering:** whether the node computes for others – in the open network for strangers too (`accept_public_tasks`) – and whether only on weekday nights and weekends or always.
+4. **Start:** on Linux as a systemd user service that starts with the computer; otherwise it shows the start command.
+
+Afterwards it waits for the first connection and shows peer ID, network and the OpenAI endpoint. Taken ports (another node on the same computer) are avoided automatically: `swarmainet setup -config ~/test/config.yaml` sets up a further instance next to an existing node, with its own ports, keys and service `swarmainet-test` (via the installer: `… | sh -s -- -config ~/test/config.yaml`). An existing configuration stays unchanged; `setup` then only sets up program and service.
+
+**Updating:** run the same command again. If a node is already set up, the script only replaces the program and restarts the running services that use it.
+
+`setup` also works with a downloaded or self-built program (`./swarmainet setup`); it then offers to copy the program to `~/.local/bin`, so the service starts a fixed version. All settings remain available afterwards in the configuration file ([below](#the-most-important-settings)).
+
 ## Prebuilt binaries
 
 From version 0.4.0, every [release](https://github.com/rainer-sharp/Ai-Swarms.net/releases) contains archives for Linux, macOS and Windows, each for `amd64` and `arm64` (`arm64`, for example, for a Raspberry Pi 4 or 5 with a 64-bit system or a Mac with Apple silicon). Each archive contains the program, the licences, `README.md`, `CHANGELOG.md` and `config.example.yaml`. On Linux:
@@ -45,7 +66,9 @@ go install github.com/rainer-sharp/Ai-Swarms.net/cmd/swarmainet@latest
 
 On Ubuntu without Go installed, [`deploy/linux/gruppe-beitreten.sh`](../deploy/linux/README.md#setting-up-a-node-for-a-group-network) also installs Go, but only for joining a group network.
 
-## Setting up the first node
+## Setting up the first node by hand
+
+Instead of `swarmainet setup`, step by step:
 
 ```sh
 ./swarmainet init               # creates ~/.swarmainet/config.yaml, keys and a private network of your own
@@ -72,11 +95,11 @@ The resource manager under `resources` limits how much a node computes for other
 
 ## Continuous operation
 
-- **Linux:** as a systemd user service, see [`deploy/linux/`](../deploy/linux/README.md).
+- **Linux:** `swarmainet setup` sets up the systemd user service; by hand, see [`deploy/linux/`](../deploy/linux/README.md).
 - **Docker:** for helper nodes without models, see [Network types – helper nodes with Docker](networks.md#helper-nodes-with-docker). For a gateway that splits long recordings, the image variant with `ffmpeg`: `docker build --target audio -t swarmainet:audio .` ([transcription](usage.md#transcription)).
 - **Raspberry Pi** as a helper behind a port forwarding: [`deploy/raspberry-pi/`](../deploy/raspberry-pi/README.md).
 - **VPS** with start node and helper: [`deploy/vps/`](../deploy/vps/README.md).
 
 ## Updating
 
-Rebuild and restart the node. Configuration and keys under `~/.swarmainet/` are kept. The protocol is still at version 0.1; there may be incompatible changes between development states, so all nodes of a network should run the same version.
+With the installer: run it again ([quick start](#quick-start)). Otherwise: replace or rebuild the program and restart the node. Configuration and keys under `~/.swarmainet/` are kept. The protocol is still at version 0.1; there may be incompatible changes between development states, so all nodes of a network should run the same version.

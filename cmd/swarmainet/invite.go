@@ -226,6 +226,11 @@ func cmdJoin(path, link, keyFile string) error {
 	}
 	where := "node"
 	if first {
+		// Private Netze laufen in libp2p nur über TCP; QUIC-Adressen des
+		// bisherigen offenen Netzes verhinderten sonst den Start.
+		if kf, _ := set["network_key_file"].(string); kf != "" && set["listen"] == nil {
+			set["listen"] = tcpOnly(cfg.Node.Listen)
+		}
 		set["bootstrap"] = merge(cfg.Node.Bootstrap)
 		if len(inv.Trackers) > 0 {
 			set["trackers"] = mergeTrackers(cfg.Node.Trackers)
@@ -252,6 +257,21 @@ func cmdJoin(path, link, keyFile string) error {
 	fmt.Printf("Netz %q eingetragen in %s (%s, %d Einstiegsadressen).\n", inv.Network, path, where, len(inv.Peers))
 	fmt.Println("Knoten (neu) starten: swarmainet run")
 	return nil
+}
+
+// tcpOnly behält nur die TCP-Adressen; ohne solche gelten die Standardadressen
+// privater Netze.
+func tcpOnly(listen []string) []string {
+	var out []string
+	for _, a := range listen {
+		if strings.Contains(a, "/tcp/") {
+			out = append(out, a)
+		}
+	}
+	if len(out) == 0 {
+		return slices.Clone(privateListen)
+	}
+	return out
 }
 
 // nextListen wählt für ein weiteres Netz den nächsten freien Port nach dem

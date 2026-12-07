@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/README.md)
 
-For computers on which a node should run permanently (VM, server, workstation), without root: as a **systemd user service** of the user who owns `~/.swarmainet/`. For a dedicated system user, as with the helper on the Raspberry Pi, see [`deploy/raspberry-pi/`](../raspberry-pi/README.md).
+For computers on which a node should run permanently (VM, server, workstation), without root: as a **systemd user service** of the user who owns `~/.swarmainet/`. `swarmainet setup` sets up this service by itself ([installation](../../docs/installation.md#quick-start)); the steps below do the same by hand. For a dedicated system user, as with the helper on the Raspberry Pi, see [`deploy/raspberry-pi/`](../raspberry-pi/README.md).
 
 ```sh
 # Build the program and copy it to a fixed place (that way a later go build
