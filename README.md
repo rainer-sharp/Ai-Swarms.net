@@ -44,6 +44,8 @@ Requirements: a running inference server with an OpenAI-compatible API, e.g. Oll
 curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.sh | sh
 ```
 
+On Windows, in PowerShell: `irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1 | iex` ([installation](docs/installation.md#windows)).
+
 By hand instead: [releases](https://github.com/rainer-sharp/Ai-Swarms.net/releases) contain the program ready to run for Linux, macOS and Windows ([installation](docs/installation.md#prebuilt-binaries)); building it yourself needs Go 1.27:
 
 ```sh

@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Installiert oder aktualisiert AI-Swarms.net unter Windows aus dem neuesten Release,
+# ohne Go (docs/installation.md). Prüft die Prüfsumme, legt das Programm nach
+# %LOCALAPPDATA%\Programs\AI-Swarms.net, trägt es in den PATH des Benutzers ein und
+# startet `swarmainet setup`. Ist schon ein Knoten eingerichtet, startet es nur
+# dessen geplante Aufgaben mit der neuen Fassung neu.
+#
+#   irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1 | iex
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1))) -Config "$HOME\test\config.yaml"
+#
+# Windows PowerShell 5.1 oder PowerShell 7. Umgebung: SWARMAINET_VERSION (z. B. v0.14.1).
+param(
+	[string]$Config = "",
+	[string]$Version = $env:SWARMAINET_VERSION
+)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue' # sonst lädt Invoke-WebRequest in PowerShell 5.1 sehr langsam
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+$repo = 'rainer-sharp/Ai-Swarms.net'
+$taskFolder = '\AI-Swarms.net\'
+
+# throw statt exit: Über `irm | iex` liefe exit im Fenster des Benutzers und
+# schlösse es.
+function Fehler($msg) {
+	throw "Fehler: $msg"
+}
+
+$cpu = $env:PROCESSOR_ARCHITECTURE
+if ($env:PROCESSOR_ARCHITEW6432) { $cpu = $env:PROCESSOR_ARCHITEW6432 } # 32-Bit-PowerShell auf 64-Bit-Windows
+switch ($cpu) {
+	'AMD64' { $arch = 'amd64' }
+	'ARM64' { $arch = 'arm64' }
+	default { Fehler "Prozessor $cpu wird nicht unterstützt (nur amd64 und arm64)" }
+}
+
+if (-not $Version) {
+	try {
+		$Version = (Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$repo/releases/latest").tag_name
+	} catch {
+		Fehler "neuestes Release nicht gefunden: $_"
+	}
+}
+if ($Version -notmatch '^v[0-9]') { Fehler "unerwartete Version: $Version" }
+
+$name = "swarmainet_$($Version.TrimStart('v'))_windows_$arch"
+$base = "https://github.com/$repo/releases/download/$Version"
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ("swarmainet-" + [guid]::NewGuid())
+New-Item -ItemType Directory -Path $tmp | Out-Null
+try {
+	Write-Host "Lade AI-Swarms.net $Version (windows/$arch) ..."
+	$zip = Join-Path $tmp "$name.zip"
+	try {
+		Invoke-WebRequest -UseBasicParsing "$base/$name.zip" -OutFile $zip
+		Invoke-WebRequest -UseBasicParsing "$base/SHA256SUMS" -OutFile (Join-Path $tmp 'SHA256SUMS')
+	} catch {
+		Fehler "Download fehlgeschlagen: $_"
+	}
+	$want = $null
+	foreach ($line in Get-Content (Join-Path $tmp 'SHA256SUMS')) {
+		$f = $line -split '\s+'
+		if ($f.Count -ge 2 -and $f[1].TrimStart('*') -eq "$name.zip") { $want = $f[0].ToLower() }
+	}
+	if (-not $want) { Fehler "$name.zip fehlt in SHA256SUMS" }
+	$have = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLower()
+	if ($have -ne $want) { Fehler "Prüfsumme stimmt nicht (erwartet $want, erhalten $have)" }
+	Write-Host 'Prüfsumme in Ordnung.'
+
+	Expand-Archive -Path $zip -DestinationPath $tmp
+	$bin = Join-Path $env:LOCALAPPDATA 'Programs\AI-Swarms.net'
+	New-Item -ItemType Directory -Force -Path $bin | Out-Null
+	$exe = Join-Path $bin 'swarmainet.exe'
+	# Ein laufendes Programm lässt sich nicht ersetzen, wohl aber umbenennen;
+	# es läuft bis zum Neustart als .old weiter.
+	if (Test-Path $exe) {
+		Remove-Item "$exe.old" -Force -ErrorAction SilentlyContinue
+		if (Test-Path "$exe.old") { Fehler "$exe.old ist noch in Gebrauch; erst die laufenden Knoten neu starten" }
+		Rename-Item $exe 'swarmainet.exe.old'
+	}
+	Copy-Item (Join-Path $tmp "$name\swarmainet.exe") $exe
+	Write-Host "Installiert: $exe ($(& $exe version))"
+} finally {
+	Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+}
+
+$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+if (($userPath -split ';') -notcontains $bin) {
+	[Environment]::SetEnvironmentVariable('Path', (($userPath, $bin) | Where-Object { $_ }) -join ';', 'User')
+	$env:Path += ";$bin"
+	Write-Host "$bin in den PATH eingetragen (neue Fenster finden swarmainet dann direkt)."
+}
+
+# Laufende Knoten aus geplanten Aufgaben mit der neuen Fassung neu starten.
+$tasks = @(Get-ScheduledTask -TaskPath $taskFolder -ErrorAction SilentlyContinue | Where-Object { $_.State -eq 'Running' })
+if ($tasks.Count -gt 0) {
+	$names = ($tasks | ForEach-Object { $_.TaskName }) -join ', '
+	Write-Host "Starte die Aufgaben $names neu (Rückfrage der Benutzerkontensteuerung) ..."
+	$cmd = "Get-ScheduledTask -TaskPath '$taskFolder' | Where-Object { `$_.State -eq 'Running' } | ForEach-Object { Stop-ScheduledTask -InputObject `$_; Start-ScheduledTask -InputObject `$_ }"
+	try {
+		$p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', $cmd
+		if ($p.ExitCode -eq 0) { Write-Host 'Neu gestartet.' } else { Write-Host "Neustart fehlgeschlagen (Code $($p.ExitCode))." }
+	} catch {
+		Write-Host "Nicht neu gestartet: $_"
+	}
+}
+
+$defaultConfig = Join-Path $HOME '.swarmainet\config.yaml'
+if (-not $Config -and (Test-Path $defaultConfig)) {
+	Write-Host "Ein Knoten ist schon eingerichtet ($defaultConfig)."
+	if ($tasks.Count -eq 0) { Write-Host "Laufende Aufgaben: keine; starten mit: swarmainet setup" }
+	Write-Host 'Weitere Instanz: swarmainet setup -config "$HOME\<verzeichnis>\config.yaml"'
+	return
+}
+if ($Config) {
+	& $exe setup -config $Config
+} else {
+	& $exe setup
+}

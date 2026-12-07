@@ -87,6 +87,8 @@ Befehle:
 Optionen:
   -config PFAD   (Standard ~/.swarmainet/config.yaml)
   -v             ausführliche Protokollierung
+  -log DATEI     Protokoll an DATEI anhängen statt auf die Konsole; ab 10 MiB
+                 beim Start nach DATEI.1 verschoben
 Optionen stehen vor den übrigen Argumenten, z. B. swarmainet ping -net p-home <peer-id>.`)
 }
 
@@ -95,6 +97,7 @@ func main() {
 	fs := flag.NewFlagSet("swarmainet", flag.ExitOnError)
 	cfgPath := fs.String("config", filepath.Join(home, ".swarmainet", "config.yaml"), "Konfigurationsdatei")
 	verbose := fs.Bool("v", false, "ausführliche Protokollierung")
+	logFile := fs.String("log", "", "Protokoll an diese Datei anhängen statt auf die Konsole (für Dienste ohne Konsole)")
 	withKey := fs.Bool("with-key", false, "invite: Netzschlüssel einbetten")
 	lan := fs.Bool("lan", false, "invite: lokale Adressen aufnehmen")
 	openNet := fs.Bool("open", false, "init: offenes Netz statt eines eigenen privaten Netzes")
@@ -132,7 +135,17 @@ func main() {
 	if *verbose {
 		level = slog.LevelDebug
 	}
-	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: level})))
+	var logOut io.Writer = os.Stderr
+	if *logFile != "" {
+		f, err := openLog(*logFile)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "fehler:", err)
+			os.Exit(1)
+		}
+		defer f.Close()
+		logOut = f
+	}
+	slog.SetDefault(slog.New(slog.NewTextHandler(logOut, &slog.HandlerOptions{Level: level})))
 
 	var err error
 	switch cmd {
@@ -170,6 +183,17 @@ func main() {
 		fmt.Fprintln(os.Stderr, "fehler:", err)
 		os.Exit(1)
 	}
+}
+
+// maxLogBytes: Ab dieser Größe beginnt ein Start eine neue Protokolldatei;
+// die alte bleibt als .1 erhalten.
+const maxLogBytes = 10 << 20
+
+func openLog(path string) (*os.File, error) {
+	if st, err := os.Stat(path); err == nil && st.Size() > maxLogBytes {
+		_ = os.Rename(path, path+".1")
+	}
+	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
 }
 
 func cmdRun(path string) error {

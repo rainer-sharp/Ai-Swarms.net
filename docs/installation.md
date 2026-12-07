@@ -6,7 +6,7 @@
 
 - **An inference server with an OpenAI-compatible API** on every device that contributes models: Ollama, llama.cpp, vLLM, LM Studio or MLX. Devices without their own models can still submit tasks or carry the network.
 - **Go 1.27** only for building from source (version see `go.mod`); from version 0.4.0, [prebuilt binaries](#prebuilt-binaries) are available.
-- Linux is the main platform. macOS should work but has not been tested. Windows has not been tested either.
+- Linux is the main platform. macOS should work but has not been tested. On Windows, setup and a node in the open network were tested on a VM, but not yet tasks or own models.
 
 ## Quick start
 
@@ -21,13 +21,31 @@ curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/ins
 1. **Network:** the open network, an own private network, or an invitation link (private network, group network or open network with an entry point).
 2. **Models:** it looks for Ollama, llama.cpp, LM Studio and vLLM on their usual ports, lists their models and asks which to use; further servers in the LAN can be added by URL. With Ollama it also takes over context length and whether a model handles tools and images. Without models, the node only submits tasks and carries the network.
 3. **Offering:** whether the node computes for others – in the open network for strangers too (`accept_public_tasks`) – and whether only on weekday nights and weekends or always. The RAM reserve, which a foreign task must leave free before it loads a model on this computer, becomes a quarter of the RAM (2 to 16 GiB); vLLM and servers on other computers are exempt.
-4. **Start:** on Linux as a systemd user service that starts with the computer; otherwise it shows the start command.
+4. **Start:** on Linux as a systemd user service, on Windows as a scheduled task ([below](#windows)), both starting with the computer; otherwise it shows the start command.
 
 Afterwards it waits for the first connection and shows peer ID, network and the OpenAI endpoint. Taken ports (another node on the same computer) are avoided automatically: `swarmainet setup -config ~/test/config.yaml` sets up a further instance next to an existing node, with its own ports, keys and service `swarmainet-test` (via the installer: `… | sh -s -- -config ~/test/config.yaml`). An existing configuration stays unchanged; `setup` then only sets up program and service.
 
 **Updating:** run the same command again. If a node is already set up, the script only replaces the program and restarts the running services that use it.
 
 `setup` also works with a downloaded or self-built program (`./swarmainet setup`); it then offers to copy the program to `~/.local/bin`, so the service starts a fixed version. All settings remain available afterwards in the configuration file ([below](#the-most-important-settings)).
+
+### Windows
+
+In PowerShell (Windows PowerShell 5.1 or PowerShell 7):
+
+```powershell
+irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1 | iex
+```
+
+[`install.ps1`](../install.ps1) downloads the Windows archive, checks it against `SHA256SUMS`, puts the program into `%LOCALAPPDATA%\Programs\AI-Swarms.net`, adds that folder to the user's `PATH` and starts `swarmainet setup`. The installation itself needs no administrator rights.
+
+- **Start with the computer:** instead of a systemd service, `setup` creates a scheduled task in the folder `\AI-Swarms.net\` of the Task Scheduler. It starts the node at boot, as your user without a stored password and without a window, and restarts it if it fails. A firewall rule allows incoming connections in private and domain networks, not in public ones. Task and rule need one confirmation of User Account Control; without it, `setup` shows the start command instead.
+- **Log:** the task writes to `swarmainet.log` next to the configuration (`run -log FILE`; from 10 MiB, a start moves the old file to `.1`). Follow it with `Get-Content -Wait -Tail 20 "$HOME\.swarmainet\swarmainet.log"`.
+- **Further instance:** `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1))) -Config "$HOME\test\config.yaml"`, or `swarmainet setup -config "$HOME\test\config.yaml"`.
+- **Updating:** run the installer again. It renames the running program to `swarmainet.exe.old` (Windows does not allow replacing it), installs the new one and restarts running tasks after a confirmation of User Account Control.
+- **Removing:** in a PowerShell as administrator `Unregister-ScheduledTask -TaskPath '\AI-Swarms.net\' -TaskName swarmainet` and `Remove-NetFirewallRule -DisplayName 'AI-Swarms.net (swarmainet)'`; then delete the program folder and `.swarmainet` in your user folder.
+
+Tested on a Windows VM with Windows PowerShell 5.1: setup with the scheduled task, a user folder with a space in its name, start at boot without logging in, the connection to the open network, updating a running node and the `PATH`. `install.ps1` itself only becomes testable end to end with the first release that contains it; its download and checksum steps were tested.
 
 ## Prebuilt binaries
 

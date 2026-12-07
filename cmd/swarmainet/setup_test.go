@@ -6,7 +6,10 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +17,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf16"
 )
 
 // fakeOllama antwortet wie Ollama auf /v1/models und /api/show.
@@ -247,5 +251,121 @@ func TestRAMReserve(t *testing.T) {
 	}
 	if memTotalGiB() < 0 {
 		t.Fatal("negativer arbeitsspeicher")
+	}
+}
+
+// decodePS kehrt encodePS um (für die Tests).
+func decodePS(t *testing.T, enc string) string {
+	t.Helper()
+	b, err := base64.StdEncoding.DecodeString(enc)
+	if err != nil || len(b)%2 != 0 {
+		t.Fatalf("kodierung: %v", err)
+	}
+	u := make([]uint16, len(b)/2)
+	for i := range u {
+		u[i] = binary.LittleEndian.Uint16(b[2*i:])
+	}
+	return string(utf16.Decode(u))
+}
+
+// TestTaskScript: Aufgabe beim Hochfahren als Benutzer ohne Kennwort,
+// Pfade mit Leerzeichen und Apostroph richtig zitiert, Firewall nur privat.
+func TestTaskScript(t *testing.T) {
+	s := taskScript("swarmainet-test", `C:\Users\Max O'Neil\AppData\Local\Programs\AI-Swarms.net\swarmainet.exe`,
+		`C:\Users\Max O'Neil\swarmainet-test\config.yaml`, `C:\Users\Max O'Neil\swarmainet-test\swarmainet.log`, `PC\Max O'Neil`, `C:\Temp\e.txt`)
+	for _, want := range []string{
+		`$exe = 'C:\Users\Max O''Neil\AppData\Local\Programs\AI-Swarms.net\swarmainet.exe'`,
+		`$arg = 'run -config "C:\Users\Max O''Neil\swarmainet-test\config.yaml" -log "C:\Users\Max O''Neil\swarmainet-test\swarmainet.log"'`,
+		`-UserId 'PC\Max O''Neil' -LogonType S4U`,
+		`New-ScheduledTaskTrigger -AtStartup`,
+		`$folder = '\AI-Swarms.net\'`,
+		`-Profile Private,Domain`,
+		`Start-ScheduledTask -TaskPath $folder -TaskName $name`,
+	} {
+		if !strings.Contains(s, want) {
+			t.Errorf("fehlt: %s\n%s", want, s)
+		}
+	}
+	if got := decodePS(t, encodePS(s)); got != s {
+		t.Fatal("encodePS verliert zeichen")
+	}
+}
+
+// TestSetupWindowsTask: Unter Windows richtet setup eine geplante Aufgabe
+// ein; lehnt die Benutzerkontensteuerung ab, nennt es den Startbefehl.
+func TestSetupWindowsTask(t *testing.T) {
+	for _, fail := range []bool{false, true} {
+		r := newSetupRun(t, "1\n\nn\n\n")
+		r.env.unitDir, r.env.windowsTask, r.env.user = "", true, `PC\max`
+		var script string
+		r.env.run = func(name string, args ...string) error {
+			r.calls = append(r.calls, name)
+			cmd := args[len(args)-1]
+			i := strings.Index(cmd, "'-EncodedCommand','")
+			if name != "powershell" || i < 0 {
+				t.Fatalf("aufruf %s %q", name, args)
+			}
+			enc := cmd[i+len("'-EncodedCommand','"):]
+			script = decodePS(t, enc[:strings.Index(enc, "'")])
+			if fail {
+				return errors.New("Der Vorgang wurde durch den Benutzer abgebrochen.")
+			}
+			return nil
+		}
+		path := filepath.Join(r.dir, "w", "config.yaml")
+		if err := cmdSetup(path, r.env); err != nil {
+			t.Fatalf("%v\n%s", err, r.out)
+		}
+		if !strings.Contains(script, "-TaskName $name") || !strings.Contains(script, "$name = 'swarmainet-w'") ||
+			!strings.Contains(script, `-log "`+filepath.Join(r.dir, "w", "swarmainet.log")+`"`) {
+			t.Fatalf("skript:\n%s", script)
+		}
+		out := r.out.String()
+		if fail != strings.Contains(out, "Geplante Aufgabe nicht eingerichtet") || fail == strings.Contains(out, "Peer-ID:") {
+			t.Fatalf("fail=%v, ausgabe:\n%s", fail, out)
+		}
+		if !fail && !strings.Contains(out, "Get-Content -Wait") {
+			t.Fatalf("protokollhinweis fehlt:\n%s", out)
+		}
+	}
+}
+
+// TestOpenLog: Eine große Protokolldatei wird beim Start beiseitegelegt.
+func TestOpenLog(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "swarmainet.log")
+	if err := os.WriteFile(p, make([]byte, maxLogBytes+1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := openLog(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.WriteString("neu\n")
+	f.Close()
+	if b, _ := os.ReadFile(p); string(b) != "neu\n" {
+		t.Fatalf("neue datei: %q", b)
+	}
+	if st, err := os.Stat(p + ".1"); err != nil || st.Size() != maxLogBytes+1 {
+		t.Fatalf("alte datei: %v", err)
+	}
+}
+
+// TestCmdLine: angezeigte Befehle lassen sich kopieren, auch mit Leerzeichen.
+func TestCmdLine(t *testing.T) {
+	win := &setupEnv{windows: true}
+	if got, want := win.cmdLine(`C:\Users\Max Muster\AppData\Local\Programs\AI-Swarms.net\swarmainet.exe`, "status", "-config", `C:\Users\Max Muster\.swarmainet\config.yaml`),
+		`& "C:\Users\Max Muster\AppData\Local\Programs\AI-Swarms.net\swarmainet.exe" status -config "C:\Users\Max Muster\.swarmainet\config.yaml"`; got != want {
+		t.Errorf("windows:\n%s\n%s", got, want)
+	}
+	if got, want := win.cmdLine(`C:\sw\swarmainet.exe`, "run"), `C:\sw\swarmainet.exe run`; got != want {
+		t.Errorf("windows ohne leerzeichen: %s", got)
+	}
+	unix := &setupEnv{}
+	if got, want := unix.cmdLine("/home/max/.local/bin/swarmainet", "run", "-config", "/home/max/mein test/config.yaml"),
+		"/home/max/.local/bin/swarmainet run -config '/home/max/mein test/config.yaml'"; got != want {
+		t.Errorf("unix:\n%s\n%s", got, want)
+	}
+	if !strings.Contains(addUserPath(`C:\Users\O'Neil\Programs`), `'C:\Users\O''Neil\Programs'`) {
+		t.Error("addUserPath zitiert nicht")
 	}
 }

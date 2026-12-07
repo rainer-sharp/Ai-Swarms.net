@@ -22,7 +22,7 @@ AI-Swarms.net is a **prototype under active development**. The network layer is 
 | 1 · Local swarm | mDNS, static peers, OpenAI backends, resource manager, patterns, load balancing, model strength, receipts | **completed**, tested on real hardware: 3 devices, 3 model families, Ollama, llama.cpp and vLLM |
 | 2 · P2P layer | DHT, entry sources, AutoNAT, hole punching, relay; private, membership and open networks, also simultaneously | **private network, membership network and open network confirmed on hardware across two sites** |
 | 3 · Self-organised cooperation | Competence profile, bandit, PI controller, task graph, lease coordinator | Specification draft: [`spec/cooperation.md`](../spec/cooperation.md); **stages 1 to 6 implemented** (competence profile, bandit over patterns as opt-in, cascade, PI controllers for effort and `θ`, tested with simulations; task graph `decompose` on request; stage 5: asynchronous jobs, also coordinated by a trusted peer, with a substitute coordinator that takes over after a failure; stage 6: canary tasks for creators and verifiers, manipulation tests in simulation, canaries checked on hardware ([report](../bench/report-canary.md))). **Gate met** (decision of 6 Dec 2026) in the form “strong coordinator plus specialists” of hypothesis 2: 27 of 30 mixed tasks against 0 of 30 for both generalists ([measurement plan](../spec/measurement-plan.md#hypothesis-2-team-of-small-specialists)). Not shown: a team of small models only (2 of 30) and hypothesis 1 |
-| 4 · Open test network | One-click client, credit, sandbox, canary pool | in progress: mutual credit stages 1 and 2 implemented (accounts, admission with credit limit and unchoking, [`spec/credit.md`](../spec/credit.md)); its gate met: in the simulation free riders and Sybil identities get 10 % of the capacity and honest nodes keep their throughput ([report](../bench/report-credit-sim.md)), and on hardware with three nodes in the open test network a peer that only requests is limited to the unchoking share while one that provided before is served freely ([report](../bench/report-credit-hw.md)); sandbox stages 1 and 3 (`bwrap` on Linux; WebAssembly for other platforms postponed, [`spec/sandbox.md`](../spec/sandbox.md)); code checks in tasks ([cooperation](../spec/cooperation.md) § 2.5); canary pool as a draft. setup in one step (`swarmainet setup`, `install.sh`) as the first part of the one-click client. Open: rest of the one-click client (macOS and Windows service, graphical interface) |
+| 4 · Open test network | One-click client, credit, sandbox, canary pool | in progress: mutual credit stages 1 and 2 implemented (accounts, admission with credit limit and unchoking, [`spec/credit.md`](../spec/credit.md)); its gate met: in the simulation free riders and Sybil identities get 10 % of the capacity and honest nodes keep their throughput ([report](../bench/report-credit-sim.md)), and on hardware with three nodes in the open test network a peer that only requests is limited to the unchoking share while one that provided before is served freely ([report](../bench/report-credit-hw.md)); sandbox stages 1 and 3 (`bwrap` on Linux; WebAssembly for other platforms postponed, [`spec/sandbox.md`](../spec/sandbox.md)); code checks in tasks ([cooperation](../spec/cooperation.md) § 2.5); canary pool as a draft. setup in one step (`swarmainet setup`, `install.sh`) as the first part of the one-click client. setup on Windows with a scheduled task (`install.ps1`), tested on a Windows VM. Open: macOS service, graphical interface |
 
 ## Testing on hardware
 
@@ -54,7 +54,7 @@ Hypothesis 2 (team of small specialists), probe run of 29 Nov 2026 ([report](../
 
 **Network**
 
-- Not yet tested on hardware: the bridge node via VPN, Windows and macOS as platforms, membership networks in continuous operation over weeks.
+- Not yet tested on hardware: the bridge node via VPN, macOS as a platform, tasks and own models on Windows (setup and a node in the open network tested on a VM), membership networks in continuous operation over weeks.
 - In the hardware test, hole punching succeeded over IPv6/QUIC but not over IPv4 behind mobile CGNAT or over TCP; there, connections between sites run permanently via a helper.
 - Port forwarding only via UPnP and NAT-PMP for IPv4, not via PCP; IPv6 forwardings must be set manually in the router. `port_mapping` has only been tested with a fake NAT.
 - WebTransport/WebSocket over port 443 are missing; in networks that only allow web traffic, a node cannot get out.
@@ -64,5 +64,5 @@ Hypothesis 2 (team of small specialists), probe run of 29 Nov 2026 ([report](../
 
 **Distribution**
 
-- Prebuilt binaries from version 0.4.0, but not signed; Windows and macOS have not been tested on hardware yet.
+- Prebuilt binaries from version 0.4.0, but not signed; macOS has not been tested on hardware yet, Windows only for setup and a node in the open network.
 - Protocol at version 0.1, incompatible changes are possible.

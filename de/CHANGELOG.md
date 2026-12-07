@@ -4,6 +4,13 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
+## [Unveröffentlicht]
+
+### Hinzugefügt
+
+- **Einrichtung unter Windows** (Ein-Klick-Client): [`install.ps1`](../install.ps1) installiert das neueste Release aus der PowerShell ohne Administratorrechte, prüft es gegen `SHA256SUMS`, trägt das Programm in den `PATH` des Benutzers ein und startet `swarmainet setup`. Dort legt `setup` statt eines systemd-Dienstes eine geplante Aufgabe an: Sie startet den Knoten beim Hochfahren als der Benutzer, ohne gespeichertes Kennwort und ohne Fenster, mit einer Firewall-Regel für private und Domänennetze, nach einer Bestätigung der Benutzerkontensteuerung; ohne Installationsskript gestartet, trägt es den Programmordner selbst in den `PATH` ein. Die Konsole zeigt Umlaute richtig an (UTF-8). Getestet auf einer Windows-VM: Start beim Hochfahren ohne Anmeldung, Aktualisieren eines laufenden Knotens, Pfade mit Leerzeichen. ([Installation](../docs/de/installation.md#windows))
+- **Protokoll in eine Datei:** `swarmainet run -log DATEI` hängt das Protokoll an eine Datei an statt an die Konsole, für Dienste ohne Konsole; ab 10 MiB verschiebt ein Start die alte Datei nach `DATEI.1`.
+
 ## [0.14.1] – 2026-12-07
 
 Die RAM-Reserve hält Knoten nicht mehr davon ab, für andere zu rechnen, wenn ihr Modell auf einem anderen Rechner läuft, und `swarmainet setup` bemisst sie nach dem Arbeitsspeicher des Rechners, statt überall 16 GiB freien Speicher zu verlangen. Außerdem hat der gegenseitige Kredit seinen Hardware-Test bestanden: Zusammen mit der Simulation ist das Gate der Kredit-Stufen 1 und 2 erfüllt. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.14.1, 0.14.0 und 0.13.x arbeiten zusammen.

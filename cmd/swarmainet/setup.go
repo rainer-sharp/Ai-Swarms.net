@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/user"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -43,6 +44,10 @@ type setupEnv struct {
 	exe         string // laufendes Programm
 	binDir      string // Ziel der Programmkopie, ~/.local/bin
 	unitDir     string // ~/.config/systemd/user; leer: kein Dienst möglich
+	// windowsTask: Unter Windows startet eine geplante Aufgabe den Knoten.
+	windowsTask bool
+	windows     bool   // Befehle für die PowerShell zeigen, PATH des Benutzers ergänzen
+	user        string // Windows: Konto der geplanten Aufgabe (DOMÄNE\name)
 	servers     []modelServer
 	portFree    func(port int, udp bool) bool
 	memTotalGiB func() float64 // Arbeitsspeicher des Rechners; 0: unbekannt
@@ -100,9 +105,16 @@ func newSetupEnv() setupEnv {
 		memTotalGiB: memTotalGiB,
 		wait:        30 * time.Second,
 	}
-	if runtime.GOOS == "linux" {
+	switch runtime.GOOS {
+	case "linux":
 		if _, err := exec.LookPath("systemctl"); err == nil {
 			env.unitDir = filepath.Join(home, ".config", "systemd", "user")
+		}
+	case "windows":
+		env.windows = true
+		env.binDir = windowsBinDir()
+		if u, err := user.Current(); err == nil {
+			env.windowsTask, env.user = true, u.Username
 		}
 	}
 	return env
@@ -188,7 +200,11 @@ func cmdSetup(path string, e setupEnv) error {
 			}
 			exe = target
 			fmt.Fprintf(e.out, "Kopiert nach %s.\n", target)
-			if !slices.Contains(filepath.SplitList(os.Getenv("PATH")), e.binDir) {
+			switch {
+			case slices.Contains(filepath.SplitList(os.Getenv("PATH")), e.binDir):
+			case e.windows && e.run("powershell", "-NoProfile", "-Command", addUserPath(e.binDir)) == nil:
+				fmt.Fprintf(e.out, "%s in den PATH eingetragen; neue Fenster finden swarmainet direkt.\n", e.binDir)
+			default:
 				fmt.Fprintf(e.out, "Hinweis: %s steht nicht im PATH; Befehle dann mit vollem Pfad aufrufen.\n", e.binDir)
 			}
 		}
@@ -197,13 +213,21 @@ func cmdSetup(path string, e setupEnv) error {
 	unit := unitName(path, e.defaultPath)
 	started := false
 	fmt.Fprintln(e.out, "\n== Start")
-	if e.unitDir != "" && e.yes(fmt.Sprintf("Als Dienst %s einrichten, der mit dem Rechner startet?", unit), true) {
+	switch {
+	case e.unitDir != "" && e.yes(fmt.Sprintf("Als Dienst %s einrichten, der mit dem Rechner startet?", unit), true):
 		if err := installUnit(&e, unit, exe, path); err != nil {
 			return err
 		}
 		started = true
-	} else {
-		fmt.Fprintf(e.out, "Knoten starten mit:\n  %s run -config %s\n", exe, path)
+	case e.windowsTask && e.yes(fmt.Sprintf("Als geplante Aufgabe %s einrichten, die mit dem Rechner startet (eine Rückfrage der Benutzerkontensteuerung)?", unit), true):
+		// Ohne Zustimmung der Benutzerkontensteuerung geht es von Hand weiter.
+		if err := installTask(&e, unit, exe, path); err != nil {
+			fmt.Fprintf(e.out, "Geplante Aufgabe nicht eingerichtet: %v\nKnoten starten mit:\n  %s\n", err, e.cmdLine(exe, "run", "-config", path))
+		} else {
+			started = true
+		}
+	default:
+		fmt.Fprintf(e.out, "Knoten starten mit:\n  %s\n", e.cmdLine(exe, "run", "-config", path))
 	}
 
 	if started {
@@ -211,8 +235,12 @@ func cmdSetup(path string, e setupEnv) error {
 	}
 	fmt.Fprintf(e.out, "\n== Fertig\nOpenAI-Endpunkt für Open WebUI, IDE oder Agent: http://%s/v1 (ohne Schlüssel)\n", cfg.Node.Gateway)
 	fmt.Fprintf(e.out, "Status-Seite:  http://%s\n", cfg.Node.Gateway)
-	fmt.Fprintf(e.out, "Status:        %s status -config %s\n", exe, path)
-	if started {
+	fmt.Fprintf(e.out, "Status:        %s\n", e.cmdLine(exe, "status", "-config", path))
+	switch {
+	case started && e.windowsTask:
+		fmt.Fprintf(e.out, "Protokoll:     Get-Content -Wait -Tail 20 \"%s\"\n", taskLog(path))
+		fmt.Fprintf(e.out, "Neu starten:   %s (nach Änderungen an der Konfiguration)\n", e.cmdLine(exe, "setup", "-config", path))
+	case started:
 		fmt.Fprintf(e.out, "Protokoll:     journalctl --user -u %s -f\n", unit)
 		fmt.Fprintf(e.out, "Neu starten:   systemctl --user restart %s (nach Änderungen an der Konfiguration)\n", unit)
 	}
@@ -518,6 +546,14 @@ func memTotalGiB() float64 {
 				}
 			}
 		}
+	case "windows":
+		out, err := exec.Command("powershell", "-NoProfile", "-Command", "(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory").Output()
+		if err != nil {
+			return 0
+		}
+		if b, err := strconv.ParseFloat(strings.TrimSpace(string(out)), 64); err == nil {
+			return b / (1 << 30)
+		}
 	case "darwin":
 		out, err := exec.Command("sysctl", "-n", "hw.memsize").Output()
 		if err != nil {
@@ -556,6 +592,28 @@ func withPort(listen []string, port int) []string {
 		out[i] = portRe.ReplaceAllString(a, "/$1/"+strconv.Itoa(port))
 	}
 	return out
+}
+
+// cmdLine schreibt einen Befehl so, dass er sich kopieren lässt: Pfade mit
+// Leerzeichen in Anführungszeichen, in der PowerShell mit & davor.
+func (e *setupEnv) cmdLine(exe string, args ...string) string {
+	q := func(s string) string {
+		if !strings.ContainsAny(s, " \t'\"&;()$") {
+			return s
+		}
+		if e.windows {
+			return `"` + s + `"`
+		}
+		return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+	}
+	parts := []string{q(exe)}
+	if e.windows && parts[0] != exe {
+		parts[0] = "& " + parts[0]
+	}
+	for _, a := range args {
+		parts = append(parts, q(a))
+	}
+	return strings.Join(parts, " ")
 }
 
 // unitName: „swarmainet“ für die Standardkonfiguration, sonst nach dem
@@ -606,6 +664,15 @@ func copyExecutable(src, target string) error {
 	}
 	if err := tmp.Close(); err != nil {
 		return err
+	}
+	if runtime.GOOS == "windows" {
+		// Ein laufendes Programm lässt sich unter Windows nicht ersetzen,
+		// wohl aber umbenennen; die alte Fassung läuft bis zum Neustart weiter.
+		old := target + ".old"
+		_ = os.Remove(old)
+		if err := os.Rename(target, old); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
 	}
 	return os.Rename(tmp.Name(), target)
 }

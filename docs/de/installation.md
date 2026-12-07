@@ -6,7 +6,7 @@
 
 - **Ein Inferenz-Server mit OpenAI-kompatibler API** auf jedem Gerät, das Modelle beisteuert: Ollama, llama.cpp, vLLM, LM Studio oder MLX. Geräte ohne eigene Modelle können trotzdem Aufträge stellen oder das Netz tragen.
 - **Go 1.27** nur zum Bauen aus den Quellen (Version siehe `go.mod`); ab Version 0.4.0 gibt es [fertige Programmdateien](#fertige-programmdateien).
-- Linux ist das Hauptsystem. macOS sollte laufen, ist aber nicht geprüft. Windows ist ebenfalls nicht geprüft.
+- Linux ist das Hauptsystem. macOS sollte laufen, ist aber nicht geprüft. Unter Windows wurden Einrichtung und ein Knoten im offenen Netz auf einer VM getestet, Aufträge und eigene Modelle noch nicht.
 
 ## Schnellstart
 
@@ -21,13 +21,31 @@ curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/ins
 1. **Netz:** das offene Netz, ein eigenes privates Netz oder ein Einladungslink (privates Netz, Gruppennetz oder offenes Netz mit Einstieg).
 2. **Modelle:** Es sucht Ollama, llama.cpp, LM Studio und vLLM auf ihren üblichen Ports, zeigt deren Modelle und fragt, welche der Knoten nutzt; weitere Server im LAN lassen sich per URL ergänzen. Bei Ollama übernimmt es auch Kontextlänge und ob ein Modell Werkzeuge und Bilder beherrscht. Ohne Modelle stellt der Knoten nur Aufträge und trägt das Netz mit.
 3. **Anbieten:** ob der Knoten für andere rechnet – im offenen Netz auch für Fremde (`accept_public_tasks`) – und ob nur werktags nachts und am Wochenende oder immer. Die RAM-Reserve, die ein fremder Auftrag frei lassen muss, bevor er auf diesem Rechner ein Modell lädt, wird ein Viertel des Arbeitsspeichers (2 bis 16 GiB); vLLM und Server auf anderen Rechnern sind ausgenommen.
-4. **Start:** unter Linux als systemd-Benutzerdienst, der mit dem Rechner startet; sonst nennt es den Startbefehl.
+4. **Start:** unter Linux als systemd-Benutzerdienst, unter Windows als geplante Aufgabe ([unten](#windows)), beide starten mit dem Rechner; sonst nennt es den Startbefehl.
 
 Danach wartet es auf die erste Verbindung und zeigt Peer-ID, Netz und den OpenAI-Endpunkt. Belegte Ports (ein anderer Knoten auf demselben Rechner) meidet es von selbst: `swarmainet setup -config ~/test/config.yaml` richtet eine weitere Instanz neben einem vorhandenen Knoten ein, mit eigenen Ports, Schlüsseln und dem Dienst `swarmainet-test` (über das Installationsskript: `… | sh -s -- -config ~/test/config.yaml`). Eine vorhandene Konfiguration bleibt unverändert; `setup` richtet dann nur Programm und Dienst ein.
 
 **Aktualisieren:** denselben Befehl erneut ausführen. Ist schon ein Knoten eingerichtet, ersetzt das Skript nur das Programm und startet die laufenden Dienste, die es nutzen, neu.
 
 `setup` geht auch mit einem heruntergeladenen oder selbst gebauten Programm (`./swarmainet setup`); es bietet dann an, das Programm nach `~/.local/bin` zu kopieren, damit der Dienst eine feste Fassung startet. Alle Einstellungen bleiben danach in der Konfigurationsdatei zugänglich ([unten](#die-wichtigsten-einstellungen)).
+
+### Windows
+
+In der PowerShell (Windows PowerShell 5.1 oder PowerShell 7):
+
+```powershell
+irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1 | iex
+```
+
+[`install.ps1`](../../install.ps1) lädt das Windows-Archiv, prüft es gegen `SHA256SUMS`, legt das Programm nach `%LOCALAPPDATA%\Programs\AI-Swarms.net`, trägt diesen Ordner in den `PATH` des Benutzers ein und startet `swarmainet setup`. Die Installation selbst braucht keine Administratorrechte.
+
+- **Start mit dem Rechner:** Statt eines systemd-Dienstes legt `setup` eine geplante Aufgabe im Ordner `\AI-Swarms.net\` der Aufgabenplanung an. Sie startet den Knoten beim Hochfahren, als Ihr Benutzer ohne gespeichertes Kennwort und ohne Fenster, und startet ihn neu, wenn er ausfällt. Eine Firewall-Regel erlaubt eingehende Verbindungen in privaten und Domänennetzen, nicht in öffentlichen. Aufgabe und Regel brauchen eine Bestätigung der Benutzerkontensteuerung; ohne sie nennt `setup` stattdessen den Startbefehl.
+- **Protokoll:** Die Aufgabe schreibt nach `swarmainet.log` neben der Konfiguration (`run -log DATEI`; ab 10 MiB verschiebt ein Start die alte Datei nach `.1`). Mitlesen mit `Get-Content -Wait -Tail 20 "$HOME\.swarmainet\swarmainet.log"`.
+- **Weitere Instanz:** `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1))) -Config "$HOME\test\config.yaml"` oder `swarmainet setup -config "$HOME\test\config.yaml"`.
+- **Aktualisieren:** das Installationsskript erneut ausführen. Es benennt das laufende Programm in `swarmainet.exe.old` um (Windows erlaubt kein Ersetzen), installiert das neue und startet laufende Aufgaben nach einer Bestätigung der Benutzerkontensteuerung neu.
+- **Entfernen:** in einer PowerShell als Administrator `Unregister-ScheduledTask -TaskPath '\AI-Swarms.net\' -TaskName swarmainet` und `Remove-NetFirewallRule -DisplayName 'AI-Swarms.net (swarmainet)'`; danach den Programmordner und `.swarmainet` im Benutzerordner löschen.
+
+Getestet auf einer Windows-VM mit Windows PowerShell 5.1: Einrichtung mit der geplanten Aufgabe, ein Benutzerordner mit Leerzeichen im Namen, Start beim Hochfahren ohne Anmeldung, die Verbindung ins offene Netz, Aktualisieren eines laufenden Knotens und der `PATH`. `install.ps1` selbst lässt sich erst mit dem ersten Release, das es enthält, vollständig testen; Download und Prüfsumme wurden getestet.
 
 ## Fertige Programmdateien
 

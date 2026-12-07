@@ -42,6 +42,8 @@ Voraussetzungen: ein laufender Inferenz-Server mit OpenAI-kompatibler API, z. B.
 curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.sh | sh
 ```
 
+Unter Windows in der PowerShell: `irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1 | iex` ([Installation](../docs/de/installation.md#windows)).
+
 Stattdessen von Hand: Die [Releases](https://github.com/rainer-sharp/Ai-Swarms.net/releases) enthalten das Programm fertig für Linux, macOS und Windows ([Installation](../docs/de/installation.md#fertige-programmdateien)); selbst bauen braucht Go 1.27:
 
 ```sh

@@ -4,6 +4,13 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
+## [Unreleased]
+
+### Added
+
+- **Setup on Windows** (one-click client): [`install.ps1`](install.ps1) installs the latest release from PowerShell without administrator rights, checks it against `SHA256SUMS`, adds the program to the user's `PATH` and starts `swarmainet setup`. There, `setup` creates a scheduled task instead of a systemd service: it starts the node at boot as the user, without a stored password and without a window, with a firewall rule for private and domain networks, after one confirmation of User Account Control; started without the installer, it adds the program folder to the `PATH` itself. The console shows umlauts correctly (UTF-8). Tested on a Windows VM: start at boot without logging in, updating a running node, paths with spaces. ([installation](docs/installation.md#windows))
+- **Log to a file:** `swarmainet run -log FILE` appends the log to a file instead of the console, for services without one; from 10 MiB, a start moves the old file to `FILE.1`.
+
 ## [0.14.1] – 2026-12-07
 
 The RAM reserve no longer keeps nodes from computing for others when their model runs on another computer, and `swarmainet setup` sizes it by the computer's memory instead of requiring 16 GiB free everywhere. In addition, the mutual credit has passed its hardware test: with the simulation, the gate of credit stages 1 and 2 is met. The protocol stays at version 0.1; nodes with 0.14.1, 0.14.0 and 0.13.x work together.
