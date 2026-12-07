@@ -54,8 +54,8 @@ The gate allows the attackers `unchoke_share` plus the starting budget, 10.07 % 
 - **Honest nodes with constant demand** that do not trust each other. Fading (half-life 90 days) plays no role in 24 hours.
 - **Attackers without a model.** An attacker that also provides gets credit like an honest node; that is intended (it then contributes).
 - **10 % is a share per provider.** An attacker who reaches many providers gets 10 % of each; the gate limits the share of the capacity, not the absolute amount.
-- **The hardware part of the gate is open:** at least three nodes in the open test network, one that only requests and one that also provides.
+- **The hardware part of the gate** followed on three computers in the open test network ([hardware test](report-credit-hw.md)).
 
 ## Conclusion
 
-The simulation found two flaws in the first version of the admission and confirmed the revised one: free riders and Sybil identities together get at most the unchoking share of 10 %, and honest nodes keep their throughput. The simulation part of the gate is met; the hardware part follows.
+The simulation found two flaws in the first version of the admission and confirmed the revised one: free riders and Sybil identities together get at most the unchoking share of 10 %, and honest nodes keep their throughput. The simulation part of the gate is met; the hardware part is met too ([hardware test](report-credit-hw.md)).

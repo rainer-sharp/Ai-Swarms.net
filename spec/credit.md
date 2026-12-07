@@ -120,7 +120,7 @@ Strangers are never part of a cycle: clearing transfers trust, and the concept r
 3. **Rewards:** quality, rarity and verifier bonuses from the competence profile and the checks; relay receipts.
 4. **Clearing** among trusting peers.
 
-**Gate:** in a simulation with honest nodes, free riders and Sybil identities, free riders and Sybil identities get at most `unchoke_share` of the capacity (plus the initial budget) and honest nodes get at most 2 percentage points fewer of their requests answered than without attackers (✅ [simulation](../bench/report-credit-sim.md)); on hardware with at least three nodes in the open test network, a peer that only requests is limited, and one that also provides is served.
+**Gate:** in a simulation with honest nodes, free riders and Sybil identities, free riders and Sybil identities get at most `unchoke_share` of the capacity (plus the initial budget) and honest nodes get at most 2 percentage points fewer of their requests answered than without attackers (✅ [simulation](../bench/report-credit-sim.md)); on hardware with at least three nodes in the open test network, a peer that only requests is limited, and one that also provides is served (✅ [hardware test](../bench/report-credit-hw.md)).
 
 ## 10. Questions (all decided)
 

@@ -120,7 +120,7 @@ Fremde sind nie Teil eines Kreises: Verrechnung überträgt Vertrauen, und das K
 3. **Belohnungen:** Boni für Qualität, Seltenheit und Prüfer aus Kompetenzprofil und Prüfungen; Relay-Quittungen.
 4. **Verrechnung** unter einander vertrauenden Peers.
 
-**Gate:** In einer Simulation mit ehrlichen Knoten, Trittbrettfahrern und Sybil-Identitäten bekommen Trittbrettfahrer und Sybil-Identitäten höchstens `unchoke_share` der Kapazität (plus das Startguthaben des Budgets), und ehrliche Knoten bekommen höchstens 2 Prozentpunkte weniger ihrer Anfragen beantwortet als ohne Angreifer (✅ [Simulation](../../bench/de/report-credit-sim.md)); auf Hardware mit mindestens drei Knoten im offenen Testnetz wird ein Peer, der nur anfragt, begrenzt, und einer, der auch anbietet, bedient.
+**Gate:** In einer Simulation mit ehrlichen Knoten, Trittbrettfahrern und Sybil-Identitäten bekommen Trittbrettfahrer und Sybil-Identitäten höchstens `unchoke_share` der Kapazität (plus das Startguthaben des Budgets), und ehrliche Knoten bekommen höchstens 2 Prozentpunkte weniger ihrer Anfragen beantwortet als ohne Angreifer (✅ [Simulation](../../bench/de/report-credit-sim.md)); auf Hardware mit mindestens drei Knoten im offenen Testnetz wird ein Peer, der nur anfragt, begrenzt, und einer, der auch anbietet, bedient (✅ [Hardware-Test](../../bench/de/report-credit-hw.md)).
 
 ## 10. Fragen (alle entschieden)
 

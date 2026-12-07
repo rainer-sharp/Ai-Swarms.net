@@ -4,6 +4,12 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
+## [Unveröffentlicht]
+
+### Hinzugefügt
+
+- **Hardware-Test des Kredits:** drei Knoten im offenen Testnetz, eingerichtet mit `swarmainet setup`: Ein Peer, der nur angefragt hat, bekam den Unchoking-Anteil des Anbieters (etwa 101 s Slot-Zeit in 15 Minuten, unter der Grenze von 149 s) und wurde zweimal mit `kredit ausgeschöpft` abgelehnt; ein Peer, der vorher geleistet hatte, wurde frei bedient (39 von 42 Anfragen, keine Kreditablehnung). Zusammen mit der Simulation ist das Gate der Kredit-Stufen 1 und 2 erfüllt. ([Bericht](../bench/de/report-credit-hw.md))
+
 ## [0.14.0] – 2026-12-07
 
 Ein Knoten lässt sich jetzt in einem Schritt einrichten: Unter Linux und macOS installiert ein Befehl das neueste Release und stellt einige Fragen – Netz, Modelle, Anbieten –, unter Linux läuft der Knoten danach als Dienst, der mit dem Rechner startet. Das ist der erste Teil des Ein-Klick-Clients aus Phase 4. Das Protokoll bleibt bei Version 0.1, Knoten mit 0.14.0 und 0.13.x arbeiten also zusammen; bestehende Konfigurationen laufen ohne Änderung weiter.

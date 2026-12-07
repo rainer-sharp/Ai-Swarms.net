@@ -54,8 +54,8 @@ Das Gate erlaubt den Angreifern `unchoke_share` plus das Startguthaben, über 24
 - **Ehrliche Knoten mit gleichbleibendem Bedarf,** die einander nicht vertrauen. Verblassen (Halbwertszeit 90 Tage) spielt in 24 Stunden keine Rolle.
 - **Angreifer ohne Modell.** Ein Angreifer, der auch anbietet, bekommt Kredit wie ein ehrlicher Knoten; das ist gewollt (er trägt dann bei).
 - **10 % ist ein Anteil je Anbieter.** Ein Angreifer, der viele Anbieter erreicht, bekommt bei jedem 10 %; das Gate begrenzt den Anteil an der Kapazität, nicht die absolute Menge.
-- **Der Hardware-Teil des Gates ist offen:** mindestens drei Knoten im offenen Testnetz, einer, der nur anfragt, und einer, der auch anbietet.
+- **Der Hardware-Teil des Gates** folgte auf drei Rechnern im offenen Testnetz ([Hardware-Test](report-credit-hw.md)).
 
 ## Fazit
 
-Die Simulation fand zwei Schwächen der ersten Fassung der Zulassung und bestätigte die überarbeitete: Trittbrettfahrer und Sybil-Identitäten bekommen zusammen höchstens den Unchoking-Anteil von 10 %, und ehrliche Knoten behalten ihren Durchsatz. Der Simulationsteil des Gates ist erfüllt; der Hardware-Teil folgt.
+Die Simulation fand zwei Schwächen der ersten Fassung der Zulassung und bestätigte die überarbeitete: Trittbrettfahrer und Sybil-Identitäten bekommen zusammen höchstens den Unchoking-Anteil von 10 %, und ehrliche Knoten behalten ihren Durchsatz. Der Simulationsteil des Gates ist erfüllt, der Hardware-Teil ebenfalls ([Hardware-Test](report-credit-hw.md)).

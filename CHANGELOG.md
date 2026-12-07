@@ -4,6 +4,12 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
+## [Unreleased]
+
+### Added
+
+- **Hardware test of the credit:** three nodes in the open test network, set up with `swarmainet setup`: a peer that has only requested got the provider's unchoking share (about 101 s of slot time in 15 minutes, below the bound of 149 s) and was refused twice with `kredit ausgeschöpft`; a peer that had provided before was served freely (39 of 42 requests, no credit refusal). With the simulation, the gate of credit stages 1 and 2 is met. ([report](bench/report-credit-hw.md))
+
 ## [0.14.0] – 2026-12-07
 
 A node can now be set up in one step: on Linux and macOS, one command installs the latest release and asks a few questions – network, models, offering – and on Linux the node then runs as a service that starts with the computer. It is the first part of the one-click client of phase 4. The protocol stays at version 0.1, so nodes with 0.14.0 and 0.13.x work together; existing configurations keep working without changes.
