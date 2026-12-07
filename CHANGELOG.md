@@ -4,7 +4,9 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
-## [Unreleased]
+## [0.15.1] – 2026-12-07
+
+Updating a node on Windows now works reliably: after an update, the node starts again instead of staying off until the next boot, and errors that end a node without a console land in its log file. The protocol stays at version 0.1; nodes with 0.15.1 and 0.13.x to 0.15.0 work together.
 
 ### Fixed
 
@@ -365,6 +367,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.15.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.13.0...v0.14.0
