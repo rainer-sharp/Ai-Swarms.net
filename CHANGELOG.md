@@ -4,7 +4,9 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
-## [Unreleased]
+## [0.14.0] – 2026-12-07
+
+A node can now be set up in one step: on Linux and macOS, one command installs the latest release and asks a few questions – network, models, offering – and on Linux the node then runs as a service that starts with the computer. It is the first part of the one-click client of phase 4. The protocol stays at version 0.1, so nodes with 0.14.0 and 0.13.x work together; existing configurations keep working without changes.
 
 ### Added
 
@@ -13,6 +15,11 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 ### Fixed
 
 - **Joining a private network after `init -open`:** the configuration kept the QUIC addresses of the open network, which private networks do not support; `join` now keeps only the TCP addresses.
+
+### Upgrade notes
+
+- **Installer for existing nodes:** `install.sh` puts the program into `~/.local/bin` and restarts only systemd user services whose `ExecStart` starts exactly that program; nodes started otherwise (terminal, Docker, other path) keep running with the old version until you restart them. With `~/.swarmainet/config.yaml` present, it does not start `setup`.
+- **`install.sh` comes from the `main` branch and installs the latest release;** a particular version with `SWARMAINET_VERSION=v0.14.0`.
 
 ## [0.13.0] – 2026-12-07
 
@@ -319,6 +326,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.14.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.11.0...v0.12.0

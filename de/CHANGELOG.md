@@ -4,7 +4,9 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
-## [Unveröffentlicht]
+## [0.14.0] – 2026-12-07
+
+Ein Knoten lässt sich jetzt in einem Schritt einrichten: Unter Linux und macOS installiert ein Befehl das neueste Release und stellt einige Fragen – Netz, Modelle, Anbieten –, unter Linux läuft der Knoten danach als Dienst, der mit dem Rechner startet. Das ist der erste Teil des Ein-Klick-Clients aus Phase 4. Das Protokoll bleibt bei Version 0.1, Knoten mit 0.14.0 und 0.13.x arbeiten also zusammen; bestehende Konfigurationen laufen ohne Änderung weiter.
 
 ### Hinzugefügt
 
@@ -13,6 +15,11 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 ### Behoben
 
 - **Beitritt zu einem privaten Netz nach `init -open`:** Die Konfiguration behielt die QUIC-Adressen des offenen Netzes, die private Netze nicht unterstützen; `join` behält jetzt nur die TCP-Adressen.
+
+### Hinweise zum Umstieg
+
+- **Installationsskript bei vorhandenen Knoten:** `install.sh` legt das Programm nach `~/.local/bin` und startet nur systemd-Benutzerdienste neu, deren `ExecStart` genau dieses Programm startet; anders gestartete Knoten (Terminal, Docker, anderer Pfad) laufen mit der alten Fassung weiter, bis Sie sie neu starten. Gibt es `~/.swarmainet/config.yaml`, startet es `setup` nicht.
+- **`install.sh` kommt aus dem Zweig `main` und installiert das neueste Release;** eine bestimmte Version mit `SWARMAINET_VERSION=v0.14.0`.
 
 ## [0.13.0] – 2026-12-07
 
@@ -320,6 +327,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.14.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.11.0...v0.12.0
