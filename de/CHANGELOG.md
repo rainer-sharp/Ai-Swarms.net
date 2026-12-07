@@ -4,7 +4,9 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
-## [Unveröffentlicht]
+## [0.14.1] – 2026-12-07
+
+Die RAM-Reserve hält Knoten nicht mehr davon ab, für andere zu rechnen, wenn ihr Modell auf einem anderen Rechner läuft, und `swarmainet setup` bemisst sie nach dem Arbeitsspeicher des Rechners, statt überall 16 GiB freien Speicher zu verlangen. Außerdem hat der gegenseitige Kredit seinen Hardware-Test bestanden: Zusammen mit der Simulation ist das Gate der Kredit-Stufen 1 und 2 erfüllt. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.14.1, 0.14.0 und 0.13.x arbeiten zusammen.
 
 ### Hinzugefügt
 
@@ -338,6 +340,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.14.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.12.0...v0.12.1

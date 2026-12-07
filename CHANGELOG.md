@@ -4,7 +4,9 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
-## [Unreleased]
+## [0.14.1] – 2026-12-07
+
+The RAM reserve no longer keeps nodes from computing for others when their model runs on another computer, and `swarmainet setup` sizes it by the computer's memory instead of requiring 16 GiB free everywhere. In addition, the mutual credit has passed its hardware test: with the simulation, the gate of credit stages 1 and 2 is met. The protocol stays at version 0.1; nodes with 0.14.1, 0.14.0 and 0.13.x work together.
 
 ### Added
 
@@ -337,6 +339,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.14.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.12.0...v0.12.1
