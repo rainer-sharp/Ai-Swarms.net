@@ -45,7 +45,7 @@ irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps
 - **Updating:** run the installer again. It renames the running program to `swarmainet.exe.old` (Windows does not allow replacing it), installs the new one and restarts running tasks after a confirmation of User Account Control.
 - **Removing:** in a PowerShell as administrator `Unregister-ScheduledTask -TaskPath '\AI-Swarms.net\' -TaskName swarmainet` and `Remove-NetFirewallRule -DisplayName 'AI-Swarms.net (swarmainet)'`; then delete the program folder and `.swarmainet` in your user folder.
 
-Tested on a Windows VM with Windows PowerShell 5.1: setup with the scheduled task, a user folder with a space in its name, start at boot without logging in, the connection to the open network, updating a running node and the `PATH`. `install.ps1` itself only becomes testable end to end with the first release that contains it; its download and checksum steps were tested.
+Tested on a Windows VM with Windows PowerShell 5.1: setup with the scheduled task, a user folder with a space in its name, start at boot without logging in, the connection to the open network, updating a running node with `install.ps1` and the `PATH`.
 
 ## Prebuilt binaries
 
