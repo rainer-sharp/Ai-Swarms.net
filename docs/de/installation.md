@@ -6,7 +6,7 @@
 
 - **Ein Inferenz-Server mit OpenAI-kompatibler API** auf jedem Gerät, das Modelle beisteuert: Ollama, llama.cpp, vLLM, LM Studio oder MLX. Geräte ohne eigene Modelle können trotzdem Aufträge stellen oder das Netz tragen.
 - **Go 1.27** nur zum Bauen aus den Quellen (Version siehe `go.mod`); ab Version 0.4.0 gibt es [fertige Programmdateien](#fertige-programmdateien).
-- Linux ist das Hauptsystem. macOS sollte laufen, ist aber nicht geprüft. Unter Windows wurden Einrichtung und ein Knoten im offenen Netz auf einer VM getestet, Aufträge und eigene Modelle noch nicht.
+- Linux ist das Hauptsystem. macOS sollte laufen, ist aber nicht geprüft. Unter Windows wurden Einrichtung, ein Knoten im offenen Netz und ein public-Auftrag an einen fremden Anbieter auf einer VM getestet, eigene Modelle noch nicht.
 
 ## Schnellstart
 

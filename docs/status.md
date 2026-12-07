@@ -54,7 +54,7 @@ Hypothesis 2 (team of small specialists), probe run of 29 Nov 2026 ([report](../
 
 **Network**
 
-- Not yet tested on hardware: the bridge node via VPN, macOS as a platform, tasks and own models on Windows (setup and a node in the open network tested on a VM), membership networks in continuous operation over weeks.
+- Not yet tested on hardware: the bridge node via VPN, macOS as a platform, own models on Windows (setup, a node in the open network and a public task tested on a VM), membership networks in continuous operation over weeks.
 - In the hardware test, hole punching succeeded over IPv6/QUIC but not over IPv4 behind mobile CGNAT or over TCP; there, connections between sites run permanently via a helper.
 - Port forwarding only via UPnP and NAT-PMP for IPv4, not via PCP; IPv6 forwardings must be set manually in the router. `port_mapping` has only been tested with a fake NAT.
 - WebTransport/WebSocket over port 443 are missing; in networks that only allow web traffic, a node cannot get out.
@@ -64,5 +64,5 @@ Hypothesis 2 (team of small specialists), probe run of 29 Nov 2026 ([report](../
 
 **Distribution**
 
-- Prebuilt binaries from version 0.4.0, but not signed; macOS has not been tested on hardware yet, Windows only for setup and a node in the open network.
+- Prebuilt binaries from version 0.4.0, but not signed; macOS has not been tested on hardware yet, Windows only for setup, a node in the open network and tasks.
 - Protocol at version 0.1, incompatible changes are possible.

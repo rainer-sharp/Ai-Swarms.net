@@ -8,8 +8,12 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ### Added
 
-- **Setup on Windows** (one-click client): [`install.ps1`](install.ps1) installs the latest release from PowerShell without administrator rights, checks it against `SHA256SUMS`, adds the program to the user's `PATH` and starts `swarmainet setup`. There, `setup` creates a scheduled task instead of a systemd service: it starts the node at boot as the user, without a stored password and without a window, with a firewall rule for private and domain networks, after one confirmation of User Account Control; started without the installer, it adds the program folder to the `PATH` itself. The console shows umlauts correctly (UTF-8). Tested on a Windows VM: start at boot without logging in, updating a running node, paths with spaces. ([installation](docs/installation.md#windows))
+- **Setup on Windows** (one-click client): [`install.ps1`](install.ps1) installs the latest release from PowerShell without administrator rights, checks it against `SHA256SUMS`, adds the program to the user's `PATH` and starts `swarmainet setup`. There, `setup` creates a scheduled task instead of a systemd service: it starts the node at boot as the user, without a stored password and without a window, with a firewall rule for private and domain networks, after one confirmation of User Account Control; started without the installer, it adds the program folder to the `PATH` itself. The console shows umlauts correctly (UTF-8). Tested on a Windows VM: start at boot without logging in, updating a running node, paths with spaces, a public task to a foreign provider in the open network. ([installation](docs/installation.md#windows))
 - **Log to a file:** `swarmainet run -log FILE` appends the log to a file instead of the console, for services without one; from 10 MiB, a start moves the old file to `FILE.1`.
+
+### Fixed
+
+- **Umlauts in Windows PowerShell 5.1:** the gateway's JSON responses now name their character set (`application/json; charset=utf-8`). Without it, `Invoke-RestMethod` in Windows PowerShell 5.1 read the UTF-8 answer as ISO-8859-1 and showed „gewÃ¤hlt“ instead of „gewählt“. Streaming (`text/event-stream`) is UTF-8 by definition and unchanged.
 
 ## [0.14.1] – 2026-12-07
 

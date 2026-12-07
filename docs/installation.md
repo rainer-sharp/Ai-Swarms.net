@@ -6,7 +6,7 @@
 
 - **An inference server with an OpenAI-compatible API** on every device that contributes models: Ollama, llama.cpp, vLLM, LM Studio or MLX. Devices without their own models can still submit tasks or carry the network.
 - **Go 1.27** only for building from source (version see `go.mod`); from version 0.4.0, [prebuilt binaries](#prebuilt-binaries) are available.
-- Linux is the main platform. macOS should work but has not been tested. On Windows, setup and a node in the open network were tested on a VM, but not yet tasks or own models.
+- Linux is the main platform. macOS should work but has not been tested. On Windows, setup, a node in the open network and a public task to a foreign provider were tested on a VM, but not yet own models.
 
 ## Quick start
 

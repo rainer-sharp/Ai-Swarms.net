@@ -8,8 +8,12 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ### Hinzugefügt
 
-- **Einrichtung unter Windows** (Ein-Klick-Client): [`install.ps1`](../install.ps1) installiert das neueste Release aus der PowerShell ohne Administratorrechte, prüft es gegen `SHA256SUMS`, trägt das Programm in den `PATH` des Benutzers ein und startet `swarmainet setup`. Dort legt `setup` statt eines systemd-Dienstes eine geplante Aufgabe an: Sie startet den Knoten beim Hochfahren als der Benutzer, ohne gespeichertes Kennwort und ohne Fenster, mit einer Firewall-Regel für private und Domänennetze, nach einer Bestätigung der Benutzerkontensteuerung; ohne Installationsskript gestartet, trägt es den Programmordner selbst in den `PATH` ein. Die Konsole zeigt Umlaute richtig an (UTF-8). Getestet auf einer Windows-VM: Start beim Hochfahren ohne Anmeldung, Aktualisieren eines laufenden Knotens, Pfade mit Leerzeichen. ([Installation](../docs/de/installation.md#windows))
+- **Einrichtung unter Windows** (Ein-Klick-Client): [`install.ps1`](../install.ps1) installiert das neueste Release aus der PowerShell ohne Administratorrechte, prüft es gegen `SHA256SUMS`, trägt das Programm in den `PATH` des Benutzers ein und startet `swarmainet setup`. Dort legt `setup` statt eines systemd-Dienstes eine geplante Aufgabe an: Sie startet den Knoten beim Hochfahren als der Benutzer, ohne gespeichertes Kennwort und ohne Fenster, mit einer Firewall-Regel für private und Domänennetze, nach einer Bestätigung der Benutzerkontensteuerung; ohne Installationsskript gestartet, trägt es den Programmordner selbst in den `PATH` ein. Die Konsole zeigt Umlaute richtig an (UTF-8). Getestet auf einer Windows-VM: Start beim Hochfahren ohne Anmeldung, Aktualisieren eines laufenden Knotens, Pfade mit Leerzeichen, ein public-Auftrag an einen fremden Anbieter im offenen Netz. ([Installation](../docs/de/installation.md#windows))
 - **Protokoll in eine Datei:** `swarmainet run -log DATEI` hängt das Protokoll an eine Datei an statt an die Konsole, für Dienste ohne Konsole; ab 10 MiB verschiebt ein Start die alte Datei nach `DATEI.1`.
+
+### Behoben
+
+- **Umlaute in Windows PowerShell 5.1:** Die JSON-Antworten des Gateways nennen jetzt ihren Zeichensatz (`application/json; charset=utf-8`). Ohne ihn las `Invoke-RestMethod` in Windows PowerShell 5.1 die UTF-8-Antwort als ISO-8859-1 und zeigte „gewÃ¤hlt“ statt „gewählt“. Streaming (`text/event-stream`) ist per Definition UTF-8 und bleibt unverändert.
 
 ## [0.14.1] – 2026-12-07
 

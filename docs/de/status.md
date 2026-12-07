@@ -54,7 +54,7 @@ Hypothese 2 (Team kleiner Spezialisten), Probelauf vom 29.11.2026 ([Bericht](../
 
 **Netz**
 
-- Noch nicht auf Hardware getestet: der Brückenknoten über VPN, macOS als Plattform, Aufträge und eigene Modelle unter Windows (Einrichtung und ein Knoten im offenen Netz auf einer VM getestet), Mitgliedsnetze im Dauerbetrieb über Wochen.
+- Noch nicht auf Hardware getestet: der Brückenknoten über VPN, macOS als Plattform, eigene Modelle unter Windows (Einrichtung, ein Knoten im offenen Netz und ein public-Auftrag auf einer VM getestet), Mitgliedsnetze im Dauerbetrieb über Wochen.
 - Hole Punching gelang im Hardwaretest über IPv6/QUIC, über IPv4 hinter Mobilfunk-CGNAT und über TCP nicht; dort laufen Verbindungen zwischen Standorten dauerhaft über einen Helfer.
 - Portfreigabe nur per UPnP und NAT-PMP für IPv4, nicht per PCP; IPv6-Freigaben müssen im Router von Hand gesetzt werden. `port_mapping` ist nur mit einer NAT-Attrappe getestet.
 - WebTransport/WebSocket über Port 443 fehlen; in Netzen, die nur Web-Verkehr erlauben, kommt ein Knoten nicht hinaus.
@@ -64,5 +64,5 @@ Hypothese 2 (Team kleiner Spezialisten), Probelauf vom 29.11.2026 ([Bericht](../
 
 **Verteilung**
 
-- Fertige Programmdateien ab Version 0.4.0, aber nicht signiert; macOS ist noch nicht auf Hardware getestet, Windows nur für Einrichtung und einen Knoten im offenen Netz.
+- Fertige Programmdateien ab Version 0.4.0, aber nicht signiert; macOS ist noch nicht auf Hardware getestet, Windows nur für Einrichtung, einen Knoten im offenen Netz und Aufträge.
 - Protokoll in Version 0.1, inkompatible Änderungen sind möglich.

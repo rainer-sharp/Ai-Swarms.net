@@ -83,6 +83,11 @@ func TestChatCompletion(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
+	// Ohne Zeichensatz liest Windows PowerShell 5.1 die Antwort als
+	// ISO-8859-1 und zeigt Umlaute falsch an.
+	if ct := rec.Header().Get("Content-Type"); ct != "application/json; charset=utf-8" {
+		t.Fatalf("content-type %q", ct)
+	}
 	var resp struct {
 		Choices []struct {
 			Message struct{ Content string } `json:"message"`
