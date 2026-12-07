@@ -103,11 +103,16 @@ $ErrorActionPreference = 'Stop'
 $failed = 0
 foreach ($t in @(Get-ScheduledTask -TaskPath '\AI-Swarms.net\' | Where-Object { $_.State -eq 'Running' })) {
 	$state = { (Get-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName).State }
+	# Der alte Knoten hält seine Ports noch einige Sekunden, nachdem die Aufgabe
+	# schon als beendet gilt; auf seinen Prozess warten, notfalls hart beenden.
+	$arg = $t.Actions[0].Arguments
+	$procs = { @(Get-CimInstance Win32_Process -Filter "Name like 'swarmainet%'" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($arg) }) }
 	Stop-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName
-	for ($i = 0; $i -lt 60 -and (& $state) -eq 'Running'; $i++) { Start-Sleep -Milliseconds 500 }
+	for ($i = 0; $i -lt 60 -and (& $procs).Count -gt 0; $i++) { Start-Sleep -Milliseconds 500 }
+	& $procs | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 	Start-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName
 	for ($i = 0; $i -lt 20 -and (& $state) -ne 'Running'; $i++) { Start-Sleep -Milliseconds 500 }
-	Start-Sleep -Seconds 3 # ein verspätetes Stop kann die neue Instanz sofort wieder beenden
+	Start-Sleep -Seconds 3 # ein Knoten, der nicht starten kann, endet in dieser Zeit
 	if ((& $state) -ne 'Running') { $failed++ }
 }
 exit $failed

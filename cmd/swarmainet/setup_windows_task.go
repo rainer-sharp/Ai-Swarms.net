@@ -61,10 +61,13 @@ func taskScript(name, exe, cfgPath, logPath, account, errFile string) string {
 	w("$settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable " +
 		"-ExecutionTimeLimit ([TimeSpan]::Zero) -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew")
 	w("Stop-ScheduledTask -TaskPath $folder -TaskName $name -ErrorAction SilentlyContinue")
-	// Stop kehrt zurück, bevor die Instanz beendet ist; ein Start davor
-	// würde wegen IgnoreNew stillschweigend verworfen.
+	// Der alte Knoten beendet sich geordnet und hält seine Ports noch einige
+	// Sekunden, nachdem die Aufgabe schon als beendet gilt; ein neuer Knoten
+	// fände sie belegt. Darum auf den Prozess warten, notfalls hart beenden.
 	w("$state = { (Get-ScheduledTask -TaskPath $folder -TaskName $name -ErrorAction SilentlyContinue).State }")
-	w("for ($i = 0; $i -lt 60 -and (& $state) -eq 'Running'; $i++) { Start-Sleep -Milliseconds 500 }")
+	w("$procs = { @(Get-CimInstance Win32_Process -Filter \"Name like 'swarmainet%%'\" | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($arg) }) }")
+	w("for ($i = 0; $i -lt 60 -and (& $procs).Count -gt 0; $i++) { Start-Sleep -Milliseconds 500 }")
+	w("& $procs | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
 	w("Register-ScheduledTask -TaskPath $folder -TaskName $name -Action $action -Trigger $trigger -Principal $principal -Settings $settings " +
 		"-Description 'AI-Swarms.net-Knoten, angelegt von swarmainet setup' -Force | Out-Null")
 	// Eingehende Verbindungen nur in privaten und Domänennetzen; eine
@@ -73,7 +76,7 @@ func taskScript(name, exe, cfgPath, logPath, account, errFile string) string {
 	w("New-NetFirewallRule -DisplayName $rule -Direction Inbound -Program $exe -Action Allow -Profile Private,Domain | Out-Null")
 	w("Start-ScheduledTask -TaskPath $folder -TaskName $name")
 	w("for ($i = 0; $i -lt 20 -and (& $state) -ne 'Running'; $i++) { Start-Sleep -Milliseconds 500 }")
-	// Ein verspätetes Stop kann die neue Instanz sofort wieder beenden.
+	// Ein Knoten, der nicht starten kann (etwa belegte Ports), endet in dieser Zeit.
 	w("Start-Sleep -Seconds 3")
 	w("if ((& $state) -ne 'Running') { throw 'Die geplante Aufgabe startet nicht; Protokoll und Aufgabenplanung prüfen.' }")
 	return b.String()

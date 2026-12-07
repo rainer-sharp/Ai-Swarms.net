@@ -8,7 +8,8 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ### Behoben
 
-- **Windows: Neustart nach einer Aktualisierung:** `install.ps1` stoppte die laufende Aufgabe und startete sie sofort wieder; Windows beendete die neue Instanz zusammen mit der alten, und der Knoten blieb bis zum nächsten Hochfahren aus. Installationsskript und `swarmainet setup` warten jetzt, bis die alte Instanz beendet ist, starten die Aufgabe und prüfen einige Sekunden später, ob sie noch läuft.
+- **Windows: Neustart nach einer Aktualisierung:** `install.ps1` stoppte die laufende Aufgabe und startete sie sofort wieder. Der alte Knoten, der sich geordnet beendete, hielt seine Ports noch einige Sekunden, nachdem die Aufgabe schon als beendet galt; der neue konnte deshalb nicht starten, und der Knoten blieb bis zum nächsten Hochfahren aus. Installationsskript und `swarmainet setup` warten jetzt, bis der alte Prozess beendet ist (nach 30 s beenden sie ihn), starten die Aufgabe und prüfen einige Sekunden später, ob sie noch läuft.
+- **Fehler in der Protokolldatei:** Mit `-log` schreibt ein Befehl, der mit einem Fehler endet, diesen jetzt auch ins Protokoll; eine geplante Aufgabe hat keine Konsole, auf der er erschiene.
 - **Windows: Protokoll lesen:** Der Befehl, den `setup` anzeigt, liest das Protokoll als UTF-8 (`Get-Content -Encoding UTF8`); Windows PowerShell 5.1 zeigte Umlaute sonst falsch an.
 
 ## [0.15.0] – 2026-12-07

@@ -8,7 +8,8 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ### Fixed
 
-- **Windows: restart after an update:** `install.ps1` stopped the running task and started it again at once; Windows ended the new instance together with the old one, and the node stayed off until the next boot. The installer and `swarmainet setup` now wait until the old instance has ended, start the task and check a few seconds later that it is still running.
+- **Windows: restart after an update:** `install.ps1` stopped the running task and started it again at once. The old node, ending in an orderly way, still held its ports for a few seconds after the task counted as ended, so the new one could not start, and the node stayed off until the next boot. The installer and `swarmainet setup` now wait until the old process has exited (after 30 s they end it), start the task and check a few seconds later that it is still running.
+- **Errors in the log file:** with `-log`, a command that ends with an error now also writes the error to the log; a scheduled task has no console where it would appear.
 - **Windows: reading the log:** the command that `setup` shows reads the log as UTF-8 (`Get-Content -Encoding UTF8`); Windows PowerShell 5.1 otherwise showed umlauts wrongly.
 
 ## [0.15.0] – 2026-12-07

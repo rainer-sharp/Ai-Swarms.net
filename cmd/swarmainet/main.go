@@ -180,6 +180,9 @@ func main() {
 		os.Exit(2)
 	}
 	if err != nil {
+		if *logFile != "" { // ohne Konsole (geplante Aufgabe) sonst unsichtbar
+			slog.Error("beendet mit fehler", "err", err)
+		}
 		fmt.Fprintln(os.Stderr, "fehler:", err)
 		os.Exit(1)
 	}
