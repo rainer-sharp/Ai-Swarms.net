@@ -4,7 +4,9 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
-## [Unveröffentlicht]
+## [0.15.0] – 2026-12-07
+
+AI-Swarms.net lässt sich jetzt auch unter Windows in einem Schritt einrichten: Ein PowerShell-Befehl installiert das neueste Release, und `swarmainet setup` lässt den Knoten als geplante Aufgabe mit dem Rechner starten, ohne Anmeldung und ohne Fenster. Getestet auf einer Windows-VM, einschließlich eines Auftrags an einen fremden Anbieter im offenen Netz. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.15.0 und 0.13.x oder 0.14.x arbeiten zusammen, und bestehende Konfigurationen laufen ohne Änderung weiter.
 
 ### Hinzugefügt
 
@@ -14,6 +16,11 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 ### Behoben
 
 - **Umlaute in Windows PowerShell 5.1:** Die JSON-Antworten des Gateways nennen jetzt ihren Zeichensatz (`application/json; charset=utf-8`). Ohne ihn las `Invoke-RestMethod` in Windows PowerShell 5.1 die UTF-8-Antwort als ISO-8859-1 und zeigte „gewÃ¤hlt“ statt „gewählt“. Streaming (`text/event-stream`) ist per Definition UTF-8 und bleibt unverändert.
+
+### Hinweise zum Umstieg
+
+- **`install.ps1` ist mit diesem Release neu;** unter Windows installiert es ab 0.15.0. Ein vorher von Hand eingerichteter Knoten läuft weiter wie bisher; `swarmainet setup` ergänzt bei einer vorhandenen Konfiguration die geplante Aufgabe, ohne die Konfiguration zu ändern.
+- **Clients, die den Content-Type exakt vergleichen,** erhalten bei JSON-Antworten des Gateways jetzt `application/json; charset=utf-8` statt `application/json`.
 
 ## [0.14.1] – 2026-12-07
 
@@ -351,6 +358,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.15.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.12.1...v0.13.0

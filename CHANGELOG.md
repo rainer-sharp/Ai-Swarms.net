@@ -4,7 +4,9 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
-## [Unreleased]
+## [0.15.0] – 2026-12-07
+
+AI-Swarms.net can now be set up on Windows in one step, too: a PowerShell command installs the latest release, and `swarmainet setup` makes the node start with the computer as a scheduled task, without logging in and without a window. Tested on a Windows VM, including a task to a foreign provider in the open network. The protocol stays at version 0.1; nodes with 0.15.0 and 0.13.x or 0.14.x work together, and existing configurations keep working without changes.
 
 ### Added
 
@@ -14,6 +16,11 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 ### Fixed
 
 - **Umlauts in Windows PowerShell 5.1:** the gateway's JSON responses now name their character set (`application/json; charset=utf-8`). Without it, `Invoke-RestMethod` in Windows PowerShell 5.1 read the UTF-8 answer as ISO-8859-1 and showed „gewÃ¤hlt“ instead of „gewählt“. Streaming (`text/event-stream`) is UTF-8 by definition and unchanged.
+
+### Upgrade notes
+
+- **`install.ps1` is new with this release;** on Windows it installs from 0.15.0 on. A node set up by hand before keeps running as it was; `swarmainet setup` adds the scheduled task to an existing configuration without changing it.
+- **Clients that compare the content type exactly** now receive `application/json; charset=utf-8` instead of `application/json` for JSON responses of the gateway.
 
 ## [0.14.1] – 2026-12-07
 
@@ -350,6 +357,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.15.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.12.1...v0.13.0

@@ -20,4 +20,14 @@ print(body)
 print(f"""
 ### Downloads
 
+Install and set up in one step ([quick start]({base}docs/installation.md#quick-start)):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/{repo}/main/install.sh | sh
+```
+
+```powershell
+irm https://raw.githubusercontent.com/{repo}/main/install.ps1 | iex
+```
+
 Archives for Linux, macOS and Windows (amd64 and arm64). Check them with `sha256sum -c SHA256SUMS --ignore-missing`. The binaries are not signed: on macOS, remove the quarantine flag with `xattr -d com.apple.quarantine swarmainet`; Windows may show a SmartScreen warning. Details: [installation]({base}docs/installation.md#prebuilt-binaries).""")
