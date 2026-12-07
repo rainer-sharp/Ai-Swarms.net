@@ -324,7 +324,7 @@ func TestSetupWindowsTask(t *testing.T) {
 		if fail != strings.Contains(out, "Geplante Aufgabe nicht eingerichtet") || fail == strings.Contains(out, "Peer-ID:") {
 			t.Fatalf("fail=%v, ausgabe:\n%s", fail, out)
 		}
-		if !fail && !strings.Contains(out, "Get-Content -Wait") {
+		if !fail && !strings.Contains(out, "Get-Content -Encoding UTF8 -Wait") {
 			t.Fatalf("protokollhinweis fehlt:\n%s", out)
 		}
 	}

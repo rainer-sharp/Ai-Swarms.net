@@ -238,7 +238,7 @@ func cmdSetup(path string, e setupEnv) error {
 	fmt.Fprintf(e.out, "Status:        %s\n", e.cmdLine(exe, "status", "-config", path))
 	switch {
 	case started && e.windowsTask:
-		fmt.Fprintf(e.out, "Protokoll:     Get-Content -Wait -Tail 20 \"%s\"\n", taskLog(path))
+		fmt.Fprintf(e.out, "Protokoll:     Get-Content -Encoding UTF8 -Wait -Tail 20 \"%s\"\n", taskLog(path))
 		fmt.Fprintf(e.out, "Neu starten:   %s (nach Änderungen an der Konfiguration)\n", e.cmdLine(exe, "setup", "-config", path))
 	case started:
 		fmt.Fprintf(e.out, "Protokoll:     journalctl --user -u %s -f\n", unit)

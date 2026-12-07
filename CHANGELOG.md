@@ -4,6 +4,13 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
+## [Unreleased]
+
+### Fixed
+
+- **Windows: restart after an update:** `install.ps1` stopped the running task and started it again at once; Windows ended the new instance together with the old one, and the node stayed off until the next boot. The installer and `swarmainet setup` now wait until the old instance has ended, start the task and check a few seconds later that it is still running.
+- **Windows: reading the log:** the command that `setup` shows reads the log as UTF-8 (`Get-Content -Encoding UTF8`); Windows PowerShell 5.1 otherwise showed umlauts wrongly.
+
 ## [0.15.0] – 2026-12-07
 
 AI-Swarms.net can now be set up on Windows in one step, too: a PowerShell command installs the latest release, and `swarmainet setup` makes the node start with the computer as a scheduled task, without logging in and without a window. Tested on a Windows VM, including a task to a foreign provider in the open network. The protocol stays at version 0.1; nodes with 0.15.0 and 0.13.x or 0.14.x work together, and existing configurations keep working without changes.

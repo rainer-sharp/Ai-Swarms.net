@@ -4,6 +4,13 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
+## [Unveröffentlicht]
+
+### Behoben
+
+- **Windows: Neustart nach einer Aktualisierung:** `install.ps1` stoppte die laufende Aufgabe und startete sie sofort wieder; Windows beendete die neue Instanz zusammen mit der alten, und der Knoten blieb bis zum nächsten Hochfahren aus. Installationsskript und `swarmainet setup` warten jetzt, bis die alte Instanz beendet ist, starten die Aufgabe und prüfen einige Sekunden später, ob sie noch läuft.
+- **Windows: Protokoll lesen:** Der Befehl, den `setup` anzeigt, liest das Protokoll als UTF-8 (`Get-Content -Encoding UTF8`); Windows PowerShell 5.1 zeigte Umlaute sonst falsch an.
+
 ## [0.15.0] – 2026-12-07
 
 AI-Swarms.net lässt sich jetzt auch unter Windows in einem Schritt einrichten: Ein PowerShell-Befehl installiert das neueste Release, und `swarmainet setup` lässt den Knoten als geplante Aufgabe mit dem Rechner starten, ohne Anmeldung und ohne Fenster. Getestet auf einer Windows-VM, einschließlich eines Auftrags an einen fremden Anbieter im offenen Netz. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.15.0 und 0.13.x oder 0.14.x arbeiten zusammen, und bestehende Konfigurationen laufen ohne Änderung weiter.

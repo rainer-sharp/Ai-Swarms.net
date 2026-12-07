@@ -95,10 +95,27 @@ $tasks = @(Get-ScheduledTask -TaskPath $taskFolder -ErrorAction SilentlyContinue
 if ($tasks.Count -gt 0) {
 	$names = ($tasks | ForEach-Object { $_.TaskName }) -join ', '
 	Write-Host "Starte die Aufgaben $names neu (Rückfrage der Benutzerkontensteuerung) ..."
-	$cmd = "Get-ScheduledTask -TaskPath '$taskFolder' | Where-Object { `$_.State -eq 'Running' } | ForEach-Object { Stop-ScheduledTask -InputObject `$_; Start-ScheduledTask -InputObject `$_ }"
+	# Stop kehrt zurück, bevor die Instanz beendet ist; ein Start davor würde
+	# wegen IgnoreNew stillschweigend verworfen. Darum warten, dann starten
+	# und prüfen, dass die Aufgabe wieder läuft.
+	$restart = @'
+$ErrorActionPreference = 'Stop'
+$failed = 0
+foreach ($t in @(Get-ScheduledTask -TaskPath '\AI-Swarms.net\' | Where-Object { $_.State -eq 'Running' })) {
+	$state = { (Get-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName).State }
+	Stop-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName
+	for ($i = 0; $i -lt 60 -and (& $state) -eq 'Running'; $i++) { Start-Sleep -Milliseconds 500 }
+	Start-ScheduledTask -TaskPath $t.TaskPath -TaskName $t.TaskName
+	for ($i = 0; $i -lt 20 -and (& $state) -ne 'Running'; $i++) { Start-Sleep -Milliseconds 500 }
+	Start-Sleep -Seconds 3 # ein verspätetes Stop kann die neue Instanz sofort wieder beenden
+	if ((& $state) -ne 'Running') { $failed++ }
+}
+exit $failed
+'@
+	$enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($restart))
 	try {
-		$p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', $cmd
-		if ($p.ExitCode -eq 0) { Write-Host 'Neu gestartet.' } else { Write-Host "Neustart fehlgeschlagen (Code $($p.ExitCode))." }
+		$p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $enc
+		if ($p.ExitCode -eq 0) { Write-Host 'Neu gestartet.' } else { Write-Host "Neustart fehlgeschlagen ($($p.ExitCode) Aufgaben laufen nicht); swarmainet setup richtet sie neu ein." }
 	} catch {
 		Write-Host "Nicht neu gestartet: $_"
 	}
