@@ -75,7 +75,8 @@ resources:
     max_parallel_jobs: 1
     gpu_util_mean_max: 60           # % gemittelt über gpu_window_s
     gpu_window_s: 120
-    ram_reserve_gib: 16
+    ram_reserve_gib: 16             # so viel GiB frei, bevor ein Fremdauftrag hier ein Modell lädt; nicht für
+                                    # preloaded und Server auf anderen Rechnern (setup: ein Viertel des RAM)
     # Zusätzlich durch Fremdaufträge (über dem Wert ohne sie), 0 = keine Grenze;
     # Überschreitung bricht Fremdaufträge ab. Nur mit nvidia-smi messbar.
     # vram_budget_gib: 24           # Grafikspeicher in GiB

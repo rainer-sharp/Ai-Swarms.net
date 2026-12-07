@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"os"
@@ -44,6 +45,7 @@ type setupEnv struct {
 	unitDir     string // ~/.config/systemd/user; leer: kein Dienst möglich
 	servers     []modelServer
 	portFree    func(port int, udp bool) bool
+	memTotalGiB func() float64 // Arbeitsspeicher des Rechners; 0: unbekannt
 	run         func(name string, args ...string) error
 	status      func(gateway string) (*setupStatus, error)
 	wait        time.Duration // höchstens so lange auf den Knoten warten
@@ -94,8 +96,9 @@ func newSetupEnv() setupEnv {
 			}
 			return nil
 		},
-		status: fetchStatus,
-		wait:   30 * time.Second,
+		status:      fetchStatus,
+		memTotalGiB: memTotalGiB,
+		wait:        30 * time.Second,
 	}
 	if runtime.GOOS == "linux" {
 		if _, err := exec.LookPath("systemctl"); err == nil {
@@ -305,6 +308,13 @@ func setupConfig(path string, e *setupEnv) (config.Config, error) {
 		if e.choose("Auswahl", 2, 1) == 2 {
 			cfg.Resources.Schedule.Windows = []config.TimeWindow{}
 		}
+		// Die Reserve schützt die eigene Nutzung, wenn ein fremder Auftrag ein
+		// Modell auf diesem Rechner nachlädt; 16 GiB sperrten kleine Rechner aus.
+		if gib := e.memTotalGiB(); gib > 0 {
+			cfg.Resources.Hardware.RAMReserveGiB = ramReserve(gib)
+		}
+		fmt.Fprintf(e.out, "RAM-Reserve: %g GiB müssen frei sein, bevor ein fremder Auftrag ein Modell auf diesem Rechner lädt\n", cfg.Resources.Hardware.RAMReserveGiB)
+		fmt.Fprintln(e.out, "  (ein Viertel des Arbeitsspeichers, 2 bis 16 GiB; gilt nicht für vLLM und Server auf anderen Rechnern).")
 	}
 	if err := config.Save(path, cfg); err != nil {
 		return cfg, err
@@ -325,7 +335,8 @@ func setupModels(e *setupEnv) []config.Backend {
 		if err != nil {
 			return false
 		}
-		b := config.Backend{Name: uniqueName(out, s.name), URL: s.url}
+		// vLLM hält seine Modelle dauerhaft geladen: keine RAM-Reserve nötig.
+		b := config.Backend{Name: uniqueName(out, s.name), URL: s.url, Preloaded: s.name == "vllm"}
 		fmt.Fprintf(e.out, "%s (%s): %d Modelle\n", b.Name, s.url, len(names))
 		if len(names) == 0 {
 			return true
@@ -482,6 +493,41 @@ func freePort(e *setupEnv, start int, reserved map[int]bool, p2p bool) int {
 		}
 	}
 	return start
+}
+
+// ramReserve: ein Viertel des Arbeitsspeichers, auf ganze GiB gerundet,
+// mindestens 2 und höchstens 16 GiB (der bisherige Standard).
+func ramReserve(totalGiB float64) float64 {
+	return min(max(math.Round(totalGiB/4), 2), 16)
+}
+
+// memTotalGiB liest den Arbeitsspeicher; 0, wenn das System ihn nicht nennt.
+func memTotalGiB() float64 {
+	switch runtime.GOOS {
+	case "linux":
+		data, err := os.ReadFile("/proc/meminfo")
+		if err != nil {
+			return 0
+		}
+		for l := range strings.SplitSeq(string(data), "\n") {
+			if rest, ok := strings.CutPrefix(l, "MemTotal:"); ok {
+				if f := strings.Fields(rest); len(f) > 0 {
+					if kb, err := strconv.ParseFloat(f[0], 64); err == nil {
+						return kb / (1 << 20)
+					}
+				}
+			}
+		}
+	case "darwin":
+		out, err := exec.Command("sysctl", "-n", "hw.memsize").Output()
+		if err != nil {
+			return 0
+		}
+		if b, err := strconv.ParseFloat(strings.TrimSpace(string(out)), 64); err == nil {
+			return b / (1 << 30)
+		}
+	}
+	return 0
 }
 
 func portFree(port int, udp bool) bool {

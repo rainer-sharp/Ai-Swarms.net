@@ -63,6 +63,7 @@ func newSetupRun(t *testing.T, input string, busy ...int) *setupRun {
 		binDir:      filepath.Join(dir, "bin"),
 		unitDir:     filepath.Join(dir, "units"),
 		portFree:    func(p int, udp bool) bool { return !slices.Contains(busy, p) },
+		memTotalGiB: func() float64 { return 31.3 },
 		run: func(name string, args ...string) error {
 			r.calls = append(r.calls, name+" "+strings.Join(args, " "))
 			return nil
@@ -100,7 +101,10 @@ func TestSetupOpenProvider(t *testing.T) {
 	if !n.Provide || !cfg.Resources.AcceptPublicTasks || len(cfg.Resources.Schedule.Windows) != 0 {
 		t.Fatalf("anbieten: provide %v public %v fenster %v", n.Provide, cfg.Resources.AcceptPublicTasks, cfg.Resources.Schedule.Windows)
 	}
-	if len(cfg.Backends) != 1 || cfg.Backends[0].URL != srv.URL+"/v1" {
+	if r := cfg.Resources.Hardware.RAMReserveGiB; r != 8 {
+		t.Fatalf("ram-reserve %v, erwartet 8 (ein Viertel von 31,3 GiB)", r)
+	}
+	if len(cfg.Backends) != 1 || cfg.Backends[0].URL != srv.URL+"/v1" || cfg.Backends[0].Preloaded {
 		t.Fatalf("backends %+v", cfg.Backends)
 	}
 	ms := cfg.Backends[0].Models
@@ -171,7 +175,8 @@ func TestSetupJoinPrivate(t *testing.T) {
 	srv := fakeOllama(t)
 	link := inviteLink(t, "p-home", true)
 	r := newSetupRun(t, "3\nkein-link\n"+link+"\n1\n\n\n1\nn\nn\n")
-	r.env.servers = []modelServer{{"ollama", srv.URL + "/v1"}}
+	// Ein Server auf dem vLLM-Port hält seine Modelle dauerhaft geladen.
+	r.env.servers = []modelServer{{"vllm", srv.URL + "/v1"}}
 	path := filepath.Join(r.dir, ".swarmainet", "config.yaml")
 	if err := cmdSetup(path, r.env); err != nil {
 		t.Fatalf("%v\n%s", err, r.out)
@@ -188,6 +193,9 @@ func TestSetupJoinPrivate(t *testing.T) {
 	}
 	if !n.Provide || cfg.Resources.AcceptPublicTasks || len(cfg.Resources.Schedule.Windows) == 0 {
 		t.Fatalf("anbieten: provide %v public %v fenster %v", n.Provide, cfg.Resources.AcceptPublicTasks, cfg.Resources.Schedule.Windows)
+	}
+	if !cfg.Backends[0].Preloaded {
+		t.Fatal("vllm nicht als preloaded markiert")
 	}
 	if ms := cfg.Backends[0].Models; len(ms) != 1 || ms[0].Name != "qwen3:8b" {
 		t.Fatalf("modelle %+v", ms)
@@ -227,5 +235,17 @@ func TestJoinPrivateAfterOpenInit(t *testing.T) {
 		if !strings.Contains(a, "/tcp/") {
 			t.Fatalf("listen %v", cfg.Node.Listen)
 		}
+	}
+}
+
+// TestRAMReserve: ein Viertel des Arbeitsspeichers, 2 bis 16 GiB.
+func TestRAMReserve(t *testing.T) {
+	for total, want := range map[float64]float64{4: 2, 7.6: 2, 15.5: 4, 31.3: 8, 62.7: 16, 119.6: 16} {
+		if got := ramReserve(total); got != want {
+			t.Errorf("ramReserve(%v) = %v, erwartet %v", total, got, want)
+		}
+	}
+	if memTotalGiB() < 0 {
+		t.Fatal("negativer arbeitsspeicher")
 	}
 }

@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/ins
 
 1. **Netz:** das offene Netz, ein eigenes privates Netz oder ein Einladungslink (privates Netz, Gruppennetz oder offenes Netz mit Einstieg).
 2. **Modelle:** Es sucht Ollama, llama.cpp, LM Studio und vLLM auf ihren üblichen Ports, zeigt deren Modelle und fragt, welche der Knoten nutzt; weitere Server im LAN lassen sich per URL ergänzen. Bei Ollama übernimmt es auch Kontextlänge und ob ein Modell Werkzeuge und Bilder beherrscht. Ohne Modelle stellt der Knoten nur Aufträge und trägt das Netz mit.
-3. **Anbieten:** ob der Knoten für andere rechnet – im offenen Netz auch für Fremde (`accept_public_tasks`) – und ob nur werktags nachts und am Wochenende oder immer.
+3. **Anbieten:** ob der Knoten für andere rechnet – im offenen Netz auch für Fremde (`accept_public_tasks`) – und ob nur werktags nachts und am Wochenende oder immer. Die RAM-Reserve, die ein fremder Auftrag frei lassen muss, bevor er auf diesem Rechner ein Modell lädt, wird ein Viertel des Arbeitsspeichers (2 bis 16 GiB); vLLM und Server auf anderen Rechnern sind ausgenommen.
 4. **Start:** unter Linux als systemd-Benutzerdienst, der mit dem Rechner startet; sonst nennt es den Startbefehl.
 
 Danach wartet es auf die erste Verbindung und zeigt Peer-ID, Netz und den OpenAI-Endpunkt. Belegte Ports (ein anderer Knoten auf demselben Rechner) meidet es von selbst: `swarmainet setup -config ~/test/config.yaml` richtet eine weitere Instanz neben einem vorhandenen Knoten ein, mit eigenen Ports, Schlüsseln und dem Dienst `swarmainet-test` (über das Installationsskript: `… | sh -s -- -config ~/test/config.yaml`). Eine vorhandene Konfiguration bleibt unverändert; `setup` richtet dann nur Programm und Dienst ein.

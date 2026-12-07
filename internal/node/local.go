@@ -8,6 +8,8 @@ package node
 import (
 	"context"
 	"fmt"
+	"net"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -24,8 +26,9 @@ type localAgent struct {
 	model  string
 	client *backend.Client
 	offer  bool
-	// preloaded: Das Backend hält das Modell dauerhaft geladen (z. B. vLLM);
-	// ein Auftrag braucht keinen zusätzlichen RAM, die RAM-Reserve gilt nicht.
+	// preloaded: Das Backend hält das Modell dauerhaft geladen (z. B. vLLM)
+	// oder läuft auf einem anderen Rechner; ein Auftrag braucht hier keinen
+	// zusätzlichen RAM, die RAM-Reserve gilt nicht.
 	preloaded bool
 }
 
@@ -41,6 +44,7 @@ func agentID(backendName, model string) string { return backendName + "/" + mode
 func NewLocal(backends []config.Backend, m *rem.Manager) *Local {
 	l := &Local{agents: make(map[string]*localAgent), rem: m}
 	for _, b := range backends {
+		ramFree := b.Preloaded || remoteBackend(b.URL)
 		c := backend.NewWithTimeout(b.URL, b.APIKey, time.Duration(b.TimeoutS)*time.Second)
 		for _, md := range b.Models {
 			id := agentID(b.Name, md.Name)
@@ -61,12 +65,51 @@ func NewLocal(backends []config.Backend, m *rem.Manager) *Local {
 				model:     md.Name,
 				client:    c,
 				offer:     md.Offer,
-				preloaded: b.Preloaded,
+				preloaded: ramFree,
 			}
 			l.order = append(l.order, id)
 		}
 	}
 	return l
+}
+
+// remoteBackend: Der Server läuft auf einem anderen Rechner; Modelle, die
+// er lädt, belegen hier keinen Arbeitsspeicher. Im Zweifel (Name nicht
+// auflösbar, URL unlesbar) gilt er als lokal, die RAM-Reserve schützt dann.
+func remoteBackend(rawURL string) bool {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Hostname() == "" {
+		return false
+	}
+	host := u.Hostname()
+	if strings.EqualFold(host, "localhost") {
+		return false
+	}
+	ips := []net.IP{net.ParseIP(host)}
+	if ips[0] == nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		addrs, err := net.DefaultResolver.LookupIPAddr(ctx, host)
+		if err != nil || len(addrs) == 0 {
+			return false
+		}
+		ips = ips[:0]
+		for _, a := range addrs {
+			ips = append(ips, a.IP)
+		}
+	}
+	own, _ := net.InterfaceAddrs()
+	for _, ip := range ips {
+		if ip.IsLoopback() || ip.IsUnspecified() {
+			return false
+		}
+		for _, a := range own {
+			if n, ok := a.(*net.IPNet); ok && n.IP.Equal(ip) {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 // guessFamily leitet die Modellfamilie aus dem Namen ab (z. B. "qwen2.5-coder:7b" → "qwen").

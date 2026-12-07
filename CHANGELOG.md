@@ -10,6 +10,11 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 - **Hardware test of the credit:** three nodes in the open test network, set up with `swarmainet setup`: a peer that has only requested got the provider's unchoking share (about 101 s of slot time in 15 minutes, below the bound of 149 s) and was refused twice with `kredit ausgeschöpft`; a peer that had provided before was served freely (39 of 42 requests, no credit refusal). With the simulation, the gate of credit stages 1 and 2 is met. ([report](bench/report-credit-hw.md))
 
+### Changed
+
+- **RAM reserve only where models load:** `resources.hardware.ram_reserve_gib` protects against a foreign task loading a model on this computer. It no longer applies to backends on other computers (recognised by the URL: not localhost and not an address of this computer; a name that cannot be resolved counts as local), just as for `preloaded`. Before, 16 GiB free were required even if the model ran on a separate AI server, and nodes with less free memory accepted no foreign tasks at all.
+- **`swarmainet setup` sizes the RAM reserve:** a quarter of the RAM, 2 to 16 GiB, instead of 16 GiB on every computer; a server on the vLLM port is marked `preloaded`. ([configuration](docs/configuration.md))
+
 ## [0.14.0] – 2026-12-07
 
 A node can now be set up in one step: on Linux and macOS, one command installs the latest release and asks a few questions – network, models, offering – and on Linux the node then runs as a service that starts with the computer. It is the first part of the one-click client of phase 4. The protocol stays at version 0.1, so nodes with 0.14.0 and 0.13.x work together; existing configurations keep working without changes.
