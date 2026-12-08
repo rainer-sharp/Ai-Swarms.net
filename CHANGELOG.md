@@ -4,7 +4,9 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
-## [Unreleased]
+## [0.18.0] – 2026-12-08
+
+In the mutual credit, checked work now counts more than many tokens: a node raises the account of a foreign provider whose result passed an objective check, came from a rare skill or whose verifier verdict was confirmed, and lowers it for a failed check. The bonuses are local, so nobody can claim them. Relay receipts are specified but postponed until relays of others run in the open network. The protocol stays at version 0.1; nodes with 0.18.0 and 0.13.x to 0.17.x work together, and existing configurations keep working without changes.
 
 ### Added
 
@@ -399,6 +401,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.18.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.15.0...v0.15.1
