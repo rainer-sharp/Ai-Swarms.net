@@ -77,18 +77,38 @@ Ohne Hilfe bekäme ein neuer Knoten im offenen Netz nie Arbeit erledigt: Er hat 
 
 ## 6. Belohnungen
 
-Das Konzept verlangt Belohnung nach Beitrag statt nach Menge. Sie sind lokale Faktoren auf die Einheiten einer Quittung, gewährt vom Knoten, der die Arbeit bekommen hat:
+Das Konzept verlangt Belohnung nach Beitrag statt nach Menge. Zwei Arten: **Boni** gewichten die Quittungen von Teilaufträgen nach der Qualität der Arbeit, und **Relay-Quittungen** schreiben Relays gut, dass sie Knoten erreichbar halten.
 
-| Bonus | Wann | Faktor (Vorschlag) |
+### 6.1 Boni
+
+Boni sind lokale Faktoren auf die Einheiten einer Quittung, gesetzt vom Knoten, der die Arbeit bekommen hat (dem Koordinator). Der Anbieter signiert sie nicht, und sie gehen an niemanden; ein Anbieter merkt nur, dass ein Knoten ihn großzügiger bedient.
+
+| Bonus | Wann | Faktor |
 |---|---|---|
-| Qualität | das Ergebnis bestand eine objektive Prüfung (Kanarie, Code-Prüfung aus Kooperation § 2.5, Rückmeldung mit `objective`) oder wurde als Endantwort übernommen | × 1,5 |
-| Seltenheit | die Fähigkeit boten zu dem Zeitpunkt höchstens zwei dem Koordinator bekannte Anbieter an | × 1,5 |
-| Prüfer | ein Prüferurteil, das eine objektive Prüfung später bestätigt hat (Treffer oder zutreffendes `ok`) | × 1,5 |
+| Qualität | das Ergebnis bestand eine objektive Prüfung (Kanarie, Code-Prüfung aus [Kooperation](cooperation.md) § 2.5, Rückmeldung mit `objective`), oder ein in dieser Fähigkeit bewährter Prüfer (Kooperation § 2.2) urteilte `ok` | × 1,5 |
+| Seltenheit | zum Zeitpunkt des Auftrags boten höchstens zwei dem Koordinator bekannte Anbieter die Fähigkeit an, der Anbieter hat in dieser Fähigkeit schon eine Bewertung im Kompetenzprofil, und das Ergebnis hat kein negatives Signal (keine gescheiterte objektive Prüfung, kein `issues` eines bewährten Prüfers) | × 1,5 |
+| Prüfer | eine objektive Prüfung bestätigte später das Urteil (Treffer oder zutreffendes `ok`) | × 1,5 |
 | gescheiterte Prüfung | das Ergebnis fiel bei einer objektiven Prüfung durch | × 0,5 |
 
-Zusammen nie mehr als × 2. Weil sie lokal sind, kann ein Anbieter sie nicht einfordern; er merkt nur, dass ein Knoten ihn großzügiger bedient.
+1. Boni gibt es nur auf Quittungen fremder Anbieter; vertraute Peers sind ohnehin vom Kredit ausgenommen (§ 4).
+2. Die Faktoren einer Quittung multiplizieren sich; das Produkt MUSS zwischen × 0,5 und × 2 bleiben. Jeder Bonus zählt je Quittung höchstens einmal.
+3. Signale können lange nach der Quittung kommen (Rückmeldungen, Code-Prüfungen eines Auftrags). Der Knoten bucht den Unterschied zum Zeitpunkt der Quittung, damit ein später Bonus verblasst wie die Arbeit selbst (§ 3).
+4. Als Endantwort übernommen zu werden bringt nichts: Beim Muster `single` träfe das auf fast jede Antwort zu und höbe nur alle Einheiten an (§ 10, Frage 6).
+5. Der Knoten führt seine Boni in einem lokalen Journal neben den Quittungen, damit die Konten einen Neustart überstehen.
 
-**Relays** (P2P-Schicht § 6) erzeugen heute keine Quittungen. Vorschlag: Relay und der Knoten, der es genutzt hat, signieren am Ende einer Verbindung, bei langen Verbindungen auch regelmäßig (§ 10), eine *Relay-Quittung* mit Bytes und Dauer; 1 GiB zählt als 1 Einheit. Nur für Relays im offenen Netz; private Netze vermitteln unter Mitgliedern weiter ohne Abrechnung.
+### 6.2 Relay-Quittungen
+
+Relays (P2P-Schicht § 6) halten Knoten hinter NAT erreichbar. Ihr Beitrag sind keine Bytes: Vermittelte Verbindungen sind auf wenige MiB und Minuten begrenzt und dienen meist dazu, per Hole Punching eine direkte Verbindung aufzubauen (§ 10, Frage 4). Eine Relay-Quittung zählt deshalb **die Zeit einer Reservierung** und **die vermittelten Verbindungen**:
+
+`Einheiten = Sekunden / 86400 + 0,01 · Verbindungen`
+
+– eine Einheit je Tag gehaltenem Relay-Platz, ein Hundertstel je vermittelter Verbindung.
+
+1. **Nur im offenen Netz.** Private und Mitgliedsnetze vermitteln unter ihren Teilnehmern weiter ohne Abrechnung.
+2. Der Knoten, der die Reservierung hält (Client), ist Koordinator der Quittung, das Relay ihr Anbieter: Das Relay hat die Arbeit geleistet. Die Quittung ist eine [Quittung](protocol-v0.1.md) § 4.4 mit `kind: relay`, `relay_seconds` und `circuits` statt Tokens.
+3. **Takt:** Der Client schickt etwa jede Stunde, solange er die Reservierung hält, und wenn er sie aufgibt, eine Quittung über die vergangene Zeit; eine Quittung deckt höchstens zwei Stunden.
+4. **Plausibilität:** Beide Seiten kennen die Reservierung. Der Client zählt die Zeit, in der er den Platz hielt, und die vermittelten Verbindungen, die er gesehen hat; das Relay zeichnet nur gegen, wenn die Reservierung in dieser Zeit bestand und der Client nicht mehr Verbindungen angibt, als das Relay vermittelt hat. Weniger darf der Client angeben.
+5. **Durchsetzung:** Ein Relay KANN einem Client, der Relay-Quittungen kennt, aber mehr als zwei Stunden seiner Reservierung nicht quittiert hat, die Verlängerung verweigern. Clients, die das Protokoll noch nicht kennen, werden nicht abgewiesen, damit ältere Knoten weiter funktionieren.
 
 ## 7. Verrechnung über Dritte (spätere Stufe)
 
@@ -117,7 +137,7 @@ Fremde sind nie Teil eines Kreises: Verrechnung überträgt Vertrauen, und das K
 
 1. ✅ **Konten und Anzeige:** Einheiten, Verblassen, `stand` und `grenze` je Peer aus dem Quittungsspeicher, Konten je eigener Identität (Netz); `GET /api/credit` und die Weboberfläche zeigen sie, mit `exempt` für vertraute Peers und `over_limit` für Peers jenseits ihrer Grenze. Einstellungen `credit.half_life_d`, `newcomer_units`, `growth`, `max_units`. Noch keine Ablehnungen: messen, wie Konten im offenen Netz aussähen.
 2. ✅ **Zulassung:** Kreditprüfung vor dem REM für fremde Peers (`internal/credit`, Konten mit jeder Quittung fortgeschrieben), Unchoking als Zeitbudget für Fremde und Peers jenseits ihrer Grenze (nach der Simulation überarbeitet, § 5); Ablehnung `kredit ausgeschöpft`, die der Koordinator wie ausgelastet behandelt; Tokenzahlen beim Koordinator gekappt (§ 2). Einstellungen `credit.enforce` (standardmäßig an), `unchoke_share`, `members`.
-3. **Belohnungen:** Boni für Qualität, Seltenheit und Prüfer aus Kompetenzprofil und Prüfungen; Relay-Quittungen.
+3. **Belohnungen:** Boni für Qualität, Seltenheit und Prüfer und ein Abschlag für gescheiterte Prüfungen, aus Kompetenzprofil und Prüfungen (§ 6.1); Relay-Quittungen nach Reservierungszeit und vermittelten Verbindungen, mit verweigerter Verlängerung für Clients, die nicht quittieren (§ 6.2).
 4. **Verrechnung** unter einander vertrauenden Peers.
 
 **Gate:** In einer Simulation mit ehrlichen Knoten, Trittbrettfahrern und Sybil-Identitäten bekommen Trittbrettfahrer und Sybil-Identitäten höchstens `unchoke_share` der Kapazität (plus das Startguthaben des Budgets), und ehrliche Knoten bekommen höchstens 2 Prozentpunkte weniger ihrer Anfragen beantwortet als ohne Angreifer (✅ [Simulation](../../bench/de/report-credit-sim.md)); auf Hardware mit mindestens drei Knoten im offenen Testnetz wird ein Peer, der nur anfragt, begrenzt, und einer, der auch anbietet, bedient (✅ [Hardware-Test](../../bench/de/report-credit-hw.md)).
@@ -127,5 +147,7 @@ Fremde sind nie Teil eines Kreises: Verrechnung überträgt Vertrauen, und das K
 1. ~~**Einheiten**~~ – *entschieden:* kein Faktor je Modellklasse. Der Koordinator kann nicht prüfen, welches Modell geantwortet hat; ein Faktor würde belohnen, ein großes Modell zu behaupten. Qualität zahlt sich über das Kompetenzprofil und den Qualitätsbonus (§ 6) aus, nicht über die Tokenzahl.
 2. ~~**Neulingskredit und Sybil**~~ – *entschieden, nach der Simulation überarbeitet:* Die erste Entscheidung gab jedem unbekannten Peer einen eigenen Neulingskredit; in der Simulation begrenzte das einen Sybil-Angreifer gar nicht. Unbekannte Peers teilen sich jetzt das Unchoking-Budget (§ 5); der Neulingskredit ist der Vorschuss von Peers, die etwas geleistet haben. Eine Bürgschaft durch einen vertrauten Peer kann später dazukommen.
 3. ~~**Mitgliedsnetze**~~ – *entschieden:* standardmäßig keine Grenze unter Mitgliedern; `credit.members: true` unterwirft Mitglieder der Grenze (große Gruppen). Die Einstellung kommt mit Stufe 2.
-4. ~~**Relay-Quittungen**~~ – *entschieden:* eine Quittung am Ende einer Verbindung und bei langen Verbindungen zusätzlich regelmäßig (etwa alle 15 Minuten oder 256 MiB), damit ein Relay nicht die ganze Arbeit verliert, wenn eine lange Verbindung abbricht. Kommt mit Stufe 3.
+4. ~~**Relay-Quittungen**~~ – *entschieden, vor Stufe 3 überarbeitet:* Die erste Entscheidung zählte Bytes je Verbindung. Vermittelte Verbindungen sind auf wenige MiB und Minuten begrenzt (sie bauen meist Hole Punching auf); bei 1 GiB je Einheit wäre eine Verbindung höchstens 0,008 Einheiten wert, und libp2p zählt Bytes auch nicht je Peer. Relays werden stattdessen nach der Zeit einer Reservierung und der Zahl vermittelter Verbindungen gutgeschrieben, etwa stündlich quittiert (§ 6.2).
 5. ~~**Anzeige**~~ – *entschieden:* Ein Nutzer sieht seine eigenen Konten wie in Stufe 1, nur über localhost (`GET /api/credit`, Weboberfläche). Das lädt kaum zum Ausnutzen ein: Die Konten bleiben lokal, und eine Ablehnung nennt den Stand nicht.
+6. ~~**Qualitätsbonus**~~ – *entschieden:* nur für geprüfte Ergebnisse (objektive Prüfung oder `ok` eines bewährten Prüfers), nicht dafür, als Endantwort übernommen zu werden; das träfe bei `single` auf fast jede Antwort zu.
+7. ~~**Seltenheitsbonus**~~ – *entschieden:* Fähigkeiten gibt der Anbieter selbst an; Seltenheit allein lüde dazu ein, seltene Fähigkeiten zu behaupten. Sie zählt nur, wenn der Anbieter in der Fähigkeit schon eine Bewertung hat und das Ergebnis kein negatives Signal hat.

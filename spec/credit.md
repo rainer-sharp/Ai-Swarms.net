@@ -77,18 +77,38 @@ Without help, a new node could never get work done in the open network: it has n
 
 ## 6. Rewards
 
-The concept asks for rewards by contribution instead of by volume. They are local multipliers on the units of a receipt, granted by the node that received the work:
+The concept asks for rewards by contribution instead of by volume. Two kinds: **bonuses** weight the receipts of subtasks by the quality of the work, and **relay receipts** credit relays for keeping nodes reachable.
 
-| Bonus | When | Factor (proposal) |
+### 6.1 Bonuses
+
+Bonuses are local factors on the units of a receipt, set by the node that received the work (the coordinator). They are not signed by the provider and are not sent to anyone; a provider only notices that a node serves it more generously.
+
+| Bonus | When | Factor |
 |---|---|---|
-| quality | the result passed an objective check (canary, code check of cooperation § 2.5, `objective` feedback) or was adopted as the final answer | × 1.5 |
-| rarity | the skill was offered by at most two providers known to the coordinator at the time | × 1.5 |
-| verifier | a verifier verdict later confirmed by an objective check (hit or correct `ok`) | × 1.5 |
+| quality | the result passed an objective check (canary, code check of [cooperation](cooperation.md) § 2.5, feedback with `objective`), or a verifier that is reliable in this skill (cooperation § 2.2) judged it `ok` | × 1.5 |
+| rarity | at the time of the task, at most two providers known to the coordinator offered the skill, the provider already has a rating in this skill in the competence profile, and the result has no negative signal (no failed objective check, no `issues` of a reliable verifier) | × 1.5 |
+| verifier | an objective check later confirmed the verdict (a hit, or a correct `ok`) | × 1.5 |
 | failed check | the result failed an objective check | × 0.5 |
 
-Bonuses never exceed × 2 in total. Because they are local, a provider cannot claim them; it only sees that a node serves it more generously.
+1. Only receipts of foreign providers get bonuses; trusted peers are exempt from the credit anyway (§ 4).
+2. Factors of one receipt multiply; the product MUST stay between × 0.5 and × 2. Each bonus counts at most once per receipt.
+3. Signals may arrive long after the receipt (feedback, code checks of a job). The node books the difference at the time of the receipt, so a late bonus fades like the work itself (§ 3).
+4. Being adopted as the final answer earns nothing: with the pattern `single` that would apply to almost every answer and only raise all units (§ 10, question 6).
+5. The node keeps its bonuses in a local journal next to the receipts, so the accounts survive a restart.
 
-**Relays** (P2P layer § 6) do not produce receipts today. Proposal: a relay and the node that used it sign a *relay receipt* with bytes and duration at the end of a circuit, and for long circuits periodically (§ 10); 1 GiB counts as 1 unit. Only for relays in the open network; private networks keep relaying among members without accounting.
+### 6.2 Relay receipts
+
+Relays (P2P layer § 6) keep nodes behind NAT reachable. What they contribute is not bytes: relayed connections are limited to a few MiB and minutes and mostly serve to set up a direct connection by hole punching (§ 10, question 4). A relay receipt therefore counts **the time of a reservation** and **the relayed connections**:
+
+`units = seconds / 86400 + 0.01 · circuits`
+
+– one unit per day of a held relay slot, a hundredth per relayed connection.
+
+1. **Only in the open network.** Private and membership networks keep relaying among their participants without accounting.
+2. The node that holds the reservation (client) is the coordinator of the receipt, the relay its provider: the relay provided the work. The receipt is a [receipt](protocol-v0.1.md) § 4.4 with `kind: relay`, `relay_seconds` and `circuits` instead of tokens.
+3. **Period:** the client sends a receipt for the elapsed time about every hour while it holds the reservation, and when it gives it up; one receipt covers at most two hours.
+4. **Plausibility:** both sides know the reservation. The client counts the time it held the slot and the relayed connections it saw; the relay countersigns only if the reservation existed in this time and the client does not claim more connections than the relay relayed. A client may claim less.
+5. **Enforcement:** a relay MAY refuse to renew the reservation of a client that supports relay receipts but has not acknowledged more than two hours of its reservation. Clients that do not know the protocol yet are not refused, so that older nodes keep working.
 
 ## 7. Clearing over third parties (later stage)
 
@@ -117,7 +137,7 @@ Strangers are never part of a cycle: clearing transfers trust, and the concept r
 
 1. ✅ **Accounts and display:** units, fading, `balance` and `limit` per peer from the receipt store, one set of accounts per own identity (network); `GET /api/credit` and the web UI show them, with `exempt` for trusted peers and `over_limit` for peers beyond their limit. Settings `credit.half_life_d`, `newcomer_units`, `growth`, `max_units`. No refusals yet: measuring what accounts would look like in the open network.
 2. ✅ **Admission:** credit check before the REM for foreign peers (`internal/credit`, accounts kept up to date with every receipt), unchoking as a time budget shared by strangers and peers beyond their limit (revised after the simulation, § 5); refusal `kredit ausgeschöpft`, which the coordinator treats as busy; token counts capped at the coordinator (§ 2). Settings `credit.enforce` (default on), `unchoke_share`, `members`.
-3. **Rewards:** quality, rarity and verifier bonuses from the competence profile and the checks; relay receipts.
+3. **Rewards:** bonuses for quality, rarity and verifiers and a deduction for failed checks, from the competence profile and the checks (§ 6.1); relay receipts by reservation time and relayed connections, with refusal of renewal for clients that do not acknowledge (§ 6.2).
 4. **Clearing** among trusting peers.
 
 **Gate:** in a simulation with honest nodes, free riders and Sybil identities, free riders and Sybil identities get at most `unchoke_share` of the capacity (plus the initial budget) and honest nodes get at most 2 percentage points fewer of their requests answered than without attackers (✅ [simulation](../bench/report-credit-sim.md)); on hardware with at least three nodes in the open test network, a peer that only requests is limited, and one that also provides is served (✅ [hardware test](../bench/report-credit-hw.md)).
@@ -127,5 +147,7 @@ Strangers are never part of a cycle: clearing transfers trust, and the concept r
 1. ~~**Units**~~ – *decided:* no factor per model class. The coordinator cannot check which model answered, so a factor would reward claiming a large model. Quality pays off through the competence profile and the quality bonus (§ 6), not through the token count.
 2. ~~**Newcomer credit and Sybil**~~ – *decided, revised after the simulation:* the first decision gave every unknown peer a newcomer credit of its own; in the simulation that did not limit a Sybil attacker at all. Unknown peers now share the unchoking budget (§ 5); the newcomer credit is the head start of peers that have provided something. A guarantee by a trusted peer may come later.
 3. ~~**Membership networks**~~ – *decided:* no limit among members by default; `credit.members: true` subjects members to the limit (large groups). The setting comes with stage 2.
-4. ~~**Relay receipts**~~ – *decided:* one receipt at the end of a circuit, and for long circuits additionally a periodic one (about every 15 minutes or 256 MiB), so that a relay does not lose all its work when a long connection breaks. Comes with stage 3.
+4. ~~**Relay receipts**~~ – *decided, revised before stage 3:* the first decision counted bytes per circuit. Relayed connections are limited to a few MiB and minutes (they mostly set up hole punching), so at 1 GiB per unit a circuit would be worth at most 0.008 units; libp2p also does not count bytes per peer. Relays are credited by the time of a reservation and the number of relayed connections instead, acknowledged about every hour (§ 6.2).
 5. ~~**Display**~~ – *decided:* a user sees their own accounts, as in stage 1, only via localhost (`GET /api/credit`, web UI). This hardly invites gaming: accounts stay local, and a refusal does not name the balance.
+6. ~~**Quality bonus**~~ – *decided:* only for checked results (objective check or `ok` of a reliable verifier), not for being adopted as the final answer, which with `single` applies to almost every answer.
+7. ~~**Rarity bonus**~~ – *decided:* skills are self-declared, so rarity alone would invite claiming rare skills. It counts only if the provider already has a rating in the skill and the result has no negative signal.

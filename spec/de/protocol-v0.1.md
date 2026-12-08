@@ -19,6 +19,7 @@ Die Schlüsselwörter MUSS, SOLL und KANN sind normativ.
 | `/swarmainet/pex/0.1` | Peer-Austausch (Phase 2, siehe [P2P-Schicht](p2p-layer.md) § 2.4) |
 | `/swarmainet/job/0.1` | Asynchrone Aufträge bei einem koordinierenden Peer (Phase 3, siehe [Kooperation](cooperation.md) § 7.4) |
 | `/swarmainet/lease/0.1` | Prüfpunkte und Lease bei einem Ersatzkoordinator (Phase 3, siehe [Kooperation](cooperation.md) § 7.4) |
+| `/swarmainet/relay-receipt/0.1` | Relay-Quittungen: Der Client schickt eine von ihm signierte Quittung, das Relay antwortet mit ihr gegengezeichnet oder mit einer Ablehnung (Phase 4, siehe [Kredit](credit.md) § 6.2) |
 
 - Rahmung: genau eine JSON-Nachricht (Envelope) pro Zeile, abgeschlossen mit `\n`, höchstens 4 MiB.
 - mDNS-Dienstname: `swarmainet-<network_id>`. Private Schwärme nutzen zusätzlich einen libp2p-PSK (dann nur TCP).
@@ -134,6 +135,8 @@ Wie im Gesamtkonzept: `task_id`, `subtask_id`, `producer_peer`, `role`, `result 
 
 Felder: `task_id`, `subtask_id`, `coordinator`, `provider`, `role`, `agent_id`, `model_family`, `status`, `finished_at`, `duration_ms`, `prompt_tokens`, `completion_tokens`, `result_digest`, `coordinator_sig`, `provider_sig`.
 Signiert wird `"swarmainet/receipt/v0.1\n" + JSON(Receipt ohne Signaturen)`. Der Anbieter zeichnet nur gegen, wenn Digest und Token-Zahlen seiner Leistung entsprechen; der Koordinator darf die Token-Zahlen auf plausible Obergrenzen senken, die der Anbieter annimmt ([Kredit](credit.md) § 2). Quittungen sind idempotent über (`task_id`, `subtask_id`, `provider`).
+
+**Relay-Quittungen** ([Kredit](credit.md) § 6.2) nutzen dieselbe Struktur mit drei optionalen Feldern: `kind: "relay"`, `relay_seconds` (Zeit der Reservierung im Zeitraum) und `circuits` (vermittelte Verbindungen). `coordinator` ist der Client, `provider` das Relay, `task_id` ist `relay`, `subtask_id` benennt den Zeitraum (`<netz>/<startzeit>`), `finished_at` ist sein Ende, `status` ist `ok`; Tokens und Digest bleiben leer. Quittungen ohne diese Felder werden genau wie bisher signiert, ältere Knoten prüfen Auftragsquittungen also weiter. Über `/swarmainet/relay-receipt/0.1` schickt der Client `{"receipt": …}`, signiert als Koordinator; das Relay antwortet mit `{"receipt": …}` samt seiner Signatur oder mit `{"error": "…"}`.
 
 ## 5. Ablauf eines Teilauftrags
 
