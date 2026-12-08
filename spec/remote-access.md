@@ -132,6 +132,8 @@ On Windows, the firewall rule of the scheduled task also covers the remote addre
 
 **Gate:** in a test with a private hub, Open WebUI in a Docker container on the hub and an application on a second computer in the local network both work with their own keys; a revoked key is refused within 5 s; `/api/*` and the web UI cannot be reached through the remote address; a public address in `remote.listen` is refused when loading.
 
+✅ **Met on hardware (8 Dec 2026):** a private hub on a DGX-Spark-class computer with its own model, set up with `swarmainet setup`, listened on all its private addresses (LAN, several Docker and Compose networks, IPv6 ULA). Open WebUI in a Docker container on the hub used it with its own key. A second computer in the LAN used it with another key: `/v1/models` and a chat answered by the hub's model succeeded, `/api/status`, `/api/stop` and the web UI answered `404`, without a key `401`, and the management port could not be reached from the LAN. After `swarmainet client revoke`, the key was refused after 0.8 s. Refusing public addresses is covered by tests.
+
 ## 12. Open questions
 
 1. **VPN:** should addresses of a VPN (e.g. Tailscale, `100.64.0.0/10`) be allowed, so that clients on the move reach the hub? Not in the first version (only the local network).

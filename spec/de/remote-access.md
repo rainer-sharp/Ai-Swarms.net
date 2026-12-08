@@ -132,6 +132,8 @@ Unter Windows deckt die Firewall-Regel der geplanten Aufgabe auch die Fernadress
 
 **Gate:** In einem Test mit einem privaten Hub arbeiten Open WebUI in einem Docker-Container auf dem Hub und eine Anwendung auf einem zweiten Rechner im lokalen Netz mit je eigenem Schlüssel; ein widerrufener Schlüssel wird innerhalb von 5 s abgelehnt; `/api/*` und die Weboberfläche sind über die Fernadresse nicht erreichbar; eine öffentliche Adresse in `remote.listen` wird beim Laden abgelehnt.
 
+✅ **Auf Hardware erfüllt (8.12.2026):** Ein privater Hub auf einem Rechner der DGX-Spark-Klasse mit eigenem Modell, eingerichtet mit `swarmainet setup`, lauschte auf allen seinen privaten Adressen (LAN, mehrere Docker- und Compose-Netze, IPv6-ULA). Open WebUI in einem Docker-Container auf dem Hub nutzte ihn mit eigenem Schlüssel. Ein zweiter Rechner im LAN nutzte ihn mit einem anderen Schlüssel: `/v1/models` und ein Chat, den das Modell des Hubs beantwortete, gelangen, `/api/status`, `/api/stop` und die Weboberfläche antworteten `404`, ohne Schlüssel `401`, und der Verwaltungsport war aus dem LAN nicht erreichbar. Nach `swarmainet client revoke` wurde der Schlüssel nach 0,8 s abgelehnt. Das Ablehnen öffentlicher Adressen decken Tests ab.
+
 ## 12. Offene Fragen
 
 1. **VPN:** Sollen Adressen eines VPN (etwa Tailscale, `100.64.0.0/10`) erlaubt werden, damit Clients unterwegs den Hub erreichen? In der ersten Fassung nicht (nur lokales Netz).
