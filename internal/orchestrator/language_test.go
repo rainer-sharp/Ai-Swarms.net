@@ -4,6 +4,7 @@
 package orchestrator
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -62,5 +63,47 @@ func TestPromptsNameLanguage(t *testing.T) {
 	}
 	if sys := planPrompt(en, []string{"general", SkillImageGen}, 3)[0].Content; !strings.Contains(sys, "Bildbeschreibungen ("+SkillImageGen+") bleiben auf Englisch") {
 		t.Errorf("planer ohne ausnahme für bilder:\n%s", sys)
+	}
+}
+
+// TestStreamLabelsFollowLanguage: Überschriften und Hinweise im Denkbereich
+// folgen der Sprache der Anfrage; bei Deutsch oder unklarer Sprache deutsch.
+func TestStreamLabelsFollowLanguage(t *testing.T) {
+	fn := map[string]func(Task) (string, error){
+		"coder": func(Task) (string, error) { return "def f(): return 1", nil },
+		"llama": func(Task) (string, error) {
+			return `{"verdict":"issues","issues":["missing test"],"confidence":0.7}`, nil
+		},
+		"local": func(Task) (string, error) { return "fixed with test", nil },
+	}
+	en := []protocol.ChatMessage{{Role: "user", Content: "Write a Python function that returns one."}}
+	_, ev := streamRun(t, fn, Request{Pattern: PatternDraftVerify, Messages: en})
+	r := ev.reasoning.String()
+	for _, want := range []string{"**Draft · coder**", "**Review · llama**", "Verdict: flaws\n- missing test", "**Revision · local**"} {
+		if !strings.Contains(r, want) {
+			t.Errorf("englisch ohne %q:\n%s", want, r)
+		}
+	}
+	for _, de := range []string{"Entwurf", "Prüfung", "Urteil", "Überarbeitung"} {
+		if strings.Contains(r, de) {
+			t.Errorf("englische anfrage mit %q:\n%s", de, r)
+		}
+	}
+	for _, msgs := range [][]protocol.ChatMessage{nil, {{Role: "user", Content: "ok"}}} {
+		_, ev = streamRun(t, fn, Request{Pattern: PatternDraftVerify, Messages: msgs})
+		if r := ev.reasoning.String(); !strings.Contains(r, "**Entwurf · ") || !strings.Contains(r, "**Prüfung · ") || !strings.Contains(r, "Urteil: ") {
+			t.Errorf("deutsch oder unklar nicht deutsch:\n%s", r)
+		}
+	}
+}
+
+// TestEnglishTableFormats: Jede Übersetzung hat dieselben Platzhalter wie
+// das Original, sonst verrutschen die Werte.
+func TestEnglishTableFormats(t *testing.T) {
+	verbs := regexp.MustCompile(`%[0-9.]*[a-z]`)
+	for de, en := range english {
+		if a, b := verbs.FindAllString(de, -1), verbs.FindAllString(en, -1); strings.Join(a, ",") != strings.Join(b, ",") {
+			t.Errorf("%q: platzhalter %v, englisch %v", de, a, b)
+		}
 	}
 }

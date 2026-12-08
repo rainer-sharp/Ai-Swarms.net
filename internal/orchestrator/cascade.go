@@ -6,7 +6,6 @@ package orchestrator
 import (
 	"cmp"
 	"context"
-	"fmt"
 	"slices"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
@@ -123,7 +122,7 @@ func (r *run) cascade(ctx context.Context) error {
 		if theta <= 0 || v.Confidence <= 0 || v.Confidence >= theta {
 			return nil
 		}
-		r.note(fmt.Sprintf("Prüfer unsicher (Konfidenz %.2f unter der Schwelle %.2f): Eskalation.", v.Confidence, theta))
+		r.note(r.tr("Prüfer unsicher (Konfidenz %.2f unter der Schwelle %.2f): Eskalation.", v.Confidence, theta))
 	}
 	best := r.bestFirst(cands, author)
 	if len(best) == 0 {

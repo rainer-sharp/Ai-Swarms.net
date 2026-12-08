@@ -179,7 +179,7 @@ func (r *run) minimize(ctx context.Context, agents []Agent) (string, error) {
 		return "", errors.New("kürzen lieferte keine aufgabe")
 	}
 	task := strings.TrimSpace(got.Task)
-	r.note(fmt.Sprintf("Für fremde Knoten gekürzt: %d Nachrichten (%d Zeichen) zu einer Aufgabe mit %d Zeichen.",
+	r.note(r.tr("Für fremde Knoten gekürzt: %d Nachrichten (%d Zeichen) zu einer Aufgabe mit %d Zeichen.",
 		len(r.req.Messages), len([]rune(messagesText(r.req.Messages))), len([]rune(task))))
 	return task, nil
 }
@@ -209,7 +209,7 @@ func (r *run) detectEntities(ctx context.Context, m *pseudo.Mapping, agents []Ag
 			}
 		}
 	}
-	r.note(fmt.Sprintf("Für fremde Knoten werden %d Namen, Firmen, Orte und eigene Begriffe ersetzt, "+
+	r.note(r.tr("Für fremde Knoten werden %d Namen, Firmen, Orte und eigene Begriffe ersetzt, "+
 		"dazu E-Mail-Adressen, Telefonnummern, IBAN, Kartennummern, IP-Adressen und Zugangsdaten in URLs.", m.Len()))
 	return nil
 }

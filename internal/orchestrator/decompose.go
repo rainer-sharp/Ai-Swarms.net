@@ -84,7 +84,7 @@ func (r *run) resumed() (plan, map[string]string, bool) {
 	}
 	p, err := parsePlan(string(cp.Plan), maxGraphNodes, r.knownSkills())
 	if err != nil {
-		r.note("Prüfpunkt unbrauchbar (" + err.Error() + "), neuer Plan.")
+		r.note(r.tr("Prüfpunkt unbrauchbar (%s), neuer Plan.", err.Error()))
 		return plan{}, nil, false
 	}
 	results := map[string]string{}
@@ -274,7 +274,7 @@ func (r *run) undivided(ctx context.Context, why string) error {
 	if !slices.Contains(r.feasible(), p) {
 		p = PatternSingle
 	}
-	r.note(why + " Antwort ohne Zerlegung (" + string(p) + ").")
+	r.note(r.tr("%s Antwort ohne Zerlegung (%s).", why, string(p)))
 	r.req.Pattern, r.ans.Pattern = p, p
 	return r.runPattern(ctx)
 }
@@ -289,12 +289,12 @@ func (r *run) decompose(ctx context.Context) error {
 				return ctx.Err()
 			}
 			r.limit("bildinhalt nicht erfasst (" + shortErr(err) + "): ohne zerlegung beantwortet")
-			return r.undivided(ctx, "Bildinhalt nicht erfasst.")
+			return r.undivided(ctx, r.tr("Bildinhalt nicht erfasst."))
 		}
 	}
 	n := r.graphNodes()
 	if p, done, ok := r.resumed(); ok {
-		r.note(fmt.Sprintf("Fortgesetzt ab Prüfpunkt: Plan mit %d Teilaufgaben, %d davon fertig.", len(p.Nodes), len(done)))
+		r.note(r.tr("Fortgesetzt ab Prüfpunkt: Plan mit %d Teilaufgaben, %d davon fertig.", len(p.Nodes), len(done)))
 		results, err := r.runGraph(ctx, p, done)
 		if err != nil {
 			return err
@@ -302,7 +302,7 @@ func (r *run) decompose(ctx context.Context) error {
 		return r.finishGraph(ctx, p, results)
 	}
 	if n < 2 {
-		return r.undivided(ctx, "Budget reicht nicht für eine Zerlegung.")
+		return r.undivided(ctx, r.tr("Budget reicht nicht für eine Zerlegung."))
 	}
 	// Der Planer sieht das ganze Bild: wie die Synthese bevorzugt ein
 	// eigenes Modell, nicht das mit der besten Fachfähigkeit.
@@ -319,15 +319,15 @@ func (r *run) decompose(ctx context.Context) error {
 			return err
 		}
 		r.limit("planer fehlgeschlagen: ohne zerlegung beantwortet")
-		return r.undivided(ctx, "Kein Plan.")
+		return r.undivided(ctx, r.tr("Kein Plan."))
 	}
 	p, perr := parsePlan(res.Result.Content, n, known)
 	switch {
 	case perr != nil:
 		r.limit("plan ungültig (" + perr.Error() + "): ohne zerlegung beantwortet")
-		return r.undivided(ctx, "Plan ungültig: "+perr.Error()+".")
+		return r.undivided(ctx, r.tr("Plan ungültig: %s.", perr.Error()))
 	case len(p.Nodes) == 1:
-		return r.undivided(ctx, "Der Planer sieht keine Teilaufgaben.")
+		return r.undivided(ctx, r.tr("Der Planer sieht keine Teilaufgaben."))
 	}
 	r.notePlan(p)
 	r.checkpoint(p, nil)
@@ -395,7 +395,7 @@ func (r *run) runImageNode(ctx context.Context, n planNode, req Request) (string
 	if req.Privacy == protocol.PrivacyReduced {
 		req.Privacy = protocol.PrivacyTrusted // eine pseudonymisierte Beschreibung ergäbe Platzhalter im Bild
 	}
-	c := &run{o: r.o, req: req, taskID: r.taskID, budget: r.budget}
+	c := &run{o: r.o, req: req, taskID: r.taskID, budget: r.budget, en: r.en}
 	c.ans = &Answer{TaskID: r.taskID, Skill: SkillImageGen, Pattern: PatternSingle}
 	err := c.single(ctx)
 	r.mu.Lock()
@@ -420,7 +420,7 @@ func (r *run) runImageNode(ctx context.Context, n planNode, req Request) (string
 
 func (r *run) notePlan(p plan) {
 	var b strings.Builder
-	b.WriteString("Teilaufgaben:")
+	b.WriteString(r.tr("Teilaufgaben:"))
 	for _, n := range p.Nodes {
 		first, _, _ := strings.Cut(n.Prompt, "\n")
 		if len(first) > 100 {
@@ -428,7 +428,7 @@ func (r *run) notePlan(p plan) {
 		}
 		fmt.Fprintf(&b, "\n- %s (%s)", n.ID, n.Skill)
 		if len(n.Deps) > 0 {
-			fmt.Fprintf(&b, " nach %s", strings.Join(n.Deps, ", "))
+			b.WriteString(r.tr(" nach %s", strings.Join(n.Deps, ", ")))
 		}
 		b.WriteString(": " + first)
 	}
@@ -482,11 +482,11 @@ func (r *run) runGraph(ctx context.Context, p plan, done map[string]string) (map
 					g.Status, g.Error = protocol.StatusFailed, shortErr(err)
 					failed[n.ID], lastErr = true, err
 					r.limit(fmt.Sprintf("teilaufgabe %s gescheitert: %s", n.ID, shortErr(err)))
-					r.note(fmt.Sprintf("Teilaufgabe %s: gescheitert (%s)", n.ID, shortErr(err)))
+					r.note(r.tr("Teilaufgabe %s: gescheitert (%s)", n.ID, shortErr(err)))
 					return
 				}
 				g.Status, results[n.ID] = protocol.StatusOK, content
-				r.note(fmt.Sprintf("Teilaufgabe %s: fertig (%s)", n.ID, pat))
+				r.note(r.tr("Teilaufgabe %s: fertig (%s)", n.ID, pat))
 				r.checkpoint(p, results)
 			}()
 		}
@@ -540,7 +540,7 @@ func (r *run) runNode(ctx context.Context, n planNode, deps map[string]string) (
 	if n.Skill == SkillImageGen {
 		return r.runImageNode(ctx, n, req)
 	}
-	c := &run{o: r.o, req: req, taskID: r.taskID, budget: r.budget}
+	c := &run{o: r.o, req: req, taskID: r.taskID, budget: r.budget, en: r.en}
 	c.ans = &Answer{TaskID: r.taskID, Skill: n.Skill}
 	p := c.fallbackPattern()
 	if r.o.Choose != nil {
@@ -608,7 +608,7 @@ func (r *run) synthesizeGraph(ctx context.Context, p plan, results map[string]st
 		content, added := keepCode(res.Result.Content, p, results)
 		if added > 0 {
 			r.limit(fmt.Sprintf("synthese ohne code aus %d teilaufgaben: code unverändert angehängt", added))
-			r.note(fmt.Sprintf("Die Synthese hat Code aus %d Teilaufgaben ausgelassen; er ist unverändert angehängt.", added))
+			r.note(r.tr("Die Synthese hat Code aus %d Teilaufgaben ausgelassen; er ist unverändert angehängt.", added))
 			r.emit(EventContent, content[len(res.Result.Content):])
 		}
 		r.ans.Content = content

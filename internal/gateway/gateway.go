@@ -328,6 +328,7 @@ func chat(b Backend, w http.ResponseWriter, r *http.Request) {
 	var sw *sseWriter
 	if req.Stream {
 		sw = newSSEWriter(w, req.Model)
+		sw.en = orchestrator.English(oreq.Messages)
 		defer sw.stop()
 		oreq.Stream = sw.event
 	}
@@ -388,6 +389,7 @@ type sseWriter struct {
 	cur     strings.Builder // seit dem letzten Neustart gestreamter Antworttext
 	last    time.Time
 	quit    chan struct{}
+	en      bool // englische Anfrage: Trenner englisch
 }
 
 func newSSEWriter(w http.ResponseWriter, model string) *sseWriter {
@@ -462,8 +464,19 @@ func (s *sseWriter) flushLocked() {
 	}
 }
 
-// restartNote trennt eine verworfene Fassung von der neuen.
-const restartNote = "\n\n---\n*Diese Fassung wurde verworfen; es folgt eine neue.*\n\n"
+// restartNote trennt eine verworfene Fassung von der neuen; restartNoteEn
+// bei einer englischen Anfrage.
+const (
+	restartNote   = "\n\n---\n*Diese Fassung wurde verworfen; es folgt eine neue.*\n\n"
+	restartNoteEn = "\n\n---\n*This version was discarded; a new one follows.*\n\n"
+)
+
+func (s *sseWriter) restartNote() string {
+	if s.en {
+		return restartNoteEn
+	}
+	return restartNote
+}
 
 // event nimmt einen Zwischenstand des Orchestrators an.
 func (s *sseWriter) event(e orchestrator.Event) {
@@ -479,7 +492,7 @@ func (s *sseWriter) event(e orchestrator.Event) {
 	case orchestrator.EventRestart:
 		if s.cur.Len() > 0 {
 			s.cur.Reset()
-			s.chunkLocked(map[string]any{"content": restartNote}, nil, nil)
+			s.chunkLocked(map[string]any{"content": s.restartNote()}, nil, nil)
 		}
 	}
 }
@@ -493,7 +506,11 @@ func (s *sseWriter) finish(ans *orchestrator.Answer, err error) {
 	defer s.mu.Unlock()
 	s.startLocked()
 	if err != nil {
-		s.chunkLocked(map[string]any{"content": "\n\n**Fehler:** " + err.Error()}, nil, nil)
+		label := "Fehler"
+		if s.en {
+			label = "Error"
+		}
+		s.chunkLocked(map[string]any{"content": "\n\n**" + label + ":** " + err.Error()}, nil, nil)
 		s.chunkLocked(map[string]any{}, "stop", ans)
 		_, _ = io.WriteString(s.w, "data: [DONE]\n\n")
 		s.flushLocked()
@@ -507,7 +524,7 @@ func (s *sseWriter) finish(ans *orchestrator.Answer, err error) {
 			delta["content"] = rest
 		}
 	default:
-		delta["content"] = restartNote + ans.Content
+		delta["content"] = s.restartNote() + ans.Content
 	}
 	finish := "stop"
 	if len(ans.ToolCalls) > 0 {

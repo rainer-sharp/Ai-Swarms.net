@@ -393,6 +393,7 @@ type run struct {
 	taskID string
 	ans    *Answer
 	budget *budget // verbrauchte Teilaufträge, bei decompose mit den Teilaufgaben geteilt
+	en     bool    // englische Anfrage: Texte im Denkbereich englisch (labels.go)
 	mu     sync.Mutex
 	images bool // Anfrage mit Bildern: nur Agenten mit Vision
 
@@ -543,7 +544,7 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 	if hasTools(req) {
 		req.Pattern = PatternSingle // Prüfer und Synthese passen nicht in den Werkzeug-Kreislauf
 	}
-	r := &run{o: o, req: req, taskID: newID(), images: hasImages(req.Messages), budget: &budget{}}
+	r := &run{o: o, req: req, taskID: newID(), images: hasImages(req.Messages), budget: &budget{}, en: English(req.Messages)}
 	r.ans = &Answer{TaskID: r.taskID, Pattern: req.Pattern, Skill: req.Skill, SelectedBy: "request"}
 	if imageTrusted {
 		r.limit("bilder lassen sich nicht pseudonymisieren: reduced gilt für diese anfrage wie trusted, nur eigene und vertraute knoten")
@@ -878,7 +879,7 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 		streamed := false // schon Antworttext gestreamt
 		if r.streaming() {
 			if o.label != "" {
-				r.note("**" + o.label + " · " + agentName(a) + "**\n\n")
+				r.note("**" + r.tr(o.label) + " · " + agentName(a) + "**\n\n")
 			}
 			switch o.to {
 			case toReasoning:
@@ -931,7 +932,7 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 			r.emit(EventRestart, "")
 		}
 		if err != nil && o.label != "" {
-			r.note("*nicht verwendet: " + shortErr(err) + "*")
+			r.note(r.tr("*nicht verwendet: %s*", shortErr(err)))
 		}
 		if errors.Is(err, ErrBusy) {
 			r.budget.give() // keine Arbeit angefallen
@@ -1099,7 +1100,7 @@ func (r *run) verify(ctx context.Context, author Agent) (verdict, bool) {
 		verifiers = slices.DeleteFunc(verifiers, func(a Agent) bool { return a.key() == used.key() })
 	}
 	if !valid {
-		r.note("Urteil: keines, Antwort ungeprüft")
+		r.note(r.tr("Urteil: keines, Antwort ungeprüft"))
 		if tried > 0 {
 			r.limit("ungeprüft: prüferurteil nicht auswertbar")
 		} else {
@@ -1116,11 +1117,11 @@ func (r *run) verify(ctx context.Context, author Agent) (verdict, bool) {
 	r.markVerdict(judge, v.Verdict)
 	switch {
 	case v.Verdict == "ok":
-		r.note("Urteil: in Ordnung")
+		r.note(r.tr("Urteil: in Ordnung"))
 	case len(v.Issues) == 0:
-		r.note("Urteil: Mängel")
+		r.note(r.tr("Urteil: Mängel"))
 	default:
-		r.note("Urteil: Mängel\n- " + strings.Join(v.Issues, "\n- "))
+		r.note(r.tr("Urteil: Mängel") + "\n- " + strings.Join(v.Issues, "\n- "))
 	}
 	return v, true
 }

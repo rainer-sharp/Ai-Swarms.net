@@ -9,6 +9,7 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 ### Fixed
 
 - **Answers in the language of the request:** the instructions to verifier, synthesiser, planner, minimisation and image reading are in German and did not say which language to answer in. On an English question, verifier findings and parts of the final answer often came back in German. The node now detects the language of the last user message (English or German, otherwise “the language of the task”) and names it in every instruction; image prompts for image generation stay in English. Tested with an English and a German request: answer and findings in the language of the question.
+- **Headings in the thinking phase in the language of the request:** for an English request the steps are now called “Draft”, “Review”, “Revision”, “Synthesis” and so on, and notes such as “Verdict: flaws”, “Subtask a: done” and the separator after a discarded version are in English too; otherwise everything stays German. Limitations in the field `swarmainet.limitations` and the logs stay German.
 
 ## [0.18.0] – 2026-12-08
 
