@@ -2,7 +2,7 @@
 
 [English](../remote-access.md) · **Deutsch**
 
-Status: **Entwurf**, Stufe 1 umgesetzt (§ 11: Fernadresse, Schlüssel, Rechte, `swarmainet client`). Lässt Geräte, Container und Agenten im lokalen Netz die OpenAI-API eines Knotens nutzen, ohne einen eigenen Knoten zu betreiben, mit einem Schlüssel je Client. Die Verwaltung des Knotens bleibt auf localhost.
+Status: **Entwurf**, Stufen 1 und 2 umgesetzt (§ 11: Fernadresse, Schlüssel, Rechte, `swarmainet client`, Einrichtung, Doku); TLS offen. Lässt Geräte, Container und Agenten im lokalen Netz die OpenAI-API eines Knotens nutzen, ohne einen eigenen Knoten zu betreiben, mit einem Schlüssel je Client. Die Verwaltung des Knotens bleibt auf localhost.
 
 Bisher lauscht das Gateway nur auf `127.0.0.1:7711`: Nur Anwendungen auf demselben Rechner können den Schwarm nutzen. Bei vielen Geräten, Agenten in verschiedenen Containern und weiteren Projekten ist ein Knoten je Client nicht wartbar, erst recht nicht mit getrennten privaten, Gruppen- und öffentlichen Netzen. Stattdessen dient ein Knoten je Netzart als **Hub** für alle Clients im lokalen Netz.
 
@@ -51,7 +51,7 @@ remote:
 1. Jeder Eintrag in `remote.listen` MUSS ein IP-Literal mit Port sein oder `private:PORT`. `private:PORT` steht für jede private Adresse aller Schnittstellen des Rechners beim Start des Knotens, etwa `eth0` im LAN, `eth1` in einem zweiten LAN und `docker0` zugleich; eine Liste von Adressen wählt einzelne Schnittstellen.
 2. Private Adressen sind IPv4 `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` und IPv6 `fc00::/7` (ULA). Jede andere Adresse – Loopback, unbestimmt (`0.0.0.0`, `::`), link-lokal, öffentlich, CGNAT – MUSS beim Laden der Konfiguration abgelehnt werden, mit einer Meldung, die die Adresse nennt.
 3. Die Docker-Brücke (z. B. `172.17.0.1`) ist eine private Adresse: Container auf demselben Rechner erreichen den Hub dort.
-4. Fehlt eine ausdrückliche Adresse beim Start auf dem Rechner, SOLL der Knoten ohne sie starten und eine Warnung protokollieren; die Verwaltungsadresse MUSS verfügbar bleiben.
+4. Fehlt eine Adresse beim Start auf dem Rechner, SOLL der Knoten ohne sie starten und eine Warnung protokollieren; die Verwaltungsadresse MUSS verfügbar bleiben. Adressen, die später erscheinen (etwa die Docker-Brücke, wenn Docker nach dem Knoten startet), SOLL er übernehmen (umgesetzt: alle 30 s).
 5. Die Fernadresse DARF NICHT die Verwaltungsadresse oder deren Port sein.
 
 ## 4. Clients und Schlüssel
@@ -102,7 +102,7 @@ swarmainet client revoke NAME
 
 ## 9. Einrichtung
 
-`swarmainet setup` fragt je Instanz nach dem Start: „Zugriff aus dem lokalen Netz mit Schlüssel erlauben?“ (Standard nein). Wenn ja:
+`swarmainet setup` fragt je Instanz, bevor der Knoten startet, auch bei einer vorhandenen Konfiguration: „Zugriff aus dem lokalen Netz mit Schlüssel erlauben?“ (Standard nein). Wenn ja:
 
 1. Es zeigt die privaten Adressen des Rechners und schlägt `private:PORT` mit dem nächsten freien Port nach der Verwaltungsadresse vor;
 2. es legt den ersten Client an (Name erfragt, Standard `standard`) und zeigt URL und Schlüssel einmal, auf Wunsch als QR-Code;
@@ -127,7 +127,7 @@ Unter Windows deckt die Firewall-Regel der geplanten Aufgabe auch die Fernadress
 ## 11. Umsetzung in Stufen
 
 1. ✅ **Fernadresse und Schlüssel:** `remote.*`, `clients.json`, `swarmainet client`, Authentifizierung, Rechte, Filter der Endpunkte, Sperre nach Fehlversuchen, Status; Tests für jede Regel.
-2. **Einrichtung und Doku:** Frage in `setup`, Firewall-Regel unter Windows, Doku von Nutzung und Konfiguration.
+2. ✅ **Einrichtung und Doku:** Frage in `setup`, auch bei vorhandener Konfiguration; Firewall-Regel unter Windows (die bestehende Regel für das Programm deckt sie ab); Doku von Nutzung und Konfiguration.
 3. **TLS** (§ 8.2).
 
 **Gate:** In einem Test mit einem privaten Hub arbeiten Open WebUI in einem Docker-Container auf dem Hub und eine Anwendung auf einem zweiten Rechner im lokalen Netz mit je eigenem Schlüssel; ein widerrufener Schlüssel wird innerhalb von 5 s abgelehnt; `/api/*` und die Weboberfläche sind über die Fernadresse nicht erreichbar; eine öffentliche Adresse in `remote.listen` wird beim Laden abgelehnt.

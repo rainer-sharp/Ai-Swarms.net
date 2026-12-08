@@ -13,7 +13,9 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
+	"sync"
 	"text/tabwriter"
 	"time"
 
@@ -29,7 +31,14 @@ import (
 type hubBackend struct {
 	*node.Node
 	remote *remote.Server
-	listen []string
+	mu     sync.Mutex
+	listen []string // Adressen, auf denen der Hub lauscht (host:port)
+}
+
+func (h *hubBackend) urls() []string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return urlsFor(h.listen)
 }
 
 func (h *hubBackend) StatusJSON() any {
@@ -42,9 +51,13 @@ func (h *hubBackend) StatusJSON() any {
 		return h.Node.Status()
 	}
 	clients, failed := h.remote.Status()
-	m["remote"] = map[string]any{"listen": h.listen, "tls": false, "clients": clients, "failed_attempts": failed}
+	m["remote"] = map[string]any{"listen": h.urls(), "tls": false, "clients": clients, "failed_attempts": failed}
 	return m
 }
+
+// rescanEvery: so oft sucht der Hub nach privaten Adressen, die nach seinem
+// Start dazugekommen sind, etwa die Docker-Brücke, wenn Docker später startet.
+const rescanEvery = 30 * time.Second
 
 // startRemote öffnet die Fernadressen (spec/remote-access.md § 3) und liefert
 // das Backend für die Verwaltungsadresse, dessen Status sie nennt.
@@ -65,11 +78,21 @@ func startRemote(ctx context.Context, cfg config.Config, n *node.Node) (gateway.
 	}
 	hub := &hubBackend{Node: n, remote: rs}
 	api := rs.Handler(gateway.APIHandler(hub))
-	for _, a := range addrs {
+	failed := map[string]bool{}
+	open := func(a string) {
+		hub.mu.Lock()
+		done := slices.Contains(hub.listen, a)
+		hub.mu.Unlock()
+		if done {
+			return
+		}
 		ln, err := net.Listen("tcp", a)
 		if err != nil {
-			slog.Warn("fernzugriff: adresse nicht verfügbar", "adresse", a, "err", err)
-			continue
+			if !failed[a] { // nur einmal melden, nicht bei jeder Suche
+				slog.Warn("fernzugriff: adresse nicht verfügbar", "adresse", a, "err", err)
+				failed[a] = true
+			}
+			return
 		}
 		srv := &http.Server{Handler: api, ReadHeaderTimeout: 10 * time.Second}
 		go func() {
@@ -83,13 +106,34 @@ func startRemote(ctx context.Context, cfg config.Config, n *node.Node) (gateway.
 				slog.Error("fernzugriff beendet", "adresse", a, "err", err)
 			}
 		}()
-		hub.listen = append(hub.listen, "http://"+a+"/v1")
+		hub.mu.Lock()
+		hub.listen = append(hub.listen, a)
+		hub.mu.Unlock()
+		slog.Info("fernzugriff auf die OpenAI-API", "adresse", "http://"+a+"/v1")
 	}
-	if len(hub.listen) == 0 {
-		slog.Warn("fernzugriff eingeschaltet, aber keine adresse verfügbar")
-		return hub, nil
+	for _, a := range addrs {
+		open(a)
 	}
-	slog.Info("fernzugriff auf die OpenAI-API", "adressen", strings.Join(hub.listen, " "))
+	// Später erscheinende Adressen nachholen (§ 3.4); feste Adressen ebenso.
+	go func() {
+		t := time.NewTicker(rescanEvery)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if addrs, _, err := remote.Resolve(cfg.Remote.Listen, net.InterfaceAddrs); err == nil {
+					for _, a := range addrs {
+						open(a)
+					}
+				}
+			}
+		}
+	}()
+	if len(hub.urls()) == 0 {
+		slog.Warn("fernzugriff eingeschaltet, aber noch keine adresse verfügbar; neue adressen werden alle 30 s gesucht")
+	}
 	slog.Warn("fernzugriff ohne TLS: anfragen, antworten und schlüssel gehen im klartext durch das lokale netz")
 	if clients, _ := rs.Status(); len(clients) == 0 {
 		slog.Warn("fernzugriff: noch keine clients; anlegen mit `swarmainet client add NAME`")
@@ -189,11 +233,7 @@ func remoteURLs(cfg config.Config) []string {
 	if err != nil {
 		return nil
 	}
-	var out []string
-	for _, a := range addrs {
-		out = append(out, "http://"+a+"/v1")
-	}
-	return out
+	return urlsFor(addrs)
 }
 
 // runningClients holt die Nutzung je Client vom laufenden Knoten; läuft er

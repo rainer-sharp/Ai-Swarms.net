@@ -50,7 +50,8 @@ type setupEnv struct {
 	user        string // Windows: Konto der geplanten Aufgabe (DOMÄNE\name)
 	servers     []modelServer
 	portFree    func(port int, udp bool) bool
-	memTotalGiB func() float64 // Arbeitsspeicher des Rechners; 0: unbekannt
+	ifaceAddrs  func() ([]net.Addr, error) // Adressen der Schnittstellen (Fernzugriff)
+	memTotalGiB func() float64             // Arbeitsspeicher des Rechners; 0: unbekannt
 	run         func(name string, args ...string) error
 	status      func(gateway string) (*setupStatus, error)
 	wait        time.Duration // höchstens so lange auf den Knoten warten
@@ -94,6 +95,7 @@ func newSetupEnv() setupEnv {
 		binDir:      filepath.Join(home, ".local", "bin"),
 		servers:     localServers,
 		portFree:    portFree,
+		ifaceAddrs:  net.InterfaceAddrs,
 		run: func(name string, args ...string) error {
 			out, err := exec.Command(name, args...).CombinedOutput()
 			if err != nil {
@@ -179,7 +181,7 @@ func cmdSetup(path string, e setupEnv) error {
 	fmt.Fprintf(e.out, "AI-Swarms.net einrichten\nKonfiguration: %s\n", path)
 	var cfg config.Config
 	if _, err := os.Stat(path); err == nil {
-		fmt.Fprintln(e.out, "\nDie Konfiguration gibt es schon; sie bleibt unverändert.")
+		fmt.Fprintln(e.out, "\nDie Konfiguration gibt es schon; sie bleibt unverändert, außer du schaltest den Fernzugriff ein.")
 		if !e.yes("Programm und Dienst einrichten und den Knoten (neu) starten?", true) {
 			return nil
 		}
@@ -187,6 +189,10 @@ func cmdSetup(path string, e setupEnv) error {
 			return err
 		}
 	} else if cfg, err = setupConfig(path, &e); err != nil {
+		return err
+	}
+	rs, err := setupRemote(&e, path, &cfg)
+	if err != nil {
 		return err
 	}
 
@@ -244,6 +250,7 @@ func cmdSetup(path string, e setupEnv) error {
 		fmt.Fprintf(e.out, "Protokoll:     journalctl --user -u %s -f\n", unit)
 		fmt.Fprintf(e.out, "Neu starten:   systemctl --user restart %s (nach Änderungen an der Konfiguration)\n", unit)
 	}
+	showRemote(&e, rs, exe, path)
 	fmt.Fprintln(e.out, "Alle Einstellungen: docs/configuration.md; erneut einrichten: diese Datei löschen und setup aufrufen.")
 	return nil
 }

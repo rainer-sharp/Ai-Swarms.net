@@ -21,7 +21,8 @@ curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/ins
 1. **Network:** the open network, an own private network, or an invitation link (private network, group network or open network with an entry point).
 2. **Models:** it looks for Ollama, llama.cpp, LM Studio and vLLM on their usual ports, lists their models and asks which to use; further servers in the LAN can be added by URL. With Ollama it also takes over context length and whether a model handles tools and images. Without models, the node only submits tasks and carries the network.
 3. **Offering:** whether the node computes for others – in the open network for strangers too (`accept_public_tasks`) – and whether only on weekday nights and weekends or always. The RAM reserve, which a foreign task must leave free before it loads a model on this computer, becomes a quarter of the RAM (2 to 16 GiB); vLLM and servers on other computers are exempt.
-4. **Start:** on Linux as a systemd user service, on Windows as a scheduled task ([below](#windows)), both starting with the computer; otherwise it shows the start command.
+4. **Remote access:** whether devices, containers and agents in the local network may use the node with a key of their own ([usage](usage.md#remote-access-from-the-local-network)); off by default.
+5. **Start:** on Linux as a systemd user service, on Windows as a scheduled task ([below](#windows)), both starting with the computer; otherwise it shows the start command.
 
 Afterwards it waits for the first connection and shows peer ID, network and the OpenAI endpoint. Taken ports (another node on the same computer) are avoided automatically: `swarmainet setup -config ~/test/config.yaml` sets up a further instance next to an existing node, with its own ports, keys and service `swarmainet-test` (via the installer: `… | sh -s -- -config ~/test/config.yaml`). An existing configuration stays unchanged; `setup` then only sets up program and service.
 

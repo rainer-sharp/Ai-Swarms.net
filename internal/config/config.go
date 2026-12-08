@@ -845,7 +845,11 @@ const modelsTemplate = "${1}models:\n" +
 // UpdateNode setzt Schlüssel unter node: in einer bestehenden Datei und
 // erhält dabei Kommentare (für `swarmainet join`). Die geänderte Datei muss
 // gültig bleiben.
-func UpdateNode(path string, set map[string]any) error {
+func UpdateNode(path string, set map[string]any) error { return UpdateSection(path, "node", set) }
+
+// UpdateSection setzt Schlüssel in einem Abschnitt der obersten Ebene (etwa
+// remote:) und erhält dabei Kommentare; die Datei muss gültig bleiben.
+func UpdateSection(path, section string, set map[string]any) error {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -858,10 +862,10 @@ func UpdateNode(path string, set map[string]any) error {
 		doc = yaml.Node{Kind: yaml.DocumentNode, Content: []*yaml.Node{{Kind: yaml.MappingNode}}}
 	}
 	root := doc.Content[0]
-	node := mappingValue(root, "node")
+	node := mappingValue(root, section)
 	if node == nil {
 		node = &yaml.Node{Kind: yaml.MappingNode}
-		root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: "node"}, node)
+		root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: section}, node)
 	}
 	keys := make([]string, 0, len(set))
 	for k := range set {

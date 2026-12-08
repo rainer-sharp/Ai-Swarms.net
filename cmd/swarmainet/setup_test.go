@@ -10,14 +10,20 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf16"
+
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/config"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/remote"
 )
 
 // fakeOllama antwortet wie Ollama auf /v1/models und /api/show.
@@ -67,6 +73,7 @@ func newSetupRun(t *testing.T, input string, busy ...int) *setupRun {
 		binDir:      filepath.Join(dir, "bin"),
 		unitDir:     filepath.Join(dir, "units"),
 		portFree:    func(p int, udp bool) bool { return !slices.Contains(busy, p) },
+		ifaceAddrs:  func() ([]net.Addr, error) { return nil, nil }, // ohne private Adresse: keine Frage
 		memTotalGiB: func() float64 { return 31.3 },
 		run: func(name string, args ...string) error {
 			r.calls = append(r.calls, name+" "+strings.Join(args, " "))
@@ -367,5 +374,104 @@ func TestCmdLine(t *testing.T) {
 	}
 	if !strings.Contains(addUserPath(`C:\Users\O'Neil\Programs`), `'C:\Users\O''Neil\Programs'`) {
 		t.Error("addUserPath zitiert nicht")
+	}
+}
+
+// lanAddrs: ein Rechner mit LAN, Docker-Brücke und Loopback.
+func lanAddrs() ([]net.Addr, error) {
+	var out []net.Addr
+	for _, c := range []string{"127.0.0.1/8", "192.168.1.5/24", "172.17.0.1/16"} {
+		ip, n, _ := net.ParseCIDR(c)
+		n.IP = ip
+		out = append(out, n)
+	}
+	return out, nil
+}
+
+// TestSetupRemoteNew: setup schaltet den Fernzugriff ein, legt den ersten
+// Client an und zeigt Endpunkte und Schlüssel einmal (spec/remote-access.md § 9).
+func TestSetupRemoteNew(t *testing.T) {
+	r := newSetupRun(t, "1\n\nj\n7711\n\nopen-webui\nn\nn\n\n")
+	r.env.ifaceAddrs = lanAddrs
+	path := filepath.Join(r.dir, ".swarmainet", "config.yaml")
+	if err := cmdSetup(path, r.env); err != nil {
+		t.Fatalf("%v\n%s", err, r.out)
+	}
+	cfg := loadCfg(t, path)
+	if !cfg.Remote.Enabled || !slices.Equal(cfg.Remote.Listen, []string{"private:7712"}) {
+		t.Fatalf("remote %+v", cfg.Remote)
+	}
+	cs, err := remote.LoadClients(cfg.Node.DataDir)
+	if err != nil || len(cs) != 1 || cs[0].Name != "open-webui" {
+		t.Fatalf("clients %+v %v", cs, err)
+	}
+	out := r.out.String()
+	key := regexp.MustCompile(`sk-swarm-[A-Za-z0-9_-]{43}`).FindString(out)
+	if key == "" || remote.HashKey(key) != cs[0].KeyHash {
+		t.Fatalf("schlüssel fehlt oder falsch:\n%s", out)
+	}
+	for _, want := range []string{"192.168.1.5, 172.17.0.1", "http://192.168.1.5:7712/v1", "http://172.17.0.1:7712/v1", "Bitte einen freien Port", "im Klartext", "client add -config"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("fehlt %q:\n%s", want, out)
+		}
+	}
+}
+
+// TestSetupRemoteExisting: bei einer vorhandenen Konfiguration ändert setup
+// nur den Abschnitt remote:, Kommentare bleiben; ein vergebener Name wird
+// erneut erfragt.
+func TestSetupRemoteExisting(t *testing.T) {
+	path := initAt(t, true)
+	cfg := loadCfg(t, path)
+	if _, err := remote.AddClient(cfg.Node.DataDir, "standard", "", 0, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := os.ReadFile(path)
+	r := newSetupRun(t, "\nj\n7800\n\nzwei\nn\nn\n\n")
+	r.env.ifaceAddrs = lanAddrs
+	if err := cmdSetup(path, r.env); err != nil {
+		t.Fatalf("%v\n%s", err, r.out)
+	}
+	after, _ := os.ReadFile(path)
+	if !strings.Contains(string(after), "# Je Modell ein Eintrag") || !strings.Contains(string(before), "# Je Modell ein Eintrag") {
+		t.Fatal("kommentare verloren")
+	}
+	cfg = loadCfg(t, path)
+	if !cfg.Remote.Enabled || !slices.Equal(cfg.Remote.Listen, []string{"private:7800"}) {
+		t.Fatalf("remote %+v", cfg.Remote)
+	}
+	if cs, _ := remote.LoadClients(cfg.Node.DataDir); len(cs) != 2 || cs[1].Name != "zwei" {
+		t.Fatalf("clients %+v", cs)
+	}
+	if !strings.Contains(r.out.String(), `client "standard" gibt es schon`) {
+		t.Fatalf("doppelter name nicht gemeldet:\n%s", r.out)
+	}
+
+	// Ein zweiter Aufruf fragt nicht erneut und legt keinen Schlüssel an.
+	r = newSetupRun(t, "\nn\nn\n")
+	r.env.ifaceAddrs = lanAddrs
+	if err := cmdSetup(path, r.env); err != nil {
+		t.Fatal(err)
+	}
+	if out := r.out.String(); !strings.Contains(out, "ist eingeschaltet") || strings.Contains(out, "sk-swarm-") || !strings.Contains(out, "http://192.168.1.5:7800/v1") {
+		t.Fatalf("zweiter aufruf:\n%s", out)
+	}
+}
+
+// TestSetupRemoteSeveralNetworks: Instanzen mit mehreren Schwarmnetzen
+// bekommen keinen Fernzugriff (§ 2).
+func TestSetupRemoteSeveralNetworks(t *testing.T) {
+	path := initAt(t, true)
+	second := []config.Network{{NetworkID: "zweites", Listen: []string{"/ip4/0.0.0.0/tcp/4712"}}}
+	if err := config.UpdateNode(path, map[string]any{"networks": second}); err != nil {
+		t.Fatal(err)
+	}
+	r := newSetupRun(t, "\nn\nn\n")
+	r.env.ifaceAddrs = lanAddrs
+	if err := cmdSetup(path, r.env); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(r.out.String(), "genau einem Schwarmnetz") {
+		t.Fatalf("ausgabe:\n%s", r.out)
 	}
 }

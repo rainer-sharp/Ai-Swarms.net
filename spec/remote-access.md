@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/remote-access.md)
 
-Status: **draft**, stage 1 implemented (§ 11: remote address, keys, rights, `swarmainet client`). Lets devices, containers and agents in the local network use a node's OpenAI API without running a node of their own, with a key per client. The management of the node stays on localhost.
+Status: **draft**, stages 1 and 2 implemented (§ 11: remote address, keys, rights, `swarmainet client`, setup, documentation); TLS open. Lets devices, containers and agents in the local network use a node's OpenAI API without running a node of their own, with a key per client. The management of the node stays on localhost.
 
 Until now the gateway listens only on `127.0.0.1:7711`: only applications on the same computer can use the swarm. With many devices, agents in different containers and further projects, a node per client cannot be maintained, all the less with separate private, group and public networks. Instead, one node per network type serves as a **hub** for all clients in the local network.
 
@@ -51,7 +51,7 @@ remote:
 1. Every entry of `remote.listen` MUST be an IP literal with port, or `private:PORT`. `private:PORT` stands for every private address of all interfaces of the computer at the start of the node, e.g. `eth0` in the LAN, `eth1` in a second LAN and `docker0` together; a list of addresses chooses single interfaces.
 2. Private addresses are IPv4 `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16` and IPv6 `fc00::/7` (ULA). Every other address – loopback, unspecified (`0.0.0.0`, `::`), link-local, public, CGNAT – MUST be refused when the configuration is loaded, with a message naming the address.
 3. The Docker bridge (e.g. `172.17.0.1`) is a private address: containers on the same computer reach the hub there.
-4. If an explicit address is missing on the computer at start, the node SHOULD start without it and log a warning; the management address MUST remain available.
+4. If an address is missing on the computer at start, the node SHOULD start without it and log a warning; the management address MUST remain available. Addresses that appear later (e.g. the Docker bridge when Docker starts after the node) SHOULD be picked up (implemented: every 30 s).
 5. The remote address MUST NOT be the management address or its port.
 
 ## 4. Clients and keys
@@ -102,7 +102,7 @@ swarmainet client revoke NAME
 
 ## 9. Setup
 
-`swarmainet setup` asks per instance, after the start: “Allow access from the local network with a key?” (default no). If yes:
+`swarmainet setup` asks per instance, before the node starts, also for an existing configuration: “Allow access from the local network with a key?” (default no). If yes:
 
 1. it shows the private addresses of the computer and proposes `private:PORT` with the next free port after the management address;
 2. it creates the first client (name asked, default `standard`) and shows URL and key once, optionally as a QR code;
@@ -127,7 +127,7 @@ On Windows, the firewall rule of the scheduled task also covers the remote addre
 ## 11. Implementation in stages
 
 1. ✅ **Remote address and keys:** `remote.*`, `clients.json`, `swarmainet client`, authentication, rights, endpoint filter, failed-attempt blocking, status; tests for every rule.
-2. **Setup and documentation:** question in `setup`, firewall rule on Windows, documentation of usage and configuration.
+2. ✅ **Setup and documentation:** question in `setup`, also for an existing configuration; firewall rule on Windows (the existing rule for the program covers it); documentation of usage and configuration.
 3. **TLS** (§ 8.2).
 
 **Gate:** in a test with a private hub, Open WebUI in a Docker container on the hub and an application on a second computer in the local network both work with their own keys; a revoked key is refused within 5 s; `/api/*` and the web UI cannot be reached through the remote address; a public address in `remote.listen` is refused when loading.

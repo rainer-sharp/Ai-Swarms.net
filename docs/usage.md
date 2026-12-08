@@ -56,7 +56,56 @@ With `reduced`, foreign nodes in the open network also come into question, but t
 2. The models `swarmainet`, `swarmainet/single` etc. appear in the model selection.
 3. For tools (e.g. Open Terminal): in the model's *Advanced Params*, set **Function Calling to "Native"**.
 
-If Open WebUI runs in Docker, it only reaches the computer's localhost with host networking (`network_mode: host`) or via `host.docker.internal` with a forwarding. The gateway itself stays on localhost.
+If Open WebUI runs in Docker or on another computer, use [remote access](#remote-access-from-the-local-network) with a key of its own.
+
+## Remote access from the local network
+
+Devices, containers and agents in the local network can use a node without running a node of their own: the node becomes a **hub**, every client gets its own API key. Only the OpenAI API (`/v1`) is reachable; status, pause, stop, credit and the web UI stay on `127.0.0.1:7711` of the hub. Details and rules: [remote access](../spec/remote-access.md).
+
+**Switching it on:** `swarmainet setup` asks for it (“Allow access from the local network with a key?”), also for an existing configuration. It proposes a port (e.g. `7712`), creates the first client and shows URL and key once. By hand: in the configuration
+
+```yaml
+remote:
+  enabled: true
+  listen: [private:7712]   # all private addresses of the computer (LAN, Docker bridge)
+```
+
+then restart the node and create a client with `swarmainet client add NAME`. Addresses that appear later, e.g. the Docker bridge when Docker starts after the node, are picked up within 30 s.
+
+**In the application:** URL `http://<hub>:7712/v1` and the key, as for any OpenAI-compatible server.
+
+| Application | URL |
+|---|---|
+| Open WebUI in Docker on the hub | `http://172.17.0.1:7712/v1` (address of the Docker bridge; in a Compose network the gateway of that network, e.g. `172.18.0.1`) |
+| Open WebUI, agent or IDE on another computer | `http://192.168.1.20:7712/v1` (LAN address of the hub) |
+
+```python
+from openai import OpenAI
+client = OpenAI(base_url="http://192.168.1.20:7712/v1", api_key="sk-swarm-…")
+print(client.chat.completions.create(model="swarmainet", messages=[{"role": "user", "content": "Hello"}]).choices[0].message.content)
+```
+
+```sh
+curl -s http://192.168.1.20:7712/v1/chat/completions -H "Authorization: Bearer sk-swarm-…" \
+  -H 'Content-Type: application/json' -d '{"model":"swarmainet","messages":[{"role":"user","content":"Hello"}]}'
+```
+
+**Managing clients** on the hub:
+
+```sh
+swarmainet client add open-webui                    # key with privacy class trusted, 4 requests at a time
+swarmainet client add agent-docs -privacy local     # may only use the hub's own models
+swarmainet client list                              # with requests and last use, if the hub is running
+swarmainet client revoke agent-docs                 # refused from the next request on, without a restart
+```
+
+A client's privacy class is the most open one it may use; without the header `X-SwarmAiNet-Privacy`, its requests get this class, a header may only choose a more closed one. Jobs (`/v1/jobs`) belong to the client that created them.
+
+**One hub per network type:** a hub belongs to exactly one swarm network. For private, group and public tasks, set up separate instances, e.g. `swarmainet setup -config ~/hub-private/config.yaml` and `swarmainet setup -config ~/hub-public/config.yaml`, each with its own port and its own clients. Which network an application reaches is decided by the URL you give it.
+
+**Firewall:** on Windows, the rule that `setup` creates covers the remote address (private and domain networks). On Linux with `ufw`, for example `sudo ufw allow from 192.168.0.0/16 to any port 7712 proto tcp` and, for containers, `sudo ufw allow in on docker0 to any port 7712 proto tcp`.
+
+**Security:** without TLS, requests, answers and keys cross the local network in the clear; in networks that others share (guest WLAN, office), keep remote access off. Give every application its own key and revoke it if it gets known. Access from outside the local network (internet, VPN) is not supported.
 
 ## Coding agents and tools
 

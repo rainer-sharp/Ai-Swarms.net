@@ -56,7 +56,56 @@ Mit `reduced` kommen auch fremde Knoten im offenen Netz in Frage, sie sehen aber
 2. Die Modelle `swarmainet`, `swarmainet/single` usw. erscheinen in der Modellauswahl.
 3. Für Werkzeuge (z. B. Open Terminal): beim Modell unter *Erweiterte Parameter* den **Funktionsaufruf auf „Nativ“** stellen.
 
-Läuft Open WebUI in Docker, erreicht es localhost des Rechners nur mit Host-Netz (`network_mode: host`) oder über `host.docker.internal` mit einer Weiterleitung. Das Gateway selbst bleibt auf localhost.
+Läuft Open WebUI in Docker oder auf einem anderen Rechner, den [Fernzugriff](#fernzugriff-aus-dem-lokalen-netz) mit einem eigenen Schlüssel nutzen.
+
+## Fernzugriff aus dem lokalen Netz
+
+Geräte, Container und Agenten im lokalen Netz können einen Knoten nutzen, ohne einen eigenen Knoten zu betreiben: Der Knoten wird zum **Hub**, jeder Client bekommt einen eigenen API-Schlüssel. Erreichbar ist nur die OpenAI-API (`/v1`); Status, Pause, Stopp, Kredit und Weboberfläche bleiben auf `127.0.0.1:7711` des Hubs. Einzelheiten und Regeln: [Fernzugriff](../../spec/de/remote-access.md).
+
+**Einschalten:** `swarmainet setup` fragt danach („Zugriff aus dem lokalen Netz mit Schlüssel erlauben?“), auch bei einer vorhandenen Konfiguration. Es schlägt einen Port vor (z. B. `7712`), legt den ersten Client an und zeigt URL und Schlüssel einmal. Von Hand: in der Konfiguration
+
+```yaml
+remote:
+  enabled: true
+  listen: [private:7712]   # alle privaten Adressen des Rechners (LAN, Docker-Brücke)
+```
+
+dann den Knoten neu starten und mit `swarmainet client add NAME` einen Client anlegen. Adressen, die später erscheinen, etwa die Docker-Brücke, wenn Docker nach dem Knoten startet, übernimmt er innerhalb von 30 s.
+
+**In der Anwendung:** URL `http://<hub>:7712/v1` und der Schlüssel, wie bei jedem OpenAI-kompatiblen Server.
+
+| Anwendung | URL |
+|---|---|
+| Open WebUI in Docker auf dem Hub | `http://172.17.0.1:7712/v1` (Adresse der Docker-Brücke; in einem Compose-Netz dessen Gateway, z. B. `172.18.0.1`) |
+| Open WebUI, Agent oder IDE auf einem anderen Rechner | `http://192.168.1.20:7712/v1` (LAN-Adresse des Hubs) |
+
+```python
+from openai import OpenAI
+client = OpenAI(base_url="http://192.168.1.20:7712/v1", api_key="sk-swarm-…")
+print(client.chat.completions.create(model="swarmainet", messages=[{"role": "user", "content": "Hallo"}]).choices[0].message.content)
+```
+
+```sh
+curl -s http://192.168.1.20:7712/v1/chat/completions -H "Authorization: Bearer sk-swarm-…" \
+  -H 'Content-Type: application/json' -d '{"model":"swarmainet","messages":[{"role":"user","content":"Hallo"}]}'
+```
+
+**Clients verwalten** auf dem Hub:
+
+```sh
+swarmainet client add open-webui                    # Schlüssel mit Freigabeklasse trusted, 4 Anfragen zugleich
+swarmainet client add agent-docs -privacy local     # darf nur die eigenen Modelle des Hubs nutzen
+swarmainet client list                              # mit Anfragen und letzter Nutzung, wenn der Hub läuft
+swarmainet client revoke agent-docs                 # ab der nächsten Anfrage abgelehnt, ohne Neustart
+```
+
+Die Freigabeklasse eines Clients ist die offenste, die er nutzen darf; ohne Header `X-SwarmAiNet-Privacy` bekommen seine Anfragen diese Klasse, ein Header kann nur eine geschlossenere wählen. Aufträge (`/v1/jobs`) gehören dem Client, der sie angelegt hat.
+
+**Ein Hub je Netzart:** Ein Hub gehört zu genau einem Schwarmnetz. Für private, Gruppen- und öffentliche Aufgaben getrennte Instanzen einrichten, etwa `swarmainet setup -config ~/hub-privat/config.yaml` und `swarmainet setup -config ~/hub-public/config.yaml`, jede mit eigenem Port und eigenen Clients. Welches Netz eine Anwendung erreicht, entscheidet die URL, die Sie ihr geben.
+
+**Firewall:** Unter Windows deckt die Regel, die `setup` anlegt, die Fernadresse ab (private und Domänennetze). Unter Linux mit `ufw` etwa `sudo ufw allow from 192.168.0.0/16 to any port 7712 proto tcp` und für Container `sudo ufw allow in on docker0 to any port 7712 proto tcp`.
+
+**Sicherheit:** Ohne TLS gehen Anfragen, Antworten und Schlüssel im Klartext durch das lokale Netz; in Netzen, die andere mitnutzen (Gast-WLAN, Büro), den Fernzugriff aus lassen. Jeder Anwendung einen eigenen Schlüssel geben und ihn widerrufen, wenn er bekannt wird. Zugriff von außerhalb des lokalen Netzes (Internet, VPN) wird nicht unterstützt.
 
 ## Coding-Agenten und Werkzeuge
 
