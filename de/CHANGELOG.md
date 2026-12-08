@@ -4,6 +4,12 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
+## [Unveröffentlicht]
+
+### Behoben
+
+- **Erste Anfrage im offenen Netz:** Ein neuer Knoten im offenen Netz ohne eigenes Modell behielt die voreingestellte Freigabeklasse `trusted` und beantwortete jede Anfrage mit Fehler 400, auch in Open WebUI, wo sich kein Header setzen lässt. `swarmainet setup` fragt jetzt beim offenen Netz, wohin eigene Anfragen gehen dürfen: ohne eigenes Modell voreingestellt `public`, mit eigenem `reduced`; wer nein sagt, behält `trusted`. Die Fehlermeldung nennt die Einstellung `tasks.privacy_class` und ist bei einer englischen Anfrage englisch. Getestet mit einem frischen Knoten im offenen Netz: Antwort von einem öffentlichen Anbieter in 2,5 s. ([Installation](../docs/de/installation.md#schnellstart))
+
 ## [0.19.0] – 2026-12-08
 
 Der Schwarm antwortet jetzt in der Sprache der Frage: Eine englische Anfrage bekommt englische Befunde des Prüfers, eine englische Antwort und englische Überschriften im Denkbereich, eine deutsche bleibt deutsch. Bisher kamen Teile der Antworten auf englische Fragen auf Deutsch, weil die Anweisungen an die Modelle deutsch sind. Die README zeigt jetzt auf den ersten Blick, worum es geht: eine Übersicht über Knoten an mehreren Standorten und in Gruppen und eine animierte Terminal-Demo eines echten Laufs über zwei Knoten. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.19.0 und 0.13.x bis 0.18.x arbeiten zusammen, und bestehende Konfigurationen laufen ohne Änderung weiter.

@@ -4,6 +4,12 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
+## [Unreleased]
+
+### Fixed
+
+- **First request in the open network:** a new node in the open network without an own model kept the default privacy class `trusted` and answered every request with error 400, also in Open WebUI, where no header can be set. `swarmainet setup` now asks for the open network where own requests may go: without an own model `public` by default, with one `reduced`; saying no keeps `trusted`. The error explains the setting `tasks.privacy_class` and is in English for an English request. Tested with a fresh node in the open network: answer from a public provider in 2.5 s. ([installation](docs/installation.md#quick-start))
+
 ## [0.19.0] – 2026-12-08
 
 The swarm now answers in the language of the question: an English request gets English findings from the verifier, an English answer and English headings in the thinking phase, a German one stays German. Before, parts of answers to English questions came back in German, because the instructions to the models are German. The README now shows what the swarm is about at first glance: an overview of nodes across sites and groups and an animated terminal demo of a real run over two nodes. The protocol stays at version 0.1; nodes with 0.19.0 and 0.13.x to 0.18.x work together, and existing configurations keep working without changes.

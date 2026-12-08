@@ -351,11 +351,36 @@ func setupConfig(path string, e *setupEnv) (config.Config, error) {
 		fmt.Fprintf(e.out, "RAM-Reserve: %g GiB müssen frei sein, bevor ein fremder Auftrag ein Modell auf diesem Rechner lädt\n", cfg.Resources.Hardware.RAMReserveGiB)
 		fmt.Fprintln(e.out, "  (ein Viertel des Arbeitsspeichers, 2 bis 16 GiB; gilt nicht für vLLM und Server auf anderen Rechnern).")
 	}
+	if open {
+		cfg.Tasks.PrivacyClass = setupPrivacy(e, models)
+	}
 	if err := config.Save(path, cfg); err != nil {
 		return cfg, err
 	}
 	fmt.Fprintf(e.out, "Konfiguration geschrieben: %s\n", path)
 	return config.Load(path)
+}
+
+// setupPrivacy fragt im offenen Netz, wohin eigene Anfragen gehen dürfen
+// (tasks.privacy_class, spec/privacy-classes.md). Ohne Freigabe bleibt es bei
+// trusted, und ohne eigene oder vertraute Geräte beantwortet dann niemand
+// eine Anfrage.
+func setupPrivacy(e *setupEnv, models int) string {
+	fmt.Fprintln(e.out, "\n== Eigene Anfragen")
+	if models == 0 {
+		fmt.Fprintln(e.out, "Ohne eigenes Modell beantworten fremde Knoten im offenen Netz Ihre Anfragen; sie sehen dabei den Inhalt.")
+		fmt.Fprintln(e.out, "Vertrauliches deshalb nicht so stellen; je Anfrage geht das mit dem Header X-SwarmAiNet-Privacy.")
+		if e.yes("Anfragen an fremde Knoten schicken (Freigabeklasse public)?", true) {
+			return "public"
+		}
+		fmt.Fprintln(e.out, "Freigabeklasse bleibt trusted: Anfragen gehen nur an eigene und vertraute Knoten.")
+		return "trusted"
+	}
+	fmt.Fprintln(e.out, "Wohin dürfen Ihre Anfragen gehen?")
+	fmt.Fprintln(e.out, "  1  reduced: auch an fremde Knoten, aber vorher gekürzt und pseudonymisiert von Ihrem eigenen Modell")
+	fmt.Fprintln(e.out, "  2  public: an fremde Knoten im Klartext")
+	fmt.Fprintln(e.out, "  3  trusted: nur an eigene und vertraute Knoten")
+	return []string{"reduced", "public", "trusted"}[e.choose("Auswahl", 3, 1)-1]
 }
 
 // setupModels sucht Inferenz-Server und fragt, welche Modelle der Knoten

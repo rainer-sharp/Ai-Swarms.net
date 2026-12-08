@@ -733,9 +733,19 @@ func noAgentReason(agents []Agent, req Request) error {
 		return privacyError{fmt.Sprintf("%v: freigabeklasse local erlaubt nur modelle dieses knotens, hier ist keins eingerichtet "+
 			"(bekannt: %d agenten anderer knoten)", ErrNoAgent, len(agents))}
 	}
+	// Diese Meldung sieht ein Neuer im offenen Netz ohne eigenes Modell als
+	// Erstes, oft in Open WebUI, wo sich kein Header setzen lässt: Sie nennt
+	// deshalb auch die Einstellung und folgt der Sprache der Anfrage.
+	if English(req.Messages) {
+		return privacyError{fmt.Sprintf("no suitable agent: privacy class %s only allows your own and trusted nodes (private "+
+			"network, membership network, trusted_peers); known agents of foreign nodes: %d. If the content may be "+
+			"public, set tasks.privacy_class: public in the configuration or send the header "+
+			"X-SwarmAiNet-Privacy: public", req.Privacy, len(agents))}
+	}
 	return privacyError{fmt.Sprintf("%v: freigabeklasse %s erlaubt nur eigene und vertraute knoten (privates netz, mitgliedsnetz, "+
-		"trusted_peers), bekannt sind nur %d agenten fremder knoten; darf der inhalt öffentlich sein, "+
-		"die anfrage mit dem header X-SwarmAiNet-Privacy: public senden", ErrNoAgent, req.Privacy, len(agents))}
+		"trusted_peers), bekannte agenten fremder knoten: %d; darf der inhalt öffentlich sein, in der konfiguration "+
+		"tasks.privacy_class: public setzen oder die anfrage mit dem header "+
+		"X-SwarmAiNet-Privacy: public senden", ErrNoAgent, req.Privacy, len(agents))}
 }
 
 // allowed setzt die Freigabeklassen um. Bei reduced kommen auch fremde

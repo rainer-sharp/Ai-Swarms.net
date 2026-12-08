@@ -90,7 +90,7 @@ func newSetupRun(t *testing.T, input string, busy ...int) *setupRun {
 // Fremde, immer; Standardports belegt, Programm kopiert, Dienst eingerichtet.
 func TestSetupOpenProvider(t *testing.T) {
 	srv := fakeOllama(t)
-	r := newSetupRun(t, "1\n\n\nj\n2\n\n\n", 4711, 7711)
+	r := newSetupRun(t, "1\n\n\nj\n2\n\n\n\n", 4711, 7711)
 	r.env.servers = []modelServer{{"ollama", srv.URL + "/v1"}}
 	path := filepath.Join(r.dir, ".swarmainet", "config.yaml")
 	if err := cmdSetup(path, r.env); err != nil {
@@ -111,6 +111,9 @@ func TestSetupOpenProvider(t *testing.T) {
 	}
 	if !n.Provide || !cfg.Resources.AcceptPublicTasks || len(cfg.Resources.Schedule.Windows) != 0 {
 		t.Fatalf("anbieten: provide %v public %v fenster %v", n.Provide, cfg.Resources.AcceptPublicTasks, cfg.Resources.Schedule.Windows)
+	}
+	if cfg.Tasks.PrivacyClass != "reduced" {
+		t.Fatalf("offenes netz mit modell: freigabeklasse %q, erwartet reduced", cfg.Tasks.PrivacyClass)
 	}
 	if r := cfg.Resources.Hardware.RAMReserveGiB; r != 8 {
 		t.Fatalf("ram-reserve %v, erwartet 8 (ein Viertel von 31,3 GiB)", r)
@@ -148,7 +151,7 @@ func TestSetupOpenProvider(t *testing.T) {
 // vorhandenen Knotens, auch wenn er nicht läuft; ohne Modelle wird nichts
 // angeboten, und ohne Zustimmung entsteht weder Kopie noch Dienst.
 func TestSetupSecondInstance(t *testing.T) {
-	r := newSetupRun(t, "1\n\nn\nn\n")
+	r := newSetupRun(t, "1\n\n\nn\nn\n")
 	if _, _, err := createConfig(r.env.defaultPath, true); err != nil {
 		t.Fatal(err)
 	}
@@ -162,6 +165,9 @@ func TestSetupSecondInstance(t *testing.T) {
 	}
 	if cfg.Node.DataDir != filepath.Dir(path) {
 		t.Fatalf("datenverzeichnis %s", cfg.Node.DataDir)
+	}
+	if cfg.Tasks.PrivacyClass != "public" {
+		t.Fatalf("offenes netz ohne modell: freigabeklasse %q, erwartet public", cfg.Tasks.PrivacyClass)
 	}
 	if cfg.Node.Provide || len(cfg.Backends) != 1 || len(cfg.Backends[0].Models) != 0 {
 		t.Fatalf("ohne modelle: provide %v backends %v", cfg.Node.Provide, cfg.Backends)
@@ -302,7 +308,7 @@ func TestTaskScript(t *testing.T) {
 // ein; lehnt die Benutzerkontensteuerung ab, nennt es den Startbefehl.
 func TestSetupWindowsTask(t *testing.T) {
 	for _, fail := range []bool{false, true} {
-		r := newSetupRun(t, "1\n\nn\n\n")
+		r := newSetupRun(t, "1\n\n\nn\n\n")
 		r.env.unitDir, r.env.windowsTask, r.env.user = "", true, `PC\max`
 		var script string
 		r.env.run = func(name string, args ...string) error {
@@ -391,7 +397,7 @@ func lanAddrs() ([]net.Addr, error) {
 // TestSetupRemoteNew: setup schaltet den Fernzugriff ein, legt den ersten
 // Client an und zeigt Endpunkte und Schlüssel einmal (spec/remote-access.md § 9).
 func TestSetupRemoteNew(t *testing.T) {
-	r := newSetupRun(t, "1\n\nj\n7711\n\n\nopen-webui\nn\nn\n\n")
+	r := newSetupRun(t, "1\n\n\nj\n7711\n\n\nopen-webui\nn\nn\n\n")
 	r.env.ifaceAddrs = lanAddrs
 	path := filepath.Join(r.dir, ".swarmainet", "config.yaml")
 	if err := cmdSetup(path, r.env); err != nil {
@@ -480,7 +486,7 @@ func TestSetupRemoteSeveralNetworks(t *testing.T) {
 // TestSetupRemoteTLS: mit TLS legt setup die eigene Zertifizierungsstelle an
 // und nennt Datei, Fingerabdruck und https-Adressen.
 func TestSetupRemoteTLS(t *testing.T) {
-	r := newSetupRun(t, "1\n\nj\n\nj\nhub-client\nn\nn\n\n")
+	r := newSetupRun(t, "1\n\n\nj\n\nj\nhub-client\nn\nn\n\n")
 	r.env.ifaceAddrs = lanAddrs
 	path := filepath.Join(r.dir, ".swarmainet", "config.yaml")
 	if err := cmdSetup(path, r.env); err != nil {
@@ -539,5 +545,26 @@ func TestSetupRemoteTLSLater(t *testing.T) {
 	}
 	if strings.Contains(out, "sk-swarm-") {
 		t.Error("neuer schlüssel angezeigt")
+	}
+}
+
+// TestSetupPrivacyDeclined: Wer im offenen Netz ohne Modell nein sagt,
+// behält trusted; im privaten Netz fragt setup nicht.
+func TestSetupPrivacyDeclined(t *testing.T) {
+	r := newSetupRun(t, "1\n\nn\nn\nn\n")
+	path := filepath.Join(r.dir, "x", "config.yaml")
+	if err := cmdSetup(path, r.env); err != nil {
+		t.Fatalf("%v\n%s", err, r.out)
+	}
+	if c := loadCfg(t, path); c.Tasks.PrivacyClass != "trusted" || !strings.Contains(r.out.String(), "bleibt trusted") {
+		t.Fatalf("freigabeklasse %q:\n%s", c.Tasks.PrivacyClass, r.out)
+	}
+	r = newSetupRun(t, "2\n\nn\nn\n")
+	path = filepath.Join(r.dir, "y", "config.yaml")
+	if err := cmdSetup(path, r.env); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(r.out.String(), "Eigene Anfragen") || loadCfg(t, path).Tasks.PrivacyClass != "trusted" {
+		t.Fatalf("privates netz:\n%s", r.out)
 	}
 }
