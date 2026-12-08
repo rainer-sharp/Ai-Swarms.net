@@ -8,7 +8,7 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ### Added
 
-- **Specification draft: remote access** ([remote access](spec/remote-access.md)): devices, containers and agents in the local network use the OpenAI API of a hub with a key per client instead of running a node each. Off by default, only private addresses, only `/v1`, management stays on localhost, one instance per network type (private, group, public). Not implemented yet.
+- **Remote access to the OpenAI API, stage 1** ([remote access](spec/remote-access.md)): devices, containers and agents in the local network use the OpenAI API of a hub with a key per client instead of running a node each. `remote.enabled` and `remote.listen` (only private addresses, `private:PORT` for all of them, e.g. LAN and Docker bridge); `swarmainet client add|list|revoke` creates keys (shown once, only the hash stored) and revokes them without a restart. Only `/v1` is reachable, the management stays on `node.gateway`; privacy class and parallel requests per client, jobs bound to their client, blocking after 10 failed attempts. A hub belongs to exactly one swarm network: private, group and public run as separate instances. Without TLS for now; `setup` does not ask yet. ([configuration](docs/configuration.md))
 
 ## [0.15.1] – 2026-12-07
 

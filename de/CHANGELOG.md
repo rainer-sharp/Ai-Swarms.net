@@ -8,7 +8,7 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ### Hinzugefügt
 
-- **Spezifikationsentwurf Fernzugriff** ([Fernzugriff](../spec/de/remote-access.md)): Geräte, Container und Agenten im lokalen Netz nutzen die OpenAI-API eines Hubs mit einem Schlüssel je Client, statt jeweils einen Knoten zu betreiben. Standardmäßig aus, nur private Adressen, nur `/v1`, Verwaltung bleibt auf localhost, eine Instanz je Netzart (privat, Gruppe, öffentlich). Noch nicht umgesetzt.
+- **Fernzugriff auf die OpenAI-API, Stufe 1** ([Fernzugriff](../spec/de/remote-access.md)): Geräte, Container und Agenten im lokalen Netz nutzen die OpenAI-API eines Hubs mit einem Schlüssel je Client, statt jeweils einen Knoten zu betreiben. `remote.enabled` und `remote.listen` (nur private Adressen, `private:PORT` für alle, etwa LAN und Docker-Brücke); `swarmainet client add|list|revoke` legt Schlüssel an (einmal angezeigt, nur der Hash gespeichert) und widerruft sie ohne Neustart. Erreichbar ist nur `/v1`, die Verwaltung bleibt auf `node.gateway`; Freigabeklasse und parallele Anfragen je Client, Aufträge an ihren Client gebunden, Sperre nach 10 Fehlversuchen. Ein Hub gehört zu genau einem Schwarmnetz: privat, Gruppe und öffentlich laufen als getrennte Instanzen. Vorerst ohne TLS; `setup` fragt noch nicht. ([Konfiguration](../docs/de/configuration.md))
 
 ## [0.15.1] – 2026-12-07
 

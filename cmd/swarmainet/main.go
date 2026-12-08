@@ -14,6 +14,7 @@
 //	swarmainet join      Netz aus einer Einladung beitreten
 //	swarmainet network   Mitgliedsnetz anlegen
 //	swarmainet member    Zertifikate eines Mitgliedsnetzes verwalten
+//	swarmainet client    Clients des Fernzugriffs verwalten
 //	swarmainet tracker   HTTPS-Adressbriefkasten betreiben
 //	swarmainet bench     Benchmark ausführen und auswerten
 //	swarmainet version   Version anzeigen
@@ -77,6 +78,10 @@ Befehle:
               list -net ID
               -root-key DATEI  Wurzelschlüssel, etwa vom Wechseldatenträger
               -dir VERZ.       statt node.data_dir
+  client    Clients des Fernzugriffs aus dem lokalen Netz (spec/remote-access.md):
+              add [-privacy KLASSE] [-parallel N] [-qr] NAME   Schlüssel anlegen, einmal angezeigt
+              list                                            Clients und Nutzung
+              revoke NAME                                     Schlüssel widerrufen
   tracker   Adressbriefkasten für Knoten betreiben (spec/p2p-layer.md § 2.3)
               -listen ADR      Standard 127.0.0.1:7720 (hinter einem TLS-Reverse-Proxy)
               -tls-cert DATEI, -tls-key DATEI   selbst per HTTPS lauschen
@@ -117,6 +122,13 @@ func main() {
 		os.Exit(2)
 	}
 	cmd := os.Args[1]
+	if cmd == "client" { // eigene Unterbefehle und Optionen
+		if err := cmdClient(os.Args[2:], *cfgPath, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "fehler:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	if cmd == "network" || cmd == "member" { // eigene Unterbefehle und Optionen
 		run := cmdNetwork
 		if cmd == "member" {
@@ -218,7 +230,13 @@ func cmdRun(path string) error {
 	n.ProbeBackends(ctx)
 
 	var _ gateway.JobBackend = n // asynchrone Aufträge (/v1/jobs)
-	srv := &http.Server{Addr: cfg.Node.Gateway, Handler: gateway.Handler(n), ReadHeaderTimeout: 10 * time.Second}
+	// Fernzugriff aus dem lokalen Netz, falls eingeschaltet; die Verwaltung
+	// bleibt auf node.gateway (spec/remote-access.md).
+	backend, err := startRemote(ctx, cfg, n)
+	if err != nil {
+		return err
+	}
+	srv := &http.Server{Addr: cfg.Node.Gateway, Handler: gateway.Handler(backend), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

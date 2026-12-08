@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	ma "github.com/multiformats/go-multiaddr"
@@ -29,6 +30,60 @@ type Config struct {
 	Tasks       Tasks       `yaml:"tasks"`
 	Cooperation Cooperation `yaml:"cooperation"`
 	Credit      Credit      `yaml:"credit"`
+	Remote      Remote      `yaml:"remote"`
+}
+
+// Remote: Fernzugriff auf die OpenAI-API aus dem lokalen Netz, mit Schlüssel
+// je Client (spec/remote-access.md). Die Verwaltung bleibt auf localhost.
+type Remote struct {
+	Enabled bool `yaml:"enabled"`
+	// Listen: IP-Literale privater Adressen mit Port oder private:PORT für
+	// alle privaten Adressen aller Schnittstellen (§ 3).
+	Listen []string `yaml:"listen"`
+}
+
+// RemoteAddr ist ein geprüfter Eintrag aus remote.listen: entweder eine
+// feste Adresse oder (AllPrivate) alle privaten Adressen mit Port.
+type RemoteAddr struct {
+	IP         net.IP
+	Port       int
+	AllPrivate bool
+}
+
+// PrivateIP: Adressen des lokalen Netzes nach spec/remote-access.md § 3.2 –
+// RFC 1918 und IPv6-ULA; kein Loopback, link-lokal, CGNAT oder öffentlich.
+func PrivateIP(ip net.IP) bool {
+	if ip == nil || ip.IsLoopback() || ip.IsUnspecified() || ip.IsLinkLocalUnicast() {
+		return false
+	}
+	return ip.IsPrivate() // 10/8, 172.16/12, 192.168/16, fc00::/7
+}
+
+// ParseRemoteListen prüft einen Eintrag aus remote.listen.
+func ParseRemoteListen(s string) (RemoteAddr, error) {
+	if p, ok := strings.CutPrefix(s, "private:"); ok {
+		port, err := strconv.Atoi(p)
+		if err != nil || port < 1 || port > 65535 {
+			return RemoteAddr{}, fmt.Errorf("remote.listen %q: port ungültig", s)
+		}
+		return RemoteAddr{Port: port, AllPrivate: true}, nil
+	}
+	host, p, err := net.SplitHostPort(s)
+	if err != nil {
+		return RemoteAddr{}, fmt.Errorf("remote.listen %q: erwartet IP:PORT oder private:PORT", s)
+	}
+	port, err := strconv.Atoi(p)
+	if err != nil || port < 1 || port > 65535 {
+		return RemoteAddr{}, fmt.Errorf("remote.listen %q: port ungültig", s)
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return RemoteAddr{}, fmt.Errorf("remote.listen %q: nur IP-Adressen, keine Namen", s)
+	}
+	if !PrivateIP(ip) {
+		return RemoteAddr{}, fmt.Errorf("remote.listen %q: nur private Adressen des lokalen Netzes (10/8, 172.16/12, 192.168/16, fc00::/7)", s)
+	}
+	return RemoteAddr{IP: ip, Port: port}, nil
 }
 
 // Credit: gegenseitiger Kredit (spec/credit.md). Fremde Peers bekommen
@@ -643,6 +698,9 @@ func (c Config) Validate() error {
 	if cr := c.Credit; cr.HalfLifeD < 0 || cr.NewcomerUnits < 0 || cr.Growth < 0 || cr.MaxUnits < 0 {
 		return fmt.Errorf("credit: keine negativen werte (half_life_d 0: kein verblassen)")
 	}
+	if err := c.validateRemote(); err != nil {
+		return err
+	}
 	if u := c.Credit.UnchokeShare; u < 0 || u > 1 {
 		return fmt.Errorf("credit.unchoke_share %v: erlaubt ist 0 bis 1 (0: kein unchoking)", u)
 	}
@@ -658,6 +716,30 @@ func (c Config) Validate() error {
 		}
 		if tg.CascadeError < 0 || tg.CascadeError >= 1 {
 			return fmt.Errorf("cooperation.targets.%s.cascade_error %v: erlaubt ist 0 bis unter 1", cat, tg.CascadeError)
+		}
+	}
+	return nil
+}
+
+// validateRemote: spec/remote-access.md § 2 und § 3.
+func (c Config) validateRemote() error {
+	if !c.Remote.Enabled {
+		return nil
+	}
+	if len(c.Remote.Listen) == 0 {
+		return fmt.Errorf("remote.enabled ohne remote.listen")
+	}
+	if len(c.Node.Networks) > 0 {
+		return fmt.Errorf("remote.enabled: ein Hub gehört zu genau einem Schwarmnetz; node.networks muss leer sein (privat, Gruppe und öffentlich als getrennte Instanzen, spec/remote-access.md § 2)")
+	}
+	_, gwPort, _ := net.SplitHostPort(c.Node.Gateway)
+	for _, s := range c.Remote.Listen {
+		a, err := ParseRemoteListen(s)
+		if err != nil {
+			return err
+		}
+		if strconv.Itoa(a.Port) == gwPort {
+			return fmt.Errorf("remote.listen %q: port der verwaltungsadresse (node.gateway)", s)
 		}
 	}
 	return nil

@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/remote-access.md)
 
-Status: **draft**, not implemented. Lets devices, containers and agents in the local network use a node's OpenAI API without running a node of their own, with a key per client. The management of the node stays on localhost.
+Status: **draft**, stage 1 implemented (§ 11: remote address, keys, rights, `swarmainet client`). Lets devices, containers and agents in the local network use a node's OpenAI API without running a node of their own, with a key per client. The management of the node stays on localhost.
 
 Until now the gateway listens only on `127.0.0.1:7711`: only applications on the same computer can use the swarm. With many devices, agents in different containers and further projects, a node per client cannot be maintained, all the less with separate private, group and public networks. Instead, one node per network type serves as a **hub** for all clients in the local network.
 
@@ -57,9 +57,9 @@ remote:
 ## 4. Clients and keys
 
 1. A key has the form `sk-swarm-` followed by 32 random bytes in base64url (43 characters). The prefix `sk-` lets clients that check the format of OpenAI keys accept it.
-2. The hub stores per client: name, SHA-256 hash of the key, privacy class (§ 5), `max_parallel`, creation time, time of last use. File `clients.json` in the data directory, readable only by the owner. The key itself MUST NOT be stored and is shown once when it is created.
+2. The hub stores per client: name, SHA-256 hash of the key, privacy class (§ 5), `max_parallel`, creation time. File `clients.json` in the data directory, readable only by the owner; only `swarmainet client` writes it, the running node only reads it. Use (requests, last use) is shown in the status (§ 7.4). The key itself MUST NOT be stored and is shown once when it is created.
 3. Names MUST be unique per hub (`[a-z0-9-]{1,32}`).
-4. The hub MUST take over changes of `clients.json` without a restart, at the latest after 5 s; a revoked key MUST be refused from then on, including requests that arrive while it is running.
+4. The hub MUST take over changes of `clients.json` without a restart, at the latest after 5 s (implemented: checked at most once per second, on the next request); a revoked key MUST be refused from then on, including requests that arrive while it is running.
 5. Commands, run on the hub:
 
 ```sh
@@ -126,7 +126,7 @@ On Windows, the firewall rule of the scheduled task also covers the remote addre
 
 ## 11. Implementation in stages
 
-1. **Remote address and keys:** `remote.*`, `clients.json`, `swarmainet client`, authentication, rights, endpoint filter, failed-attempt blocking, status; tests for every rule.
+1. ✅ **Remote address and keys:** `remote.*`, `clients.json`, `swarmainet client`, authentication, rights, endpoint filter, failed-attempt blocking, status; tests for every rule.
 2. **Setup and documentation:** question in `setup`, firewall rule on Windows, documentation of usage and configuration.
 3. **TLS** (§ 8.2).
 

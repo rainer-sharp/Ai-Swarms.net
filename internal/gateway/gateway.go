@@ -52,7 +52,15 @@ var indexHTML []byte
 
 const modelPrefix = "swarmainet"
 
-func Handler(b Backend) http.Handler {
+// Handler: Verwaltungsadresse, nur von localhost (node.gateway).
+func Handler(b Backend) http.Handler { return localOnly(newMux(b)) }
+
+// APIHandler: dieselben Endpunkte ohne die localhost-Prüfung, nur für den
+// Fernzugriff (internal/remote), der Schlüssel und erlaubte Pfade prüft
+// (spec/remote-access.md § 6).
+func APIHandler(b Backend) http.Handler { return newMux(b) }
+
+func newMux(b Backend) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -139,7 +147,7 @@ func Handler(b Backend) http.Handler {
 	})
 	mux.HandleFunc("GET /api/profile", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, b.ProfileJSON()) })
 	mux.HandleFunc("GET /api/credit", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, http.StatusOK, b.CreditJSON()) })
-	return localOnly(mux)
+	return mux
 }
 
 // localOnly weist Anfragen ab, die nicht von localhost kommen oder einen

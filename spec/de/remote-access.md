@@ -2,7 +2,7 @@
 
 [English](../remote-access.md) · **Deutsch**
 
-Status: **Entwurf**, nicht umgesetzt. Lässt Geräte, Container und Agenten im lokalen Netz die OpenAI-API eines Knotens nutzen, ohne einen eigenen Knoten zu betreiben, mit einem Schlüssel je Client. Die Verwaltung des Knotens bleibt auf localhost.
+Status: **Entwurf**, Stufe 1 umgesetzt (§ 11: Fernadresse, Schlüssel, Rechte, `swarmainet client`). Lässt Geräte, Container und Agenten im lokalen Netz die OpenAI-API eines Knotens nutzen, ohne einen eigenen Knoten zu betreiben, mit einem Schlüssel je Client. Die Verwaltung des Knotens bleibt auf localhost.
 
 Bisher lauscht das Gateway nur auf `127.0.0.1:7711`: Nur Anwendungen auf demselben Rechner können den Schwarm nutzen. Bei vielen Geräten, Agenten in verschiedenen Containern und weiteren Projekten ist ein Knoten je Client nicht wartbar, erst recht nicht mit getrennten privaten, Gruppen- und öffentlichen Netzen. Stattdessen dient ein Knoten je Netzart als **Hub** für alle Clients im lokalen Netz.
 
@@ -57,9 +57,9 @@ remote:
 ## 4. Clients und Schlüssel
 
 1. Ein Schlüssel hat die Form `sk-swarm-` gefolgt von 32 Zufallsbytes in base64url (43 Zeichen). Das Präfix `sk-` lässt Clients, die das Format von OpenAI-Schlüsseln prüfen, ihn annehmen.
-2. Der Hub speichert je Client: Name, SHA-256-Hash des Schlüssels, Freigabeklasse (§ 5), `max_parallel`, Anlagezeit, Zeit der letzten Nutzung. Datei `clients.json` im Datenverzeichnis, nur für den Besitzer lesbar. Der Schlüssel selbst DARF NICHT gespeichert werden und wird beim Anlegen einmal angezeigt.
+2. Der Hub speichert je Client: Name, SHA-256-Hash des Schlüssels, Freigabeklasse (§ 5), `max_parallel`, Anlagezeit. Datei `clients.json` im Datenverzeichnis, nur für den Besitzer lesbar; nur `swarmainet client` schreibt sie, der laufende Knoten liest sie nur. Die Nutzung (Anfragen, letzte Nutzung) zeigt der Status (§ 7.4). Der Schlüssel selbst DARF NICHT gespeichert werden und wird beim Anlegen einmal angezeigt.
 3. Namen MÜSSEN je Hub eindeutig sein (`[a-z0-9-]{1,32}`).
-4. Der Hub MUSS Änderungen an `clients.json` ohne Neustart übernehmen, spätestens nach 5 s; ein widerrufener Schlüssel MUSS ab dann abgelehnt werden, auch für Anfragen, die währenddessen eintreffen.
+4. Der Hub MUSS Änderungen an `clients.json` ohne Neustart übernehmen, spätestens nach 5 s (umgesetzt: höchstens einmal je Sekunde geprüft, bei der nächsten Anfrage); ein widerrufener Schlüssel MUSS ab dann abgelehnt werden, auch für Anfragen, die währenddessen eintreffen.
 5. Befehle, auf dem Hub ausgeführt:
 
 ```sh
@@ -126,7 +126,7 @@ Unter Windows deckt die Firewall-Regel der geplanten Aufgabe auch die Fernadress
 
 ## 11. Umsetzung in Stufen
 
-1. **Fernadresse und Schlüssel:** `remote.*`, `clients.json`, `swarmainet client`, Authentifizierung, Rechte, Filter der Endpunkte, Sperre nach Fehlversuchen, Status; Tests für jede Regel.
+1. ✅ **Fernadresse und Schlüssel:** `remote.*`, `clients.json`, `swarmainet client`, Authentifizierung, Rechte, Filter der Endpunkte, Sperre nach Fehlversuchen, Status; Tests für jede Regel.
 2. **Einrichtung und Doku:** Frage in `setup`, Firewall-Regel unter Windows, Doku von Nutzung und Konfiguration.
 3. **TLS** (§ 8.2).
 

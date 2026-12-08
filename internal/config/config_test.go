@@ -365,3 +365,38 @@ func TestCreditDefaults(t *testing.T) {
 		t.Fatalf("unchoke_share 1.5 nicht abgelehnt: %v", err)
 	}
 }
+
+// TestRemoteValidation: Fernzugriff standardmäßig aus, nur private Adressen,
+// nicht der Port der Verwaltung, nur ein Schwarmnetz (spec/remote-access.md § 2, § 3).
+func TestRemoteValidation(t *testing.T) {
+	if c := Default(); c.Remote.Enabled {
+		t.Fatal("fernzugriff standardmäßig an")
+	}
+	check := func(listen []string, networks bool) error {
+		c := Default()
+		c.Remote = Remote{Enabled: true, Listen: listen}
+		if networks {
+			c.Node.Networks = []Network{{NetworkID: "zweites", Listen: []string{"/ip4/0.0.0.0/tcp/4712"}}}
+		}
+		return c.Validate()
+	}
+	for _, ok := range [][]string{{"private:7712"}, {"192.168.1.20:7712"}, {"172.17.0.1:7712", "10.0.0.5:7799"}, {"[fd00::5]:7712"}} {
+		if err := check(ok, false); err != nil {
+			t.Errorf("%v abgelehnt: %v", ok, err)
+		}
+	}
+	for _, bad := range [][]string{{}, {"0.0.0.0:7712"}, {"[::]:7712"}, {"127.0.0.1:7712"}, {"203.0.113.5:7712"}, {"100.64.1.2:7712"},
+		{"169.254.1.1:7712"}, {"[fe80::1]:7712"}, {"[2001:db8::1]:7712"}, {"hub.local:7712"}, {"192.168.1.20"}, {"private:0"}, {"192.168.1.20:7711"}, {"private:7711"}} {
+		if err := check(bad, false); err == nil {
+			t.Errorf("%v angenommen", bad)
+		}
+	}
+	if err := check([]string{"private:7712"}, true); err == nil || !strings.Contains(err.Error(), "genau einem Schwarmnetz") {
+		t.Fatalf("mehrere schwarmnetze angenommen: %v", err)
+	}
+	c := Default()
+	c.Remote.Listen = []string{"0.0.0.0:7712"} // aus: wird nicht geprüft
+	if err := c.Validate(); err != nil {
+		t.Fatalf("ausgeschaltet geprüft: %v", err)
+	}
+}

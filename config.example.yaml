@@ -140,3 +140,10 @@ credit:
   max_units: 2000                   # höchste Kreditgrenze
   unchoke_share: 0.1                # Anteil der Slot-Zeit für Fremde und Peers jenseits ihrer Grenze (0: keine Arbeit für sie)
   members: false                    # auch Mitglieder eines Mitgliedsnetzes begrenzen
+
+# Fernzugriff auf die OpenAI-API aus dem lokalen Netz (spec/remote-access.md).
+# Nur /v1, nur mit Schlüssel je Client: swarmainet client add NAME. Die
+# Verwaltung bleibt auf node.gateway. Nur mit einem Schwarmnetz (node.networks leer).
+remote:
+  enabled: false
+  listen: [private:7712]            # alle privaten Adressen (LAN, Docker-Brücke) oder z. B. [192.168.1.20:7712]
