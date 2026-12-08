@@ -300,7 +300,7 @@ No personal data in public tasks. Confidential computing (TEE) remains a later o
 
 **Protecting your own node:**
 
-- Gateway, inference backend and management listen on `localhost` only.
+- Management (status, pause, stop, credit, web UI) and the inference backend listen on `localhost` only. The OpenAI API of the gateway can additionally be reached from the local network if remote access is switched on, only with a key per client and only on private addresses ([remote access](../spec/remote-access.md)).
 - No shell, file, browser or network rights for foreign tasks.
 - Foreign code, which the node only runs for its own measurements (code canaries, code checks), runs in a sandbox without network and file access: today `bwrap` on Linux; a WebAssembly sandbox for other platforms is postponed (phase 4, [sandbox](../spec/sandbox.md)).
 - Size, rate, time and bandwidth limits per peer; replay protection via nonces and expiry times.

@@ -13,9 +13,9 @@
   <img alt="Linux, macOS, Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey">
 </p>
 
-**Local language models form a team.** AI-Swarms.net connects the computers on which you run models – with Ollama, llama.cpp, vLLM or LM Studio – into a swarm. For each request it assembles a team: one model drafts, a model from a different family reviews, and revisions happen only if flaws are found. Your applications talk to the swarm as if it were a single OpenAI endpoint – no cloud, no central server.
+**Local language models form a team – across computers, sites and people.** AI-Swarms.net connects the computers on which you run models – with Ollama, llama.cpp, vLLM or LM Studio – into a swarm: your devices at home and in the office, the machines of a club or team, or anyone in the open network. One node per site or member is enough: further computers join as model servers, and devices, containers and agents use the node with a key of their own. The nodes find each other over the internet, also behind NAT and without open ports. For each request your node assembles a team from the models of all nodes: one model drafts, a model from a different family reviews, and revisions happen only if flaws are found. Your applications talk to the swarm as if it were a single OpenAI endpoint – no cloud, no central server.
 
-<p align="center"><img src="docs/overview.svg" width="860" alt="Applications use one OpenAI endpoint; the node forms a team of models on several computers"></p>
+<p align="center"><img src="docs/overview.svg" width="900" alt="Applications use one OpenAI endpoint; nodes at several sites and of a group form a team of models, peer to peer"></p>
 
 **Try it** on a computer with a model server such as Ollama, on Linux or macOS – one command installs the latest release and sets up a node in a short dialogue; it finds your models on its own:
 

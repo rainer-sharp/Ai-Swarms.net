@@ -9,16 +9,16 @@
   <text x="576" y="118" font-size="13" font-weight="bold" fill="#1f2328" text-anchor="end">Eigener AI-Swarms.net-Knoten</text>
   <rect x="34" y="130" width="174" height="82" rx="8" fill="#ffffff" stroke="#b8bcc2" stroke-width="1.2"/>
   <text x="46" y="152" font-size="14" font-weight="bold" fill="#1f2328" text-anchor="start">Gateway</text>
-  <text x="46" y="171" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">OpenAI-API, nur localhost</text>
-  <text x="46" y="188" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">Web-Oberfläche, Status</text>
+  <text x="46" y="171" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">OpenAI-API (auch LAN)</text>
+  <text x="46" y="188" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">Verwaltung nur lokal</text>
   <rect x="218" y="130" width="174" height="82" rx="8" fill="#ffffff" stroke="#b8bcc2" stroke-width="1.2"/>
   <text x="230" y="152" font-size="14" font-weight="bold" fill="#1f2328" text-anchor="start">Auswahl</text>
   <text x="230" y="171" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">Regeln, Lastverteilung</text>
-  <text x="230" y="188" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">Bandit, PI-Regler (Phase 3)</text>
+  <text x="230" y="188" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">Bandit, PI-Regler</text>
   <rect x="402" y="130" width="174" height="82" rx="8" fill="#ffffff" stroke="#b8bcc2" stroke-width="1.2"/>
   <text x="414" y="152" font-size="14" font-weight="bold" fill="#1f2328" text-anchor="start">Vertrauen</text>
   <text x="414" y="171" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">Quittungen, Zertifikate</text>
-  <text x="414" y="188" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">Kredit (Phase 4)</text>
+  <text x="414" y="188" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">Kredit, Boni</text>
   <rect x="34" y="226" width="174" height="82" rx="8" fill="#ffffff" stroke="#b8bcc2" stroke-width="1.2"/>
   <text x="46" y="248" font-size="14" font-weight="bold" fill="#1f2328" text-anchor="start">Ressourcen (REM)</text>
   <text x="46" y="267" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">Zeit, Last, PV</text>

@@ -13,9 +13,9 @@
   <img alt="Linux, macOS, Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey">
 </p>
 
-**Lokale Sprachmodelle bilden ein Team.** AI-Swarms.net verbindet die Rechner, auf denen Sie Modelle betreiben – mit Ollama, llama.cpp, vLLM oder LM Studio –, zu einem Schwarm. Für jede Anfrage stellt er ein Team zusammen: Ein Modell entwirft, ein Modell einer anderen Familie prüft, und nur bei Mängeln wird nachgebessert. Ihre Anwendungen sprechen mit dem Schwarm wie mit einem einzelnen OpenAI-Endpunkt – ohne Cloud, ohne zentralen Server.
+**Lokale Sprachmodelle bilden ein Team – über Rechner, Standorte und Menschen hinweg.** AI-Swarms.net verbindet die Rechner, auf denen Sie Modelle betreiben – mit Ollama, llama.cpp, vLLM oder LM Studio –, zu einem Schwarm: Ihre Geräte zuhause und im Büro, die Rechner eines Vereins oder Teams oder alle im offenen Netz. Ein Knoten je Standort oder Mitglied genügt: Weitere Rechner kommen als Modellserver dazu, und Geräte, Container und Agenten nutzen den Knoten mit einem eigenen Schlüssel. Die Knoten finden sich über das Internet, auch hinter NAT und ohne offene Ports. Für jede Anfrage stellt Ihr Knoten ein Team aus den Modellen aller Knoten zusammen: Ein Modell entwirft, ein Modell einer anderen Familie prüft, und nur bei Mängeln wird nachgebessert. Ihre Anwendungen sprechen mit dem Schwarm wie mit einem einzelnen OpenAI-Endpunkt – ohne Cloud, ohne zentralen Server.
 
-<p align="center"><img src="../docs/de/overview.svg" width="860" alt="Anwendungen nutzen einen OpenAI-Endpunkt; der Knoten bildet ein Team aus Modellen auf mehreren Rechnern"></p>
+<p align="center"><img src="../docs/de/overview.svg" width="900" alt="Anwendungen nutzen einen OpenAI-Endpunkt; Knoten an mehreren Standorten und einer Gruppe bilden ein Team aus Modellen, Peer-to-Peer"></p>
 
 **Ausprobieren** auf einem Rechner mit einem Modellserver wie Ollama, unter Linux oder macOS – ein Befehl installiert das neueste Release und richtet in einem kurzen Dialog einen Knoten ein; Ihre Modelle findet er selbst:
 

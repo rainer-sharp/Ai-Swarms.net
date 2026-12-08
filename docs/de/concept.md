@@ -300,7 +300,7 @@ Keine personenbezogenen Daten in öffentliche Aufträge. Confidential Computing 
 
 **Schutz des eigenen Knotens:**
 
-- Gateway, Inferenz-Backend und Verwaltung lauschen nur auf `localhost`.
+- Verwaltung (Status, Pause, Stopp, Kredit, Weboberfläche) und Inferenz-Backend lauschen nur auf `localhost`. Die OpenAI-API des Gateways ist zusätzlich aus dem lokalen Netz erreichbar, wenn der Fernzugriff eingeschaltet ist, nur mit Schlüssel je Client und nur auf privaten Adressen ([Fernzugriff](../../spec/de/remote-access.md)).
 - Keine Shell-, Datei-, Browser- oder Netzwerkrechte für fremde Aufträge.
 - Fremder Code, den der Knoten nur für eigene Messungen ausführt (Code-Kanarien, Code-Prüfungen), läuft in einer Sandbox ohne Netz- und Dateizugriff: heute `bwrap` unter Linux; eine WebAssembly-Sandbox für andere Plattformen ist zurückgestellt (Phase 4, [Sandbox](../../spec/de/sandbox.md)).
 - Größen-, Raten-, Zeit- und Bandbreitenlimits pro Peer; Replay-Schutz über Nonces und Ablaufzeiten.
