@@ -6,6 +6,7 @@ package main
 import (
 	"fmt"
 	"net"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +20,8 @@ type remoteSetup struct {
 	urls   []string
 	client string
 	key    string // leer: kein neuer Schlüssel
+	caFile string // bei TLS auto: an Clients weitergeben
+	caSHA  string
 }
 
 // setupRemote fragt nach dem Fernzugriff aus dem lokalen Netz
@@ -32,7 +35,7 @@ func setupRemote(e *setupEnv, path string, cfg *config.Config) (*remoteSetup, er
 			return nil, err
 		}
 		fmt.Fprintln(e.out, "Fernzugriff aus dem lokalen Netz ist eingeschaltet; Clients verwalten mit `swarmainet client`.")
-		return &remoteSetup{urls: urlsFor(addrs)}, nil
+		return &remoteSetup{urls: urlsFor(addrs, cfg.Remote.TLSMode() != "off")}, nil
 	}
 	if len(cfg.Node.Networks) > 0 {
 		fmt.Fprintln(e.out, "Fernzugriff gibt es nur für Instanzen mit genau einem Schwarmnetz; diese hat mehrere.")
@@ -70,13 +73,28 @@ func setupRemote(e *setupEnv, path string, cfg *config.Config) (*remoteSetup, er
 		fmt.Fprintln(e.out, "  Bitte einen freien Port eingeben, nicht den der Verwaltung oder des Netzes.")
 	}
 	listen := []string{"private:" + strconv.Itoa(port)}
-
-	if err := config.UpdateSection(path, "remote", map[string]any{"enabled": true, "listen": listen}); err != nil {
+	fmt.Fprintln(e.out, "Verschlüsseln schützt Anfragen und Schlüssel im lokalen Netz; jeder Client muss dann")
+	fmt.Fprintln(e.out, "einmal einer Datei dieses Hubs vertrauen (eigene Zertifizierungsstelle).")
+	mode := "off"
+	if e.yes("Verbindungen mit TLS verschlüsseln?", false) {
+		mode = "auto"
+	}
+	if err := config.UpdateSection(path, "remote", map[string]any{"enabled": true, "listen": listen, "tls": mode}); err != nil {
 		return nil, err
 	}
-	cfg.Remote = config.Remote{Enabled: true, Listen: listen}
+	cfg.Remote = config.Remote{Enabled: true, Listen: listen, TLS: mode}
 
 	res := &remoteSetup{}
+	if mode == "auto" {
+		host, _ := os.Hostname()
+		t, err := remote.NewTLS(cfg.Remote, cfg.Node.DataDir, host)
+		if err != nil {
+			return nil, err
+		}
+		info := t.Info()
+		res.caFile, _ = info["ca_file"].(string)
+		res.caSHA, _ = info["ca_sha256"].(string)
+	}
 	for {
 		name := e.ask("Name des ersten Clients (z. B. open-webui, laptop)", "standard")
 		key, err := remote.AddClient(cfg.Node.DataDir, name, "", 0, time.Now())
@@ -90,14 +108,18 @@ func setupRemote(e *setupEnv, path string, cfg *config.Config) (*remoteSetup, er
 	if err != nil {
 		return nil, err
 	}
-	res.urls = urlsFor(addrs)
+	res.urls = urlsFor(addrs, mode != "off")
 	return res, nil
 }
 
-func urlsFor(addrs []string) []string {
+func urlsFor(addrs []string, https bool) []string {
+	scheme := "http://"
+	if https {
+		scheme = "https://"
+	}
 	var out []string
 	for _, a := range addrs {
-		out = append(out, "http://"+a+"/v1")
+		out = append(out, scheme+a+"/v1")
 	}
 	return out
 }
@@ -115,6 +137,13 @@ func showRemote(e *setupEnv, r *remoteSetup, exe, path string) {
 		}
 	}
 	fmt.Fprintf(e.out, "Weitere Clients: %s\n", e.cmdLine(exe, "client", "add", "-config", path, "NAME"))
-	fmt.Fprintln(e.out, "Hinweis: ohne TLS gehen Anfragen, Antworten und Schlüssel im Klartext durch das lokale Netz;")
-	fmt.Fprintln(e.out, "         in Netzen, die andere mitnutzen (Gast-WLAN, Büro), den Fernzugriff aus lassen.")
+	if r.caFile != "" {
+		fmt.Fprintf(e.out, "TLS: Clients vertrauen einmal der Zertifizierungsstelle dieses Hubs:\n  %s\n  SHA-256 %s\n", r.caFile, r.caSHA)
+		fmt.Fprintln(e.out, "  Sie darf nur private Adressen und diesen Rechner beglaubigen (docs/usage.md, Fernzugriff).")
+		return
+	}
+	if strings.HasPrefix(strings.Join(r.urls, ""), "http://") {
+		fmt.Fprintln(e.out, "Hinweis: ohne TLS gehen Anfragen, Antworten und Schlüssel im Klartext durch das lokale Netz;")
+		fmt.Fprintln(e.out, "         in Netzen, die andere mitnutzen (Gast-WLAN, Büro), den Fernzugriff aus lassen.")
+	}
 }

@@ -105,7 +105,19 @@ A client's privacy class is the most open one it may use; without the header `X-
 
 **Firewall:** on Windows, the rule that `setup` creates covers the remote address (private and domain networks). On Linux with `ufw`, for example `sudo ufw allow from 192.168.0.0/16 to any port 7712 proto tcp` and, for containers, `sudo ufw allow in on docker0 to any port 7712 proto tcp`.
 
-**Security:** without TLS, requests, answers and keys cross the local network in the clear; in networks that others share (guest WLAN, office), keep remote access off. Give every application its own key and revoke it if it gets known. Access from outside the local network (internet, VPN) is not supported.
+**Encryption (optional):** without TLS, requests, answers and keys cross the local network in the clear. `setup` offers TLS (`remote.tls: auto`): the hub creates a certificate authority of its own, `remote-ca.pem` in its data directory, and serves only HTTPS. Clients trust this file once:
+
+| Client | Trusting `remote-ca.pem` |
+|---|---|
+| curl | `curl --cacert remote-ca.pem https://192.168.1.20:7712/v1/models -H "Authorization: Bearer sk-swarm-…"` |
+| Python `openai` | `OpenAI(base_url="https://192.168.1.20:7712/v1", api_key="sk-swarm-…", http_client=httpx.Client(verify="remote-ca.pem"))` |
+| Linux (system-wide, e.g. for Open WebUI on the host) | `sudo cp remote-ca.pem /usr/local/share/ca-certificates/ai-swarms-hub.crt && sudo update-ca-certificates` |
+| Docker container | mount the file to `/usr/local/share/ca-certificates/ai-swarms-hub.crt` and run `update-ca-certificates` in the container, or build it into the image |
+| Windows (current user) | `Import-Certificate -FilePath remote-ca.pem -CertStoreLocation Cert:\CurrentUser\Root` |
+
+Compare the SHA-256 fingerprint that `setup` and `swarmainet status` show (`remote.tls.ca_sha256`) with that of the copied file. The certificate authority can only certify private addresses and the hub's name, never names on the internet; its key `remote-ca.key` never leaves the hub. Instead of `auto`, `remote.tls: files` with `tls_cert` and `tls_key` uses a certificate of your own; renewed files are picked up within a minute.
+
+**Security:** in networks that others share (guest WLAN, office), use TLS or keep remote access off. Give every application its own key and revoke it if it gets known. Access from outside the local network (internet, VPN) is not supported.
 
 ## Coding agents and tools
 

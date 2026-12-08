@@ -40,6 +40,19 @@ type Remote struct {
 	// Listen: IP-Literale privater Adressen mit Port oder private:PORT für
 	// alle privaten Adressen aller Schnittstellen (§ 3).
 	Listen []string `yaml:"listen"`
+	// TLS (§ 8): off (Standard, HTTP), auto (eigene Zertifizierungsstelle im
+	// Datenverzeichnis) oder files (TLSCert und TLSKey im PEM-Format).
+	TLS     string `yaml:"tls,omitempty"`
+	TLSCert string `yaml:"tls_cert,omitempty"`
+	TLSKey  string `yaml:"tls_key,omitempty"`
+}
+
+// TLSMode: die Betriebsart von remote.tls; leer heißt off.
+func (r Remote) TLSMode() string {
+	if r.TLS == "" {
+		return "off"
+	}
+	return r.TLS
 }
 
 // RemoteAddr ist ein geprüfter Eintrag aus remote.listen: entweder eine
@@ -579,6 +592,7 @@ func Load(path string) (Config, error) {
 	}
 	c.Node.DataDir = expandHome(c.Node.DataDir)
 	c.Node.NetworkKeyFile = expandHome(c.Node.NetworkKeyFile)
+	c.Remote.TLSCert, c.Remote.TLSKey = expandHome(c.Remote.TLSCert), expandHome(c.Remote.TLSKey)
 	return c, c.Validate()
 }
 
@@ -731,6 +745,18 @@ func (c Config) validateRemote() error {
 	}
 	if len(c.Node.Networks) > 0 {
 		return fmt.Errorf("remote.enabled: ein Hub gehört zu genau einem Schwarmnetz; node.networks muss leer sein (privat, Gruppe und öffentlich als getrennte Instanzen, spec/remote-access.md § 2)")
+	}
+	switch c.Remote.TLSMode() {
+	case "off", "auto":
+		if c.Remote.TLSCert != "" || c.Remote.TLSKey != "" {
+			return fmt.Errorf("remote.tls_cert und remote.tls_key gelten nur mit remote.tls: files")
+		}
+	case "files":
+		if c.Remote.TLSCert == "" || c.Remote.TLSKey == "" {
+			return fmt.Errorf("remote.tls: files braucht remote.tls_cert und remote.tls_key")
+		}
+	default:
+		return fmt.Errorf("remote.tls %q: erlaubt sind off, auto, files", c.Remote.TLS)
 	}
 	_, gwPort, _ := net.SplitHostPort(c.Node.Gateway)
 	for _, s := range c.Remote.Listen {

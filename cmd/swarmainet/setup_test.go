@@ -391,7 +391,7 @@ func lanAddrs() ([]net.Addr, error) {
 // TestSetupRemoteNew: setup schaltet den Fernzugriff ein, legt den ersten
 // Client an und zeigt Endpunkte und Schlüssel einmal (spec/remote-access.md § 9).
 func TestSetupRemoteNew(t *testing.T) {
-	r := newSetupRun(t, "1\n\nj\n7711\n\nopen-webui\nn\nn\n\n")
+	r := newSetupRun(t, "1\n\nj\n7711\n\n\nopen-webui\nn\nn\n\n")
 	r.env.ifaceAddrs = lanAddrs
 	path := filepath.Join(r.dir, ".swarmainet", "config.yaml")
 	if err := cmdSetup(path, r.env); err != nil {
@@ -427,7 +427,7 @@ func TestSetupRemoteExisting(t *testing.T) {
 		t.Fatal(err)
 	}
 	before, _ := os.ReadFile(path)
-	r := newSetupRun(t, "\nj\n7800\n\nzwei\nn\nn\n\n")
+	r := newSetupRun(t, "\nj\n7800\n\n\nzwei\nn\nn\n\n")
 	r.env.ifaceAddrs = lanAddrs
 	if err := cmdSetup(path, r.env); err != nil {
 		t.Fatalf("%v\n%s", err, r.out)
@@ -473,5 +473,36 @@ func TestSetupRemoteSeveralNetworks(t *testing.T) {
 	}
 	if !strings.Contains(r.out.String(), "genau einem Schwarmnetz") {
 		t.Fatalf("ausgabe:\n%s", r.out)
+	}
+}
+
+// TestSetupRemoteTLS: mit TLS legt setup die eigene Zertifizierungsstelle an
+// und nennt Datei, Fingerabdruck und https-Adressen.
+func TestSetupRemoteTLS(t *testing.T) {
+	r := newSetupRun(t, "1\n\nj\n\nj\nhub-client\nn\nn\n\n")
+	r.env.ifaceAddrs = lanAddrs
+	path := filepath.Join(r.dir, ".swarmainet", "config.yaml")
+	if err := cmdSetup(path, r.env); err != nil {
+		t.Fatalf("%v\n%s", err, r.out)
+	}
+	cfg := loadCfg(t, path)
+	if cfg.Remote.TLSMode() != "auto" {
+		t.Fatalf("tls %q", cfg.Remote.TLS)
+	}
+	ca := filepath.Join(cfg.Node.DataDir, remote.CAFile)
+	if _, err := os.Stat(ca); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := os.Stat(filepath.Join(cfg.Node.DataDir, remote.CAKeyFile)); err != nil || st.Mode().Perm() != 0o600 {
+		t.Fatalf("ca-schlüssel: %v", err)
+	}
+	out := r.out.String()
+	for _, want := range []string{"https://192.168.1.5:7712/v1", ca, "SHA-256 "} {
+		if !strings.Contains(out, want) {
+			t.Errorf("fehlt %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "im Klartext") {
+		t.Error("klartext-hinweis trotz tls")
 	}
 }

@@ -105,7 +105,19 @@ Die Freigabeklasse eines Clients ist die offenste, die er nutzen darf; ohne Head
 
 **Firewall:** Unter Windows deckt die Regel, die `setup` anlegt, die Fernadresse ab (private und Domänennetze). Unter Linux mit `ufw` etwa `sudo ufw allow from 192.168.0.0/16 to any port 7712 proto tcp` und für Container `sudo ufw allow in on docker0 to any port 7712 proto tcp`.
 
-**Sicherheit:** Ohne TLS gehen Anfragen, Antworten und Schlüssel im Klartext durch das lokale Netz; in Netzen, die andere mitnutzen (Gast-WLAN, Büro), den Fernzugriff aus lassen. Jeder Anwendung einen eigenen Schlüssel geben und ihn widerrufen, wenn er bekannt wird. Zugriff von außerhalb des lokalen Netzes (Internet, VPN) wird nicht unterstützt.
+**Verschlüsselung (optional):** Ohne TLS gehen Anfragen, Antworten und Schlüssel im Klartext durch das lokale Netz. `setup` bietet TLS an (`remote.tls: auto`): Der Hub legt eine eigene Zertifizierungsstelle an, `remote-ca.pem` in seinem Datenverzeichnis, und spricht nur noch HTTPS. Clients vertrauen dieser Datei einmal:
+
+| Client | `remote-ca.pem` vertrauen |
+|---|---|
+| curl | `curl --cacert remote-ca.pem https://192.168.1.20:7712/v1/models -H "Authorization: Bearer sk-swarm-…"` |
+| Python `openai` | `OpenAI(base_url="https://192.168.1.20:7712/v1", api_key="sk-swarm-…", http_client=httpx.Client(verify="remote-ca.pem"))` |
+| Linux (systemweit, z. B. für Open WebUI auf dem Rechner) | `sudo cp remote-ca.pem /usr/local/share/ca-certificates/ai-swarms-hub.crt && sudo update-ca-certificates` |
+| Docker-Container | die Datei nach `/usr/local/share/ca-certificates/ai-swarms-hub.crt` einbinden und im Container `update-ca-certificates` ausführen, oder ins Image übernehmen |
+| Windows (aktueller Benutzer) | `Import-Certificate -FilePath remote-ca.pem -CertStoreLocation Cert:\CurrentUser\Root` |
+
+Den SHA-256-Fingerabdruck, den `setup` und `swarmainet status` zeigen (`remote.tls.ca_sha256`), mit dem der kopierten Datei vergleichen. Die Zertifizierungsstelle kann nur private Adressen und den Namen des Hubs beglaubigen, nie Namen im Internet; ihr Schlüssel `remote-ca.key` verlässt den Hub nie. Statt `auto` nutzt `remote.tls: files` mit `tls_cert` und `tls_key` ein eigenes Zertifikat; erneuerte Dateien übernimmt der Hub innerhalb einer Minute.
+
+**Sicherheit:** In Netzen, die andere mitnutzen (Gast-WLAN, Büro), TLS nutzen oder den Fernzugriff aus lassen. Jeder Anwendung einen eigenen Schlüssel geben und ihn widerrufen, wenn er bekannt wird. Zugriff von außerhalb des lokalen Netzes (Internet, VPN) wird nicht unterstützt.
 
 ## Coding-Agenten und Werkzeuge
 

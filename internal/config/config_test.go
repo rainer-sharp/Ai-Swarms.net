@@ -400,3 +400,23 @@ func TestRemoteValidation(t *testing.T) {
 		t.Fatalf("ausgeschaltet geprüft: %v", err)
 	}
 }
+
+// TestRemoteTLSValidation: remote.tls off, auto oder files; Dateien nur mit files.
+func TestRemoteTLSValidation(t *testing.T) {
+	check := func(r Remote) error {
+		c := Default()
+		r.Enabled, r.Listen = true, []string{"private:7712"}
+		c.Remote = r
+		return c.Validate()
+	}
+	for _, ok := range []Remote{{}, {TLS: "off"}, {TLS: "auto"}, {TLS: "files", TLSCert: "/a.pem", TLSKey: "/a.key"}} {
+		if err := check(ok); err != nil {
+			t.Errorf("%+v abgelehnt: %v", ok, err)
+		}
+	}
+	for _, bad := range []Remote{{TLS: "ja"}, {TLS: "files"}, {TLS: "files", TLSCert: "/a.pem"}, {TLS: "auto", TLSCert: "/a.pem", TLSKey: "/a.key"}, {TLSCert: "/a.pem"}} {
+		if err := check(bad); err == nil {
+			t.Errorf("%+v angenommen", bad)
+		}
+	}
+}

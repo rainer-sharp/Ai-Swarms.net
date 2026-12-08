@@ -2,7 +2,7 @@
 
 [English](../remote-access.md) · **Deutsch**
 
-Status: **Entwurf**, Stufen 1 und 2 umgesetzt (§ 11: Fernadresse, Schlüssel, Rechte, `swarmainet client`, Einrichtung, Doku); TLS offen. Lässt Geräte, Container und Agenten im lokalen Netz die OpenAI-API eines Knotens nutzen, ohne einen eigenen Knoten zu betreiben, mit einem Schlüssel je Client. Die Verwaltung des Knotens bleibt auf localhost.
+Status: **Entwurf**, Stufen 1 bis 3 umgesetzt (§ 11: Fernadresse, Schlüssel, Rechte, `swarmainet client`, Einrichtung, Doku, optionales TLS). Lässt Geräte, Container und Agenten im lokalen Netz die OpenAI-API eines Knotens nutzen, ohne einen eigenen Knoten zu betreiben, mit einem Schlüssel je Client. Die Verwaltung des Knotens bleibt auf localhost.
 
 Bisher lauscht das Gateway nur auf `127.0.0.1:7711`: Nur Anwendungen auf demselben Rechner können den Schwarm nutzen. Bei vielen Geräten, Agenten in verschiedenen Containern und weiteren Projekten ist ein Knoten je Client nicht wartbar, erst recht nicht mit getrennten privaten, Gruppen- und öffentlichen Netzen. Stattdessen dient ein Knoten je Netzart als **Hub** für alle Clients im lokalen Netz.
 
@@ -44,7 +44,8 @@ Getrennte Instanzen halten einen Fehler oder einen Angriff im öffentlichen Netz
 remote:
   enabled: false              # standardmäßig aus
   listen: [private:7712]      # oder ausdrückliche Adressen, z. B. [192.168.1.20:7712, 172.17.0.1:7712]
-  tls_cert: ""                # optional, § 8
+  tls: off                    # off | auto | files, § 8
+  tls_cert: ""                # nur bei files
   tls_key: ""
 ```
 
@@ -96,9 +97,19 @@ swarmainet client revoke NAME
 
 ## 8. Verschlüsselung
 
-1. Ohne `tls_cert` und `tls_key` spricht die Fernadresse einfaches HTTP: Anfragen, Antworten und der Schlüssel gehen im Klartext durch das lokale Netz. `setup` und das Startprotokoll MÜSSEN darauf hinweisen.
-2. Mit Zertifikat und Schlüssel im PEM-Format spricht die Fernadresse nur HTTPS (TLS 1.2 oder neuer).
-3. In Netzen, die andere mitnutzen (Gast-WLAN, Wohngemeinschaft, Büro), SOLL ein Zertifikat genutzt werden oder der Fernzugriff aus bleiben.
+TLS ist optional. `remote.tls` wählt eine von drei Betriebsarten:
+
+| `remote.tls` | Die Fernadresse spricht |
+|---|---|
+| `off` (Standard) | einfaches HTTP |
+| `auto` | HTTPS mit einem Zertifikat der eigenen Zertifizierungsstelle des Hubs (§ 8.4) |
+| `files` | HTTPS mit dem Zertifikat `tls_cert` und seinem Schlüssel `tls_key` (PEM, mit Kette) |
+
+1. Mit `off` gehen Anfragen, Antworten und der Schlüssel im Klartext durch das lokale Netz. `setup` und das Startprotokoll MÜSSEN darauf hinweisen.
+2. Mit `auto` oder `files` spricht die Fernadresse nur HTTPS, TLS 1.2 oder neuer; eine einfache HTTP-Anfrage wird abgelehnt.
+3. In Netzen, die andere mitnutzen (Gast-WLAN, Wohngemeinschaft, Büro), SOLL TLS genutzt werden oder der Fernzugriff aus bleiben.
+4. **`auto`:** Beim ersten Start legt der Hub eine eigene Zertifizierungsstelle an (`remote-ca.pem`, Schlüssel `remote-ca.key` nur für den Besitzer lesbar, ECDSA P-256, zehn Jahre gültig). Sie DARF nur private Adressen (§ 3.2) und den Namen des Rechners beglaubigen können: kritische Namensbeschränkungen, keine Zwischenstellen. Selbst mit ihrem Schlüssel kann damit niemand ein Zertifikat für einen Namen oder eine Adresse im Internet ausstellen; es bleibt das Risiko, dass jemand mit dem Schlüssel gegenüber Clients, die ihr vertrauen, eine andere private Adresse des lokalen Netzes vortäuscht (etwa einen Router), weshalb der Schlüssel den Hub nie verlässt. Daraus stellt der Hub bei jedem Start und bei jeder neuen Adresse ein Zertifikat für alle Adressen, auf denen er lauscht, und seinen Namen aus (397 Tage gültig). Clients vertrauen einmal `remote-ca.pem`; `setup` und das Startprotokoll nennen Datei und SHA-256-Fingerabdruck.
+5. **`files`:** für ein eigenes Zertifikat, etwa von einer eigenen Zertifizierungsstelle oder per ACME für einen Namen, der auf den Hub zeigt. Erneuerte Dateien übernimmt der Hub ohne Neustart, spätestens nach einer Minute; unlesbare Dateien lassen das bisherige Zertifikat in Kraft.
 
 ## 9. Einrichtung
 
@@ -106,7 +117,7 @@ swarmainet client revoke NAME
 
 1. Es zeigt die privaten Adressen des Rechners und schlägt `private:PORT` mit dem nächsten freien Port nach der Verwaltungsadresse vor;
 2. es legt den ersten Client an (Name erfragt, Standard `standard`) und zeigt URL und Schlüssel einmal, auf Wunsch als QR-Code;
-3. es weist auf § 8.1 hin.
+3. es fragt, ob Verbindungen verschlüsselt werden (`tls: auto`, Standard nein); mit TLS legt es die Zertifizierungsstelle gleich an und nennt Datei und Fingerabdruck, ohne TLS weist es auf § 8.1 hin.
 
 Unter Windows deckt die Firewall-Regel der geplanten Aufgabe auch die Fernadresse ab (private und Domänennetze).
 
@@ -115,7 +126,8 @@ Unter Windows deckt die Firewall-Regel der geplanten Aufgabe auch die Fernadress
 | Bedrohung | Gegenmaßnahme |
 |---|---|
 | Schlüssel wird bekannt (Protokoll einer Anwendung, Container-Image, Bildschirmfoto) | ein Schlüssel je Client, ohne Neustart widerrufbar (§ 4.4); auf dem Hub nur der Hash |
-| Mithören im lokalen Netz | TLS (§ 8); Fernzugriff aus in geteilten Netzen |
+| Mithören im lokalen Netz | optionales TLS (§ 8); Fernzugriff aus in geteilten Netzen |
+| Vertraute eigene Zertifizierungsstelle wird missbraucht | Namensbeschränkung: nie Namen oder Adressen im Internet, nur private Adressen und der Name des Hubs (§ 8.4); Schlüssel nur für den Besitzer lesbar, verlässt den Hub nie |
 | Schlüssel raten | 256 Bit, Sperre nach Fehlversuchen (§ 7.1) |
 | Fernadresse versehentlich öffentlich | nur private Adressen, beim Laden abgelehnt (§ 3.2); kein Platzhalter |
 | Verwaltung aus dem Netz | Verwaltung nur auf localhost (§ 6) |
@@ -128,7 +140,7 @@ Unter Windows deckt die Firewall-Regel der geplanten Aufgabe auch die Fernadress
 
 1. ✅ **Fernadresse und Schlüssel:** `remote.*`, `clients.json`, `swarmainet client`, Authentifizierung, Rechte, Filter der Endpunkte, Sperre nach Fehlversuchen, Status; Tests für jede Regel.
 2. ✅ **Einrichtung und Doku:** Frage in `setup`, auch bei vorhandener Konfiguration; Firewall-Regel unter Windows (die bestehende Regel für das Programm deckt sie ab); Doku von Nutzung und Konfiguration.
-3. **TLS** (§ 8.2).
+3. ✅ **TLS** (§ 8): optional, `auto` mit eigener Zertifizierungsstelle mit Namensbeschränkung, `files` mit Erneuerung ohne Neustart; Frage in `setup`.
 
 **Gate:** In einem Test mit einem privaten Hub arbeiten Open WebUI in einem Docker-Container auf dem Hub und eine Anwendung auf einem zweiten Rechner im lokalen Netz mit je eigenem Schlüssel; ein widerrufener Schlüssel wird innerhalb von 5 s abgelehnt; `/api/*` und die Weboberfläche sind über die Fernadresse nicht erreichbar; eine öffentliche Adresse in `remote.listen` wird beim Laden abgelehnt.
 

@@ -4,6 +4,12 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
+## [Unveröffentlicht]
+
+### Hinzugefügt
+
+- **Optionales TLS für den Fernzugriff** ([Fernzugriff](../spec/de/remote-access.md) § 8): `remote.tls: auto` legt auf dem Hub eine eigene Zertifizierungsstelle an (`remote-ca.pem`) und spricht nur noch HTTPS (TLS 1.2 oder neuer) mit einem Zertifikat für alle Adressen des Hubs, neu ausgestellt, wenn eine Adresse dazukommt. Namensbeschränkungen verhindern, dass die Zertifizierungsstelle etwas anderes beglaubigt als private Adressen und den Namen des Hubs, nie Namen im Internet. `remote.tls: files` nutzt ein eigenes Zertifikat (`tls_cert`, `tls_key`) und übernimmt erneuerte Dateien innerhalb einer Minute. `swarmainet setup` fragt danach und nennt Datei und Fingerabdruck; der Status zeigt die Betriebsart. Standardmäßig aus. ([Nutzung](../docs/de/usage.md#fernzugriff-aus-dem-lokalen-netz))
+
 ## [0.16.0] – 2026-12-08
 
 Der Schwarm lässt sich jetzt aus dem ganzen lokalen Netz nutzen: Ein Knoten wird zum Hub, den Geräte, Container und Agenten mit einem eigenen Schlüssel erreichen, ohne jeweils einen Knoten zu betreiben. Aus dem Netz erreichbar ist nur die OpenAI-API; die Verwaltung bleibt auf localhost. Private, Gruppen- und öffentliche Netze bleiben getrennt, ein Hub je Netzart. Auf Hardware getestet mit Open WebUI in Docker und einem zweiten Rechner. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.16.0 und 0.13.x bis 0.15.x arbeiten zusammen.

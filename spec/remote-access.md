@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/remote-access.md)
 
-Status: **draft**, stages 1 and 2 implemented (§ 11: remote address, keys, rights, `swarmainet client`, setup, documentation); TLS open. Lets devices, containers and agents in the local network use a node's OpenAI API without running a node of their own, with a key per client. The management of the node stays on localhost.
+Status: **draft**, stages 1 to 3 implemented (§ 11: remote address, keys, rights, `swarmainet client`, setup, documentation, optional TLS). Lets devices, containers and agents in the local network use a node's OpenAI API without running a node of their own, with a key per client. The management of the node stays on localhost.
 
 Until now the gateway listens only on `127.0.0.1:7711`: only applications on the same computer can use the swarm. With many devices, agents in different containers and further projects, a node per client cannot be maintained, all the less with separate private, group and public networks. Instead, one node per network type serves as a **hub** for all clients in the local network.
 
@@ -44,7 +44,8 @@ Separate instances keep an error or an attack in the public network away from th
 remote:
   enabled: false              # default off
   listen: [private:7712]      # or explicit addresses, e.g. [192.168.1.20:7712, 172.17.0.1:7712]
-  tls_cert: ""                # optional, § 8
+  tls: off                    # off | auto | files, § 8
+  tls_cert: ""                # only with files
   tls_key: ""
 ```
 
@@ -96,9 +97,19 @@ swarmainet client revoke NAME
 
 ## 8. Encryption
 
-1. Without `tls_cert` and `tls_key`, the remote address speaks plain HTTP: requests, answers and the key cross the local network in the clear. `setup` and the start log MUST point this out.
-2. With a certificate and key in PEM format, the remote address speaks only HTTPS (TLS 1.2 or newer).
-3. In networks that others share (guest WLAN, shared flat, office) a certificate SHOULD be used, or remote access SHOULD stay off.
+TLS is optional. `remote.tls` chooses one of three modes:
+
+| `remote.tls` | Remote address speaks |
+|---|---|
+| `off` (default) | plain HTTP |
+| `auto` | HTTPS with a certificate from the hub's own certificate authority (§ 8.4) |
+| `files` | HTTPS with the certificate `tls_cert` and its key `tls_key` (PEM, with chain) |
+
+1. With `off`, requests, answers and the key cross the local network in the clear. `setup` and the start log MUST point this out.
+2. With `auto` or `files`, the remote address speaks only HTTPS, TLS 1.2 or newer; a plain HTTP request is refused.
+3. In networks that others share (guest WLAN, shared flat, office) TLS SHOULD be used, or remote access SHOULD stay off.
+4. **`auto`:** at the first start, the hub creates a certificate authority of its own (`remote-ca.pem`, key `remote-ca.key` readable only by the owner, ECDSA P-256, valid ten years). It MUST only be able to certify private addresses (§ 3.2) and the computer's name: critical name constraints, no intermediate authorities. Even with its key, nobody can create a certificate for a name or address on the internet with it; what remains is the risk that someone with the key impersonates another private address of the local network (e.g. a router) towards clients that trust it, which is why the key never leaves the hub. From it, the hub issues a certificate for all addresses it listens on and its name, at every start and whenever an address is added (valid 397 days). Clients trust `remote-ca.pem` once; `setup` and the start log show file and SHA-256 fingerprint.
+5. **`files`:** for a certificate of one's own, e.g. from an own certificate authority or obtained by ACME for a name that points to the hub. The hub takes over renewed files without a restart, at the latest after one minute; unreadable files leave the previous certificate in place.
 
 ## 9. Setup
 
@@ -106,7 +117,7 @@ swarmainet client revoke NAME
 
 1. it shows the private addresses of the computer and proposes `private:PORT` with the next free port after the management address;
 2. it creates the first client (name asked, default `standard`) and shows URL and key once, optionally as a QR code;
-3. it points out § 8.1.
+3. it asks whether connections are encrypted (`tls: auto`, default no); with TLS it creates the certificate authority at once and shows file and fingerprint, without TLS it points out § 8.1.
 
 On Windows, the firewall rule of the scheduled task also covers the remote address (private and domain networks).
 
@@ -115,7 +126,8 @@ On Windows, the firewall rule of the scheduled task also covers the remote addre
 | Threat | Countermeasure |
 |---|---|
 | Key gets known (log of an application, container image, screenshot) | one key per client, revocable without a restart (§ 4.4); hash only on the hub |
-| Eavesdropping in the local network | TLS (§ 8); remote access off in shared networks |
+| Eavesdropping in the local network | optional TLS (§ 8); remote access off in shared networks |
+| Trusted own certificate authority misused | name constraints: never names or addresses on the internet, only private addresses and the hub's name (§ 8.4); key only readable by the owner, never leaves the hub |
 | Guessing keys | 256 bits, blocking after failed attempts (§ 7.1) |
 | Remote address accidentally public | only private addresses, refused when loading (§ 3.2); no wildcard |
 | Management from the network | management only on localhost (§ 6) |
@@ -128,7 +140,7 @@ On Windows, the firewall rule of the scheduled task also covers the remote addre
 
 1. ✅ **Remote address and keys:** `remote.*`, `clients.json`, `swarmainet client`, authentication, rights, endpoint filter, failed-attempt blocking, status; tests for every rule.
 2. ✅ **Setup and documentation:** question in `setup`, also for an existing configuration; firewall rule on Windows (the existing rule for the program covers it); documentation of usage and configuration.
-3. **TLS** (§ 8.2).
+3. ✅ **TLS** (§ 8): optional, `auto` with an own certificate authority with name constraints, `files` with renewal without a restart; question in `setup`.
 
 **Gate:** in a test with a private hub, Open WebUI in a Docker container on the hub and an application on a second computer in the local network both work with their own keys; a revoked key is refused within 5 s; `/api/*` and the web UI cannot be reached through the remote address; a public address in `remote.listen` is refused when loading.
 

@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -13,6 +14,8 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -31,6 +34,7 @@ import (
 type hubBackend struct {
 	*node.Node
 	remote *remote.Server
+	tls    *remote.TLS // nil: HTTP
 	mu     sync.Mutex
 	listen []string // Adressen, auf denen der Hub lauscht (host:port)
 }
@@ -38,7 +42,7 @@ type hubBackend struct {
 func (h *hubBackend) urls() []string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return urlsFor(h.listen)
+	return urlsFor(h.listen, h.tls != nil)
 }
 
 func (h *hubBackend) StatusJSON() any {
@@ -51,7 +55,7 @@ func (h *hubBackend) StatusJSON() any {
 		return h.Node.Status()
 	}
 	clients, failed := h.remote.Status()
-	m["remote"] = map[string]any{"listen": h.urls(), "tls": false, "clients": clients, "failed_attempts": failed}
+	m["remote"] = map[string]any{"listen": h.urls(), "tls": h.tls.Info(), "clients": clients, "failed_attempts": failed}
 	return m
 }
 
@@ -76,7 +80,12 @@ func startRemote(ctx context.Context, cfg config.Config, n *node.Node) (gateway.
 	for _, w := range warnings {
 		slog.Warn("fernzugriff: " + w)
 	}
-	hub := &hubBackend{Node: n, remote: rs}
+	host, _ := os.Hostname()
+	tlsCfg, err := remote.NewTLS(cfg.Remote, cfg.Node.DataDir, host)
+	if err != nil {
+		return nil, err
+	}
+	hub := &hubBackend{Node: n, remote: rs, tls: tlsCfg}
 	api := rs.Handler(gateway.APIHandler(hub))
 	failed := map[string]bool{}
 	open := func(a string) {
@@ -94,6 +103,18 @@ func startRemote(ctx context.Context, cfg config.Config, n *node.Node) (gateway.
 			}
 			return
 		}
+		if tlsCfg != nil {
+			// Bei auto braucht das Zertifikat auch die neue Adresse.
+			hub.mu.Lock()
+			all := append(slices.Clone(hub.listen), a)
+			hub.mu.Unlock()
+			if err := tlsCfg.SetAddrs(all); err != nil {
+				ln.Close()
+				slog.Error("fernzugriff: kein zertifikat für die adresse", "adresse", a, "err", err)
+				return
+			}
+			ln = tls.NewListener(ln, tlsCfg.Config())
+		}
 		srv := &http.Server{Handler: api, ReadHeaderTimeout: 10 * time.Second}
 		go func() {
 			<-ctx.Done()
@@ -109,7 +130,7 @@ func startRemote(ctx context.Context, cfg config.Config, n *node.Node) (gateway.
 		hub.mu.Lock()
 		hub.listen = append(hub.listen, a)
 		hub.mu.Unlock()
-		slog.Info("fernzugriff auf die OpenAI-API", "adresse", "http://"+a+"/v1")
+		slog.Info("fernzugriff auf die OpenAI-API", "adresse", urlsFor([]string{a}, tlsCfg != nil)[0])
 	}
 	for _, a := range addrs {
 		open(a)
@@ -134,7 +155,11 @@ func startRemote(ctx context.Context, cfg config.Config, n *node.Node) (gateway.
 	if len(hub.urls()) == 0 {
 		slog.Warn("fernzugriff eingeschaltet, aber noch keine adresse verfügbar; neue adressen werden alle 30 s gesucht")
 	}
-	slog.Warn("fernzugriff ohne TLS: anfragen, antworten und schlüssel gehen im klartext durch das lokale netz")
+	if tlsCfg == nil {
+		slog.Warn("fernzugriff ohne TLS: anfragen, antworten und schlüssel gehen im klartext durch das lokale netz")
+	} else if info := tlsCfg.Info(); info["ca_file"] != nil {
+		slog.Info("fernzugriff mit TLS; clients vertrauen der eigenen zertifizierungsstelle", "datei", info["ca_file"], "sha256", info["ca_sha256"])
+	}
 	if clients, _ := rs.Status(); len(clients) == 0 {
 		slog.Warn("fernzugriff: noch keine clients; anlegen mit `swarmainet client add NAME`")
 	}
@@ -190,6 +215,9 @@ func cmdClient(args []string, defaultCfg string, out io.Writer) error {
 		if !cfg.Remote.Enabled {
 			fmt.Fprintln(out, "Hinweis: remote.enabled ist aus; der Schlüssel gilt erst, wenn der Fernzugriff eingeschaltet ist.")
 		}
+		if cfg.Remote.TLSMode() == "auto" {
+			fmt.Fprintf(out, "TLS mit eigener Zertifizierungsstelle: der Client muss %s vertrauen.\n", filepath.Join(dir, remote.CAFile))
+		}
 		return nil
 	case "revoke":
 		if fs.NArg() != 1 {
@@ -233,7 +261,7 @@ func remoteURLs(cfg config.Config) []string {
 	if err != nil {
 		return nil
 	}
-	return urlsFor(addrs)
+	return urlsFor(addrs, cfg.Remote.TLSMode() != "off")
 }
 
 // runningClients holt die Nutzung je Client vom laufenden Knoten; läuft er
