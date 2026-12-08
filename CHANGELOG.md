@@ -4,7 +4,13 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
-## [Unreleased]
+## [0.19.0] – 2026-12-08
+
+The swarm now answers in the language of the question: an English request gets English findings from the verifier, an English answer and English headings in the thinking phase, a German one stays German. Before, parts of answers to English questions came back in German, because the instructions to the models are German. The README now shows what the swarm is about at first glance: an overview of nodes across sites and groups and an animated terminal demo of a real run over two nodes. The protocol stays at version 0.1; nodes with 0.19.0 and 0.13.x to 0.18.x work together, and existing configurations keep working without changes.
+
+### Changed
+
+- **README:** a new first screen with an overview graphic (one node per site or member, other computers as model servers, connected over the internet without a central server), the installation in one command and an animated demo of a real request: draft on one node, review on another with the flaws it found, revision.
 
 ### Fixed
 
@@ -409,6 +415,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.19.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.15.1...v0.16.0

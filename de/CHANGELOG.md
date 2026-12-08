@@ -4,7 +4,13 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
-## [Unveröffentlicht]
+## [0.19.0] – 2026-12-08
+
+Der Schwarm antwortet jetzt in der Sprache der Frage: Eine englische Anfrage bekommt englische Befunde des Prüfers, eine englische Antwort und englische Überschriften im Denkbereich, eine deutsche bleibt deutsch. Bisher kamen Teile der Antworten auf englische Fragen auf Deutsch, weil die Anweisungen an die Modelle deutsch sind. Die README zeigt jetzt auf den ersten Blick, worum es geht: eine Übersicht über Knoten an mehreren Standorten und in Gruppen und eine animierte Terminal-Demo eines echten Laufs über zwei Knoten. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.19.0 und 0.13.x bis 0.18.x arbeiten zusammen, und bestehende Konfigurationen laufen ohne Änderung weiter.
+
+### Geändert
+
+- **README:** ein neuer erster Bildschirm mit einer Übersichtsgrafik (ein Knoten je Standort oder Mitglied, weitere Rechner als Modellserver, verbunden über das Internet ohne zentralen Server), der Installation mit einem Befehl und einer animierten Demo einer echten Anfrage: Entwurf auf einem Knoten, Prüfung auf einem anderen mit den gefundenen Mängeln, Überarbeitung.
 
 ### Behoben
 
@@ -410,6 +416,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.19.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.15.1...v0.16.0
