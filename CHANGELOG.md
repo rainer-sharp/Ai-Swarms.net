@@ -4,11 +4,17 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
-## [Unreleased]
+## [0.19.1] – 2026-12-08
+
+A new node in the open network without an own model now gets answers right away, also from Open WebUI: `swarmainet setup` asks where own requests may go instead of keeping every request on own and trusted devices. The protocol stays at version 0.1; nodes with 0.19.1 and 0.13.x to 0.19.0 work together.
 
 ### Fixed
 
 - **First request in the open network:** a new node in the open network without an own model kept the default privacy class `trusted` and answered every request with error 400, also in Open WebUI, where no header can be set. `swarmainet setup` now asks for the open network where own requests may go: without an own model `public` by default, with one `reduced`; saying no keeps `trusted`. The error explains the setting `tasks.privacy_class` and is in English for an English request. Tested with a fresh node in the open network: answer from a public provider in 2.5 s. ([installation](docs/installation.md#quick-start))
+
+### Upgrade notes
+
+- **Existing nodes in the open network** keep their privacy class. If a node without an own model answers every request with error 400, set `tasks.privacy_class: public` in its configuration and restart it – but only if what you ask may be seen by strangers.
 
 ## [0.19.0] – 2026-12-08
 
@@ -421,6 +427,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.19.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.16.0...v0.17.0

@@ -4,11 +4,17 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
-## [Unveröffentlicht]
+## [0.19.1] – 2026-12-08
+
+Ein neuer Knoten im offenen Netz ohne eigenes Modell bekommt jetzt gleich Antworten, auch aus Open WebUI: `swarmainet setup` fragt, wohin eigene Anfragen gehen dürfen, statt jede Anfrage auf eigenen und vertrauten Geräten zu halten. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.19.1 und 0.13.x bis 0.19.0 arbeiten zusammen.
 
 ### Behoben
 
 - **Erste Anfrage im offenen Netz:** Ein neuer Knoten im offenen Netz ohne eigenes Modell behielt die voreingestellte Freigabeklasse `trusted` und beantwortete jede Anfrage mit Fehler 400, auch in Open WebUI, wo sich kein Header setzen lässt. `swarmainet setup` fragt jetzt beim offenen Netz, wohin eigene Anfragen gehen dürfen: ohne eigenes Modell voreingestellt `public`, mit eigenem `reduced`; wer nein sagt, behält `trusted`. Die Fehlermeldung nennt die Einstellung `tasks.privacy_class` und ist bei einer englischen Anfrage englisch. Getestet mit einem frischen Knoten im offenen Netz: Antwort von einem öffentlichen Anbieter in 2,5 s. ([Installation](../docs/de/installation.md#schnellstart))
+
+### Hinweise zum Umstieg
+
+- **Vorhandene Knoten im offenen Netz** behalten ihre Freigabeklasse. Beantwortet ein Knoten ohne eigenes Modell jede Anfrage mit Fehler 400, in seiner Konfiguration `tasks.privacy_class: public` setzen und ihn neu starten – aber nur, wenn das Gefragte von Fremden gesehen werden darf.
 
 ## [0.19.0] – 2026-12-08
 
@@ -422,6 +428,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.19.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.16.0...v0.17.0
