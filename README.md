@@ -7,13 +7,25 @@
 
 **English** · [Deutsch](de/README.md)
 
-**An LLM swarm: local language models form a team.** AI-Swarms.net connects the computers on which you run models with Ollama, llama.cpp, vLLM or LM Studio into a swarm. For each request it assembles a team: one model drafts, a model from a different family reviews, and revisions happen only if flaws are found. Your applications talk to the swarm as if it were a single OpenAI endpoint.
+<p align="center">
+  <a href="https://github.com/rainer-sharp/Ai-Swarms.net/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/rainer-sharp/Ai-Swarms.net"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
+  <img alt="Linux, macOS, Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey">
+</p>
 
-> **LLM swarm, not agent swarm.** “AI swarm” usually means a framework in which one program steers several agents – roles with their own prompts and tools, often all on the same cloud model. AI-Swarms.net works one level below that: the members of the swarm are the language models themselves, running on different computers and model servers, which find each other over a peer-to-peer network. Agents and applications use the swarm like a single model; a coding agent works with it as with any OpenAI-compatible API. Nor does the swarm split one model across machines: each model runs whole on its own computer.
+**Local language models form a team.** AI-Swarms.net connects the computers on which you run models – with Ollama, llama.cpp, vLLM or LM Studio – into a swarm. For each request it assembles a team: one model drafts, a model from a different family reviews, and revisions happen only if flaws are found. Your applications talk to the swarm as if it were a single OpenAI endpoint – no cloud, no central server.
 
-> **Status: in active development and running on real hardware.** The local swarm as well as private networks, group networks and the open network work across multiple sites. Protocol version 0.1; incompatible changes are still possible. What is measured and what is still open: [Status](docs/status.md).
+<p align="center"><img src="docs/overview.svg" width="860" alt="Applications use one OpenAI endpoint; the node forms a team of models on several computers"></p>
 
-> The documentation and specification are available in English and German: each German version sits under the same file name in a `de/` subfolder, starting with [de/README.md](de/README.md).
+**Try it** on a computer with a model server such as Ollama, on Linux or macOS – one command installs the latest release and sets up a node in a short dialogue; it finds your models on its own:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.sh | sh
+```
+
+On Windows, in PowerShell: `irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1 | iex`. Then point Open WebUI, your IDE or any OpenAI client at `http://127.0.0.1:7711/v1` and choose the model `swarmainet`. More in the [quick start](#quick-start).
+
+> **Status:** a prototype in active development, running on real hardware across several sites, with measurements instead of promises. Protocol version 0.1; incompatible changes are still possible. What is measured and what is still open: [status](docs/status.md).
 
 ## Why a swarm
 
@@ -24,9 +36,12 @@
 
 What has not been shown yet: whether a team of chat models gives better answers than the best single model for text, code and calculation. That needs larger tests with many participants ([status](docs/status.md#what-is-shown-and-what-is-open)).
 
+**An LLM swarm, not an agent swarm.** “AI swarm” usually means a framework in which one program steers several agents – roles with their own prompts and tools, often all on the same cloud model. AI-Swarms.net works one level below: the members of the swarm are the language models themselves, on different computers and model servers that find each other over a peer-to-peer network. Agents and applications use the swarm like a single model. Nor does the swarm split one model across machines: each model runs whole on its own computer.
+
 ## What it does
 
 - **One endpoint for all models:** OpenAI-compatible API at `http://127.0.0.1:7711/v1` for Open WebUI, IDEs and coding agents, including tool calls.
+- **One hub for the whole local network:** other devices, containers and agents use a node with a key of their own each, optionally over TLS, without running a node themselves ([remote access](docs/usage.md#remote-access-from-the-local-network)).
 - **Collaboration by pattern:** best specialist, several models in parallel with synthesis, or a draft reviewed by a different model family. The response shows which model contributed what.
 - **Three kinds of network:**
   - **Private network** for your own devices, closed off with a shared key.
@@ -35,42 +50,30 @@ What has not been shown yet: whether a team of chat models gives better answers 
 - **Across sites:** nodes behind NAT, CGNAT or DS-Lite find each other without open ports, directly, via hole punching or through a helper.
 - **Your data stays with you:** for each request you decide who may see it (local only, trusted devices, public). You decide per network which tools foreign models get to see.
 - **Your hardware stays yours:** your own requests take priority. A node only computes for others if you switch it on, and only within time windows, under GPU and temperature limits, or when there is surplus solar power.
+- **Fair in the open network:** strangers are served in proportion to what they give back, and checked work counts more than many tokens; free riders and fake identities get at most a tenth of the capacity, measured in a simulation and on hardware ([credit](spec/credit.md)).
 
 ## Quick start
 
-Requirements: a running inference server with an OpenAI-compatible API, e.g. Ollama. On Linux and macOS, one command installs the latest release and sets up the node – network, models, offering, service – in a short dialogue ([installation](docs/installation.md#quick-start)):
+Requirements: a running inference server with an OpenAI-compatible API, e.g. Ollama. On Linux and macOS, one command installs the latest release and sets up the node – network, models, offering, remote access, service – in a short dialogue ([installation](docs/installation.md#quick-start)):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.sh | sh
 ```
 
-On Windows, in PowerShell: `irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1 | iex` ([installation](docs/installation.md#windows)).
+On Windows, in PowerShell: `irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1 | iex` ([installation](docs/installation.md#windows)). Prebuilt archives for Linux, macOS and Windows are in the [releases](https://github.com/rainer-sharp/Ai-Swarms.net/releases); building from source and setting up step by step: [installation](docs/installation.md).
 
-By hand instead: [releases](https://github.com/rainer-sharp/Ai-Swarms.net/releases) contain the program ready to run for Linux, macOS and Windows ([installation](docs/installation.md#prebuilt-binaries)); building it yourself needs Go 1.27:
-
-```sh
-git clone https://github.com/rainer-sharp/Ai-Swarms.net.git
-cd Ai-Swarms.net
-go build -o swarmainet ./cmd/swarmainet
-
-./swarmainet setup                   # dialogue as above; or step by step:
-./swarmainet init                    # creates ~/.swarmainet/config.yaml and a private network of your own
-$EDITOR ~/.swarmainet/config.yaml    # add your models under backends
-./swarmainet run
-```
-
-An example of the `backends` section with two model families is in [`config.example.yaml`](config.example.yaml). Then:
+When the node runs, test it:
 
 ```sh
 curl -s http://127.0.0.1:7711/v1/chat/completions -H 'Content-Type: application/json' \
   -d '{"model":"swarmainet","messages":[{"role":"user","content":"What is a prime sieve?"}]}'
 ```
 
-Or in Open WebUI, enter the URL `http://127.0.0.1:7711/v1` under *Settings → Connections* and select the model `swarmainet`.
+Or in Open WebUI, enter the URL `http://127.0.0.1:7711/v1` under *Settings → Connections* and select the model `swarmainet`. The answer shows which models worked on it.
 
-> `init` sets up a **private network of your own** with a fresh key: only your devices that you invite can see the node. For the open network, run `swarmainet init -open` instead; there the node is visible to others with its peer ID and address, but accepts no foreign tasks until you enable that ([network types](docs/networks.md)).
-
-**Connecting more devices:** on a running node, run `swarmainet invite -with-key`, and on the new device `swarmainet join '<link>'`. On a LAN the devices then find each other on their own; for multiple sites see [Network types](docs/networks.md#several-sites).
+- **Which network:** `setup` offers the open network, a **private network of your own** or an invitation link. In a private network, only your devices that you invite can see the node; in the open network it is visible to others with its peer ID and address, but accepts no foreign tasks until you enable that ([network types](docs/networks.md)).
+- **More devices:** on a running node, run `swarmainet invite -with-key`, and on the new device choose the invitation link in `setup` (or `swarmainet join '<link>'`). On a LAN the devices then find each other on their own; for multiple sites see [network types](docs/networks.md#several-sites).
+- **Devices and containers without a node of their own:** allow remote access in `setup` and give each application its own key ([usage](docs/usage.md#remote-access-from-the-local-network)).
 
 ## Documentation
 
@@ -85,6 +88,8 @@ Or in Open WebUI, enter the URL `http://127.0.0.1:7711/v1` under *Settings → C
 | [Glossary](docs/glossary.md) | Terms from network, tasks, cooperation and credit |
 | [Specification](spec/README.md) | Protocol, network layer, security model |
 | [Changelog](CHANGELOG.md) | Changes per version |
+
+All documents exist in English and German; each German version has the same file name in a `de/` subfolder, starting with [de/README.md](de/README.md).
 
 ## Security
 

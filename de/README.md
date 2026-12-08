@@ -7,11 +7,25 @@
 
 [English](../README.md) · **Deutsch**
 
-**Ein LLM-Schwarm: Lokale Sprachmodelle bilden ein Team.** AI-Swarms.net verbindet die Rechner, auf denen Sie Modelle mit Ollama, llama.cpp, vLLM oder LM Studio betreiben, zu einem Schwarm. Für jede Anfrage stellt er ein Team zusammen: Ein Modell entwirft, ein Modell einer anderen Familie prüft, und nur bei Mängeln wird nachgebessert. Ihre Anwendungen sprechen mit dem Schwarm wie mit einem einzelnen OpenAI-Endpunkt.
+<p align="center">
+  <a href="https://github.com/rainer-sharp/Ai-Swarms.net/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/rainer-sharp/Ai-Swarms.net"></a>
+  <a href="../LICENSE"><img alt="Lizenz: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
+  <img alt="Linux, macOS, Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey">
+</p>
 
-> **LLM-Schwarm, kein Agenten-Schwarm.** Mit „KI-Schwarm“ ist meist ein Framework gemeint, in dem ein Programm mehrere Agenten steuert – Rollen mit eigenen Prompts und Werkzeugen, oft alle auf demselben Cloud-Modell. AI-Swarms.net setzt eine Ebene darunter an: Mitglieder des Schwarms sind die Sprachmodelle selbst, die auf verschiedenen Rechnern und Modellservern laufen und sich über ein Peer-to-Peer-Netz finden. Agenten und Anwendungen nutzen den Schwarm wie ein einzelnes Modell; ein Coding-Agent arbeitet mit ihm wie mit jeder OpenAI-kompatiblen API. Der Schwarm teilt auch kein Modell auf mehrere Rechner auf: Jedes Modell läuft vollständig auf seinem eigenen Rechner.
+**Lokale Sprachmodelle bilden ein Team.** AI-Swarms.net verbindet die Rechner, auf denen Sie Modelle betreiben – mit Ollama, llama.cpp, vLLM oder LM Studio –, zu einem Schwarm. Für jede Anfrage stellt er ein Team zusammen: Ein Modell entwirft, ein Modell einer anderen Familie prüft, und nur bei Mängeln wird nachgebessert. Ihre Anwendungen sprechen mit dem Schwarm wie mit einem einzelnen OpenAI-Endpunkt – ohne Cloud, ohne zentralen Server.
 
-> **Status: in aktiver Entwicklung und im Einsatz auf echter Hardware.** Der lokale Schwarm sowie private Netze, Gruppennetze und das offene Netz funktionieren über mehrere Standorte. Protokoll in Version 0.1, inkompatible Änderungen sind noch möglich. Was gemessen ist und was noch offen: [Stand](../docs/de/status.md).
+<p align="center"><img src="../docs/de/overview.svg" width="860" alt="Anwendungen nutzen einen OpenAI-Endpunkt; der Knoten bildet ein Team aus Modellen auf mehreren Rechnern"></p>
+
+**Ausprobieren** auf einem Rechner mit einem Modellserver wie Ollama, unter Linux oder macOS – ein Befehl installiert das neueste Release und richtet in einem kurzen Dialog einen Knoten ein; Ihre Modelle findet er selbst:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.sh | sh
+```
+
+Unter Windows in der PowerShell: `irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1 | iex`. Danach Open WebUI, die IDE oder einen beliebigen OpenAI-Client auf `http://127.0.0.1:7711/v1` richten und das Modell `swarmainet` wählen. Mehr im [Schnellstart](#schnellstart).
+
+> **Stand:** ein Prototyp in aktiver Entwicklung, im Einsatz auf echter Hardware über mehrere Standorte, mit Messungen statt Versprechen. Protokoll in Version 0.1; inkompatible Änderungen sind noch möglich. Was gemessen ist und was noch offen: [Stand](../docs/de/status.md).
 
 ## Warum ein Schwarm
 
@@ -22,9 +36,12 @@
 
 Noch nicht gezeigt ist, ob ein Team von Chat-Modellen bei Text, Code und Rechnen bessere Antworten liefert als das beste Einzelmodell. Dafür braucht es größere Tests mit vielen Teilnehmern ([Stand](../docs/de/status.md#was-gezeigt-ist-und-was-offen-bleibt)).
 
+**Ein LLM-Schwarm, kein Agenten-Schwarm.** Mit „KI-Schwarm“ ist meist ein Framework gemeint, in dem ein Programm mehrere Agenten steuert – Rollen mit eigenen Prompts und Werkzeugen, oft alle auf demselben Cloud-Modell. AI-Swarms.net setzt eine Ebene darunter an: Mitglieder des Schwarms sind die Sprachmodelle selbst, auf verschiedenen Rechnern und Modellservern, die sich über ein Peer-to-Peer-Netz finden. Agenten und Anwendungen nutzen den Schwarm wie ein einzelnes Modell. Der Schwarm teilt auch kein Modell auf mehrere Rechner auf: Jedes Modell läuft vollständig auf seinem eigenen Rechner.
+
 ## Was es kann
 
 - **Ein Endpunkt für alle Modelle:** OpenAI-kompatible API auf `http://127.0.0.1:7711/v1` für Open WebUI, IDEs und Coding-Agenten, auch mit Werkzeug-Aufrufen.
+- **Ein Hub für das ganze lokale Netz:** Andere Geräte, Container und Agenten nutzen einen Knoten mit je eigenem Schlüssel, auf Wunsch über TLS, ohne selbst einen Knoten zu betreiben ([Fernzugriff](../docs/de/usage.md#fernzugriff-aus-dem-lokalen-netz)).
 - **Zusammenarbeit nach Muster:** bester Spezialist, mehrere Modelle parallel mit Synthese oder Entwurf mit Prüfung durch eine andere Modellfamilie. Die Antwort zeigt, welches Modell was beigetragen hat.
 - **Drei Netzarten:**
   - **Privates Netz** für die eigenen Geräte, abgeschlossen mit einem gemeinsamen Schlüssel.
@@ -33,42 +50,30 @@ Noch nicht gezeigt ist, ob ein Team von Chat-Modellen bei Text, Code und Rechnen
 - **Über Standorte hinweg:** Knoten hinter NAT, CGNAT oder DS-Lite finden sich ohne offene Ports, direkt, per Hole Punching oder über einen Helfer.
 - **Ihre Daten bleiben bei Ihnen:** Sie legen je Anfrage fest, wer sie sehen darf (nur lokal, vertraute Geräte, öffentlich). Welche Werkzeuge fremde Modelle sehen, bestimmen Sie je Netz.
 - **Ihre Hardware bleibt Ihre:** Eigene Anfragen haben Vorrang. Für andere rechnet ein Knoten nur, wenn Sie es einschalten, und nur in Zeitfenstern, unter GPU- und Temperaturgrenzen oder bei PV-Überschuss.
+- **Fair im offenen Netz:** Fremde werden im Verhältnis zu dem bedient, was sie zurückgeben, und geprüfte Arbeit zählt mehr als viele Tokens; Trittbrettfahrer und falsche Identitäten bekommen höchstens ein Zehntel der Kapazität, gemessen in einer Simulation und auf Hardware ([Kredit](../spec/de/credit.md)).
 
 ## Schnellstart
 
-Voraussetzungen: ein laufender Inferenz-Server mit OpenAI-kompatibler API, z. B. Ollama. Unter Linux und macOS installiert ein Befehl das neueste Release und richtet den Knoten in einem kurzen Dialog ein – Netz, Modelle, Anbieten, Dienst ([Installation](../docs/de/installation.md#schnellstart)):
+Voraussetzungen: ein laufender Inferenz-Server mit OpenAI-kompatibler API, z. B. Ollama. Unter Linux und macOS installiert ein Befehl das neueste Release und richtet den Knoten in einem kurzen Dialog ein – Netz, Modelle, Anbieten, Fernzugriff, Dienst ([Installation](../docs/de/installation.md#schnellstart)):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.sh | sh
 ```
 
-Unter Windows in der PowerShell: `irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1 | iex` ([Installation](../docs/de/installation.md#windows)).
+Unter Windows in der PowerShell: `irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1 | iex` ([Installation](../docs/de/installation.md#windows)). Fertige Archive für Linux, macOS und Windows liegen in den [Releases](https://github.com/rainer-sharp/Ai-Swarms.net/releases); aus den Quellen bauen und Schritt für Schritt einrichten: [Installation](../docs/de/installation.md).
 
-Stattdessen von Hand: Die [Releases](https://github.com/rainer-sharp/Ai-Swarms.net/releases) enthalten das Programm fertig für Linux, macOS und Windows ([Installation](../docs/de/installation.md#fertige-programmdateien)); selbst bauen braucht Go 1.27:
-
-```sh
-git clone https://github.com/rainer-sharp/Ai-Swarms.net.git
-cd Ai-Swarms.net
-go build -o swarmainet ./cmd/swarmainet
-
-./swarmainet setup                   # Dialog wie oben; oder Schritt für Schritt:
-./swarmainet init                    # legt ~/.swarmainet/config.yaml und ein eigenes privates Netz an
-$EDITOR ~/.swarmainet/config.yaml    # Modelle unter backends eintragen
-./swarmainet run
-```
-
-Ein Beispiel für den Abschnitt `backends` mit zwei Modellfamilien steht in [`config.example.yaml`](../config.example.yaml). Danach:
+Läuft der Knoten, ein erster Test:
 
 ```sh
 curl -s http://127.0.0.1:7711/v1/chat/completions -H 'Content-Type: application/json' \
   -d '{"model":"swarmainet","messages":[{"role":"user","content":"Was ist ein Primzahlsieb?"}]}'
 ```
 
-Oder in Open WebUI unter *Einstellungen → Verbindungen* die URL `http://127.0.0.1:7711/v1` eintragen und das Modell `swarmainet` wählen.
+Oder in Open WebUI unter *Einstellungen → Verbindungen* die URL `http://127.0.0.1:7711/v1` eintragen und das Modell `swarmainet` wählen. Die Antwort zeigt, welche Modelle daran gearbeitet haben.
 
-> `init` richtet ein **eigenes privates Netz** mit frischem Schlüssel ein: Nur Ihre Geräte, die Sie einladen, sehen den Knoten. Für das offene Netz stattdessen `swarmainet init -open`; dort ist der Knoten für andere mit Peer-ID und Adresse sichtbar, nimmt aber keine fremden Aufträge an, bis Sie das einschalten ([Netzarten](../docs/de/networks.md)).
-
-**Weitere Geräte verbinden:** Auf einem laufenden Knoten `swarmainet invite -with-key` aufrufen und auf dem neuen Gerät `swarmainet join '<link>'`. Im LAN finden sich die Geräte danach selbst; für mehrere Standorte siehe [Netzarten](../docs/de/networks.md#mehrere-standorte).
+- **Welches Netz:** `setup` bietet das offene Netz, ein **eigenes privates Netz** oder einen Einladungslink an. Im privaten Netz sehen nur Ihre Geräte, die Sie einladen, den Knoten; im offenen Netz ist er für andere mit Peer-ID und Adresse sichtbar, nimmt aber keine fremden Aufträge an, bis Sie das einschalten ([Netzarten](../docs/de/networks.md)).
+- **Weitere Geräte:** Auf einem laufenden Knoten `swarmainet invite -with-key` aufrufen und auf dem neuen Gerät in `setup` den Einladungslink wählen (oder `swarmainet join '<link>'`). Im LAN finden sich die Geräte danach selbst; für mehrere Standorte siehe [Netzarten](../docs/de/networks.md#mehrere-standorte).
+- **Geräte und Container ohne eigenen Knoten:** in `setup` den Fernzugriff erlauben und jeder Anwendung einen eigenen Schlüssel geben ([Nutzung](../docs/de/usage.md#fernzugriff-aus-dem-lokalen-netz)).
 
 ## Dokumentation
 
@@ -83,6 +88,8 @@ Oder in Open WebUI unter *Einstellungen → Verbindungen* die URL `http://127.0.
 | [Glossar](../docs/de/glossary.md) | Begriffe aus Netz, Aufträgen, Kooperation und Kredit |
 | [Spezifikation](../spec/de/README.md) | Protokoll, Netzschicht, Sicherheitsmodell |
 | [Änderungen](CHANGELOG.md) | Änderungen je Version |
+
+Alle Dokumente gibt es auf Englisch und Deutsch; die deutsche Fassung trägt jeweils denselben Dateinamen in einem Unterordner `de/`.
 
 ## Sicherheit
 
