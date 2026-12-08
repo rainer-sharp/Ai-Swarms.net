@@ -16,6 +16,7 @@ Versionierte, sprachunabhängige Spezifikation von AI-Swarms.net. Grundlage ist 
 | [benchmark.md](benchmark.md) | Erste Benchmark-Runde: Aufbau, Aufgaben, Ablauf, Ergebnis, offene Fragen |
 | [benchmark-pool.md](benchmark-pool.md) | Phase 4 (Entwurf): Kanarien-Pool ohne Prüfstelle: Generatoren, die für jede Kanarie eine neue Aufgabe mit berechneter Lösung erzeugen; keine eigenen Messsätze |
 | [sandbox.md](sandbox.md) | Phase 4 (Entwurf): fremden Code für Code-Prüfungen und Kanarien in einer `bwrap`-Sandbox ausführen (WebAssembly zurückgestellt), Prüfung, die sich nicht fälschen lässt |
+| [remote-access.md](remote-access.md) | Phase 4 (Entwurf): Fernzugriff auf die OpenAI-API eines Hubs aus dem lokalen Netz, ein Schlüssel je Client, eine Instanz je Netzart, Verwaltung bleibt auf localhost |
 | [credit.md](credit.md) | Phase 4 (Entwurf): gegenseitiger Kredit, Konten je Peer aus Quittungen, Kreditgrenzen, Unchoking für Neulinge, Belohnungen, Verrechnung unter einander vertrauenden Peers |
 
 **Versionierung:** `MAJOR.MINOR`. Inkompatible Änderungen erhöhen die Protokoll-ID (`/swarmainet/<version>`). Neue optionale Payload-Felder sind kompatibel. Eine zweite, unabhängige Implementierung (z. B. Rust) prüft die Spezifikation auf Interoperabilität.

@@ -4,6 +4,12 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
+## [Unveröffentlicht]
+
+### Hinzugefügt
+
+- **Spezifikationsentwurf Fernzugriff** ([Fernzugriff](../spec/de/remote-access.md)): Geräte, Container und Agenten im lokalen Netz nutzen die OpenAI-API eines Hubs mit einem Schlüssel je Client, statt jeweils einen Knoten zu betreiben. Standardmäßig aus, nur private Adressen, nur `/v1`, Verwaltung bleibt auf localhost, eine Instanz je Netzart (privat, Gruppe, öffentlich). Noch nicht umgesetzt.
+
 ## [0.15.1] – 2026-12-07
 
 Die Aktualisierung eines Knotens unter Windows funktioniert jetzt zuverlässig: Nach einer Aktualisierung startet der Knoten wieder, statt bis zum nächsten Hochfahren aus zu bleiben, und Fehler, die einen Knoten ohne Konsole beenden, landen in seiner Protokolldatei. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.15.1 und 0.13.x bis 0.15.0 arbeiten zusammen.

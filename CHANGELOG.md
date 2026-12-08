@@ -4,6 +4,12 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
+## [Unreleased]
+
+### Added
+
+- **Specification draft: remote access** ([remote access](spec/remote-access.md)): devices, containers and agents in the local network use the OpenAI API of a hub with a key per client instead of running a node each. Off by default, only private addresses, only `/v1`, management stays on localhost, one instance per network type (private, group, public). Not implemented yet.
+
 ## [0.15.1] – 2026-12-07
 
 Updating a node on Windows now works reliably: after an update, the node starts again instead of staying off until the next boot, and errors that end a node without a console land in its log file. The protocol stays at version 0.1; nodes with 0.15.1 and 0.13.x to 0.15.0 work together.

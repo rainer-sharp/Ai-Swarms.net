@@ -32,7 +32,8 @@
 | Provider overload | REM: slots, time windows, GPU minutes, mean utilisation, temperature, RAM reserve; max. 4 streams per peer; 4 MiB per message | implemented |
 | Own use displaced | own use aborts foreign jobs | implemented |
 | Coordinator reads or misuses handed-over jobs | only to peers trusted on both sides, coordination opt-in (`coordinate_for_others`), `local` never; at most 4 jobs for others, 2 per peer; each requester only sees its own jobs. The coordinator sees the job in plain text and applies the privacy class with its own trust list. A substitute coordinator (which also sees the task) only on request per job, only if it trusts the requester; checkpoints only in memory. Double execution after a takeover: providers refuse older lease epochs | implemented |
-| Access to the gateway from outside | bound to localhost only, check of sender and Host header | implemented |
+| Access to the gateway from outside | management bound to localhost only, check of sender and Host header | implemented |
+| Misuse of remote access to the OpenAI API | off by default; only private addresses of the local network; a revocable key per client, only its hash stored; only `/v1`; privacy class per client; one network per hub; blocking after failed attempts ([remote access](remote-access.md) § 10) | draft |
 | Free riders | credit limits, tit-for-tat, limited optimistic unchoking | receipts from phase 1, credit from phase 4, draft: [credit](credit.md) |
 | Sybil | proof of useful work, earned trust, guarantees | phase 1: trusted circle only |
 | Rating cartels | subjective trust, objective checks before opinions | phase 3 |
