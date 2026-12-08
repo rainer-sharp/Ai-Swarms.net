@@ -4,6 +4,12 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
+## [Unveröffentlicht]
+
+### Behoben
+
+- **`install.sh` startet auch Dienste aus der Vorlage neu:** Es erkannte nur systemd-Benutzerdienste, deren `ExecStart` das Programm mit vollem Pfad nennt, wie `swarmainet setup` es schreibt. Dienste aus der Vorlage in `deploy/linux`, die `%h/.local/bin/swarmainet` schreibt, liefen mit der alten Fassung weiter, und das Skript meldete „keine laufenden Dienste“.
+
 ## [0.19.1] – 2026-12-08
 
 Ein neuer Knoten im offenen Netz ohne eigenes Modell bekommt jetzt gleich Antworten, auch aus Open WebUI: `swarmainet setup` fragt, wohin eigene Anfragen gehen dürfen, statt jede Anfrage auf eigenen und vertrauten Geräten zu halten. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.19.1 und 0.13.x bis 0.19.0 arbeiten zusammen.

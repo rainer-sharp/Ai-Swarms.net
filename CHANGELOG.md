@@ -4,6 +4,12 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
+## [Unreleased]
+
+### Fixed
+
+- **`install.sh` restarts services from the template too:** it only recognised systemd user services whose `ExecStart` names the program with the full path, as `swarmainet setup` writes it. Services set up from the template in `deploy/linux`, which writes `%h/.local/bin/swarmainet`, kept running with the old version and the script reported “no running services”.
+
 ## [0.19.1] – 2026-12-08
 
 A new node in the open network without an own model now gets answers right away, also from Open WebUI: `swarmainet setup` asks where own requests may go instead of keeping every request on own and trusted devices. The protocol stays at version 0.1; nodes with 0.19.1 and 0.13.x to 0.19.0 work together.

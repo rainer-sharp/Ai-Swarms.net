@@ -79,10 +79,13 @@ printf 'Installiert: %s (%s)\n' "$bin/swarmainet" "$("$bin/swarmainet" version)"
 # Laufende Dienste, die dieses Programm starten, mit der neuen Fassung neu starten.
 restarted=0
 units="$HOME/.config/systemd/user"
+hbin=$(printf '%s' "$bin" | sed "s#^$HOME#%h#")
 if [ "$os" = linux ] && [ -d "$units" ] && command -v systemctl >/dev/null 2>&1; then
 	for f in "$units"/swarmainet*.service; do
 		[ -f "$f" ] || continue
-		grep -q "^ExecStart=$bin/swarmainet " "$f" || continue
+		# Dienste aus setup nennen den Pfad ausgeschrieben, die Vorlage in
+		# deploy/linux schreibt %h für das Heimatverzeichnis.
+		grep -qF "ExecStart=$bin/swarmainet " "$f" || grep -qF "ExecStart=$hbin/swarmainet " "$f" || continue
 		u=$(basename "$f" .service)
 		if systemctl --user is-active --quiet "$u"; then
 			systemctl --user restart "$u" && echo "Dienst $u neu gestartet." && restarted=1
