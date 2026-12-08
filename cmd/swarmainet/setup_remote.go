@@ -35,7 +35,23 @@ func setupRemote(e *setupEnv, path string, cfg *config.Config) (*remoteSetup, er
 			return nil, err
 		}
 		fmt.Fprintln(e.out, "Fernzugriff aus dem lokalen Netz ist eingeschaltet; Clients verwalten mit `swarmainet client`.")
-		return &remoteSetup{urls: urlsFor(addrs, cfg.Remote.TLSMode() != "off")}, nil
+		res := &remoteSetup{}
+		// TLS nachträglich: vorhandene Clients müssen dann auf https umstellen.
+		if cfg.Remote.TLSMode() == "off" {
+			fmt.Fprintln(e.out, "Die Verbindungen sind nicht verschlüsselt. Mit TLS müssen vorhandene Clients auf https://")
+			fmt.Fprintln(e.out, "umstellen und einmal der Zertifizierungsstelle dieses Hubs vertrauen.")
+			if e.yes("TLS jetzt einschalten?", false) {
+				if err := config.UpdateSection(path, "remote", map[string]any{"tls": "auto"}); err != nil {
+					return nil, err
+				}
+				cfg.Remote.TLS = "auto"
+			}
+		}
+		if err := caInfo(cfg, res); err != nil {
+			return nil, err
+		}
+		res.urls = urlsFor(addrs, cfg.Remote.TLSMode() != "off")
+		return res, nil
 	}
 	if len(cfg.Node.Networks) > 0 {
 		fmt.Fprintln(e.out, "Fernzugriff gibt es nur für Instanzen mit genau einem Schwarmnetz; diese hat mehrere.")
@@ -85,15 +101,8 @@ func setupRemote(e *setupEnv, path string, cfg *config.Config) (*remoteSetup, er
 	cfg.Remote = config.Remote{Enabled: true, Listen: listen, TLS: mode}
 
 	res := &remoteSetup{}
-	if mode == "auto" {
-		host, _ := os.Hostname()
-		t, err := remote.NewTLS(cfg.Remote, cfg.Node.DataDir, host)
-		if err != nil {
-			return nil, err
-		}
-		info := t.Info()
-		res.caFile, _ = info["ca_file"].(string)
-		res.caSHA, _ = info["ca_sha256"].(string)
+	if err := caInfo(cfg, res); err != nil {
+		return nil, err
 	}
 	for {
 		name := e.ask("Name des ersten Clients (z. B. open-webui, laptop)", "standard")
@@ -146,4 +155,21 @@ func showRemote(e *setupEnv, r *remoteSetup, exe, path string) {
 		fmt.Fprintln(e.out, "Hinweis: ohne TLS gehen Anfragen, Antworten und Schlüssel im Klartext durch das lokale Netz;")
 		fmt.Fprintln(e.out, "         in Netzen, die andere mitnutzen (Gast-WLAN, Büro), den Fernzugriff aus lassen.")
 	}
+}
+
+// caInfo legt bei tls: auto die Zertifizierungsstelle an, falls sie fehlt,
+// und übernimmt Datei und Fingerabdruck für die Zusammenfassung.
+func caInfo(cfg *config.Config, res *remoteSetup) error {
+	if cfg.Remote.TLSMode() != "auto" {
+		return nil
+	}
+	host, _ := os.Hostname()
+	t, err := remote.NewTLS(cfg.Remote, cfg.Node.DataDir, host)
+	if err != nil {
+		return err
+	}
+	info := t.Info()
+	res.caFile, _ = info["ca_file"].(string)
+	res.caSHA, _ = info["ca_sha256"].(string)
+	return nil
 }

@@ -119,6 +119,8 @@ TLS ist optional. `remote.tls` wählt eine von drei Betriebsarten:
 2. es legt den ersten Client an (Name erfragt, Standard `standard`) und zeigt URL und Schlüssel einmal, auf Wunsch als QR-Code;
 3. es fragt, ob Verbindungen verschlüsselt werden (`tls: auto`, Standard nein); mit TLS legt es die Zertifizierungsstelle gleich an und nennt Datei und Fingerabdruck, ohne TLS weist es auf § 8.1 hin.
 
+Ist der Fernzugriff schon ohne TLS eingeschaltet, bietet `setup` an, TLS einzuschalten (`tls: auto`); Port und Clients bleiben, die Clients müssen auf `https://` umstellen und der Zertifizierungsstelle vertrauen.
+
 Unter Windows deckt die Firewall-Regel der geplanten Aufgabe auch die Fernadresse ab (private und Domänennetze).
 
 ## 10. Bedrohungen

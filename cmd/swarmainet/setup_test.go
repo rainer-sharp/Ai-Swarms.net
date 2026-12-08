@@ -447,8 +447,9 @@ func TestSetupRemoteExisting(t *testing.T) {
 		t.Fatalf("doppelter name nicht gemeldet:\n%s", r.out)
 	}
 
-	// Ein zweiter Aufruf fragt nicht erneut und legt keinen Schlüssel an.
-	r = newSetupRun(t, "\nn\nn\n")
+	// Ein zweiter Aufruf fragt nicht erneut und legt keinen Schlüssel an;
+	// TLS bleibt aus, wenn man es nicht einschaltet.
+	r = newSetupRun(t, "\n\nn\nn\n")
 	r.env.ifaceAddrs = lanAddrs
 	if err := cmdSetup(path, r.env); err != nil {
 		t.Fatal(err)
@@ -504,5 +505,39 @@ func TestSetupRemoteTLS(t *testing.T) {
 	}
 	if strings.Contains(out, "im Klartext") {
 		t.Error("klartext-hinweis trotz tls")
+	}
+}
+
+// TestSetupRemoteTLSLater: TLS lässt sich bei eingeschaltetem Fernzugriff
+// nachträglich einschalten; Clients und Port bleiben.
+func TestSetupRemoteTLSLater(t *testing.T) {
+	path := initAt(t, true)
+	if err := config.UpdateSection(path, "remote", map[string]any{"enabled": true, "listen": []string{"private:7800"}}); err != nil {
+		t.Fatal(err)
+	}
+	cfg := loadCfg(t, path)
+	if _, err := remote.AddClient(cfg.Node.DataDir, "open-webui", "", 0, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	r := newSetupRun(t, "\nj\nn\nn\n")
+	r.env.ifaceAddrs = lanAddrs
+	if err := cmdSetup(path, r.env); err != nil {
+		t.Fatalf("%v\n%s", err, r.out)
+	}
+	cfg = loadCfg(t, path)
+	if cfg.Remote.TLSMode() != "auto" || !slices.Equal(cfg.Remote.Listen, []string{"private:7800"}) {
+		t.Fatalf("remote %+v", cfg.Remote)
+	}
+	if cs, _ := remote.LoadClients(cfg.Node.DataDir); len(cs) != 1 {
+		t.Fatalf("clients %+v", cs)
+	}
+	out := r.out.String()
+	for _, want := range []string{"https://192.168.1.5:7800/v1", remote.CAFile, "SHA-256 ", "auf https://"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("fehlt %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "sk-swarm-") {
+		t.Error("neuer schlüssel angezeigt")
 	}
 }

@@ -8,7 +8,7 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ### Added
 
-- **Optional TLS for remote access** ([remote access](spec/remote-access.md) § 8): `remote.tls: auto` creates a certificate authority of its own on the hub (`remote-ca.pem`) and serves only HTTPS (TLS 1.2 or newer) with a certificate for all addresses of the hub, reissued when an address is added. Name constraints keep the certificate authority from certifying anything but private addresses and the hub's name, never names on the internet. `remote.tls: files` uses a certificate of your own (`tls_cert`, `tls_key`) and picks up renewed files within a minute. `swarmainet setup` asks for it and shows file and fingerprint; the status shows the mode. Off by default. ([usage](docs/usage.md#remote-access-from-the-local-network))
+- **Optional TLS for remote access** ([remote access](spec/remote-access.md) § 8): `remote.tls: auto` creates a certificate authority of its own on the hub (`remote-ca.pem`) and serves only HTTPS (TLS 1.2 or newer) with a certificate for all addresses of the hub, reissued when an address is added. Name constraints keep the certificate authority from certifying anything but private addresses and the hub's name, never names on the internet. `remote.tls: files` uses a certificate of your own (`tls_cert`, `tls_key`) and picks up renewed files within a minute. `swarmainet setup` asks for it, also for a hub whose remote access is already on, and shows file and fingerprint; the status shows the mode. Off by default. ([usage](docs/usage.md#remote-access-from-the-local-network))
 
 ## [0.16.0] – 2026-12-08
 

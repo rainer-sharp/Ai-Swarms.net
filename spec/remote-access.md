@@ -119,6 +119,8 @@ TLS is optional. `remote.tls` chooses one of three modes:
 2. it creates the first client (name asked, default `standard`) and shows URL and key once, optionally as a QR code;
 3. it asks whether connections are encrypted (`tls: auto`, default no); with TLS it creates the certificate authority at once and shows file and fingerprint, without TLS it points out § 8.1.
 
+If remote access is already on without TLS, `setup` offers to switch TLS on (`tls: auto`); port and clients stay, the clients have to switch to `https://` and trust the certificate authority.
+
 On Windows, the firewall rule of the scheduled task also covers the remote address (private and domain networks).
 
 ## 10. Threats
