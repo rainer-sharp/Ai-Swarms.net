@@ -25,6 +25,8 @@ curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/ins
 
 On Windows, in PowerShell: `irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1 | iex`. Then point Open WebUI, your IDE or any OpenAI client at `http://127.0.0.1:7711/v1` and choose the model `swarmainet`. More in the [quick start](#quick-start).
 
+<p align="center"><img src="docs/demo.svg" width="900" alt="A real request: draft by llama3.1:8b on node A, review by Qwen3.8-Flash on node B with two flaws found, revision on node A, then the answer"></p>
+
 > **Status:** a prototype in active development, running on real hardware across several sites, with measurements instead of promises. Protocol version 0.1; incompatible changes are still possible. What is measured and what is still open: [status](docs/status.md).
 
 ## Why a swarm

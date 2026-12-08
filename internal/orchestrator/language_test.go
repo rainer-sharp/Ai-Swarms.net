@@ -107,3 +107,24 @@ func TestEnglishTableFormats(t *testing.T) {
 		}
 	}
 }
+
+// TestUserFacingPromptsInEnglish: Prüfer und Synthese bekommen bei einer
+// englischen Anfrage die englische Anweisung, sonst die deutsche.
+func TestUserFacingPromptsInEnglish(t *testing.T) {
+	en := []protocol.ChatMessage{{Role: "user", Content: "Write a Python function that checks whether a string is a valid IPv4 address."}}
+	de := []protocol.ChatMessage{{Role: "user", Content: "Schreibe eine Funktion, die prüft, ob das eine IPv4-Adresse ist."}}
+	p := plan{Nodes: []planNode{{ID: "a", Prompt: "x"}}}
+	for name, b := range map[string]func([]protocol.ChatMessage) string{
+		"prüfer":       func(m []protocol.ChatMessage) string { return verifyPrompt(m, "d", "code.python")[0].Content },
+		"rechenprüfer": func(m []protocol.ChatMessage) string { return verifyPrompt(m, "d", "reasoning.math")[0].Content },
+		"synthese":     func(m []protocol.ChatMessage) string { return synthPrompt(m, []string{"a"}, nil)[0].Content },
+		"graph":        func(m []protocol.ChatMessage) string { return graphSynthPrompt(m, p, nil)[0].Content },
+	} {
+		if s := b(en); !strings.HasPrefix(s, "You are") || strings.Contains(s, "Risiken") {
+			t.Errorf("%s englisch: %s", name, s)
+		}
+		if s := b(de); !strings.HasPrefix(s, "Du bist") {
+			t.Errorf("%s deutsch: %s", name, s)
+		}
+	}
+}

@@ -10,6 +10,7 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 - **Antworten in der Sprache der Anfrage:** Die Anweisungen an Prüfer, Synthese, Planer, Minimierung und Bilderfassung sind deutsch und sagten nicht, in welcher Sprache geantwortet werden soll. Auf eine englische Frage kamen Befunde des Prüfers und Teile der Endantwort oft auf Deutsch. Der Knoten erkennt jetzt die Sprache der letzten Nutzernachricht (Englisch oder Deutsch, sonst „die Sprache der Aufgabe“) und nennt sie in jeder Anweisung; Bildbeschreibungen für die Bilderzeugung bleiben englisch. Getestet mit einer englischen und einer deutschen Anfrage: Antwort und Befunde in der Sprache der Frage.
 - **Überschriften im Denkbereich in der Sprache der Anfrage:** Bei einer englischen Anfrage heißen die Schritte jetzt „Draft“, „Review“, „Revision“, „Synthesis“ usw., und auch Hinweise wie „Verdict: flaws“, „Subtask a: done“ und der Trenner nach einer verworfenen Fassung sind englisch; sonst bleibt alles deutsch. Einschränkungen im Feld `swarmainet.limitations` und die Protokolle bleiben deutsch.
+- **Englische Anweisungen für Prüfer und Synthese:** Bei einer englischen Anfrage bekommen sie ihre Anweisung jetzt auf Englisch. Ein kleines Modell schrieb sonst trotz Sprachhinweis „Offene Risiken“ ans Ende einer englischen Antwort, weil es der deutschen Formulierung folgte.
 
 ## [0.18.0] – 2026-12-08
 

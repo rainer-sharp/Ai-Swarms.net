@@ -53,6 +53,17 @@ var english = map[string]string{
 // (auch für das Gateway).
 func English(msgs []protocol.ChatMessage) bool { return detectLanguage(lastUser(msgs)) == "en" }
 
+// pick wählt die Anweisung an ein Modell, dessen Text der Nutzer sieht
+// (Prüfer, Synthese): bei einer englischen Anfrage die englische Fassung.
+// Kleine Modelle folgen sonst Wendungen der deutschen Anweisung wörtlich
+// (etwa „Offene Risiken“), trotz languageNote.
+func pick(msgs []protocol.ChatMessage, de, en string) string {
+	if English(msgs) {
+		return en
+	}
+	return de
+}
+
 // tr übersetzt einen Text des Denkbereichs bei einer englischen Anfrage und
 // setzt args wie fmt.Sprintf ein.
 func (r *run) tr(de string, args ...any) string {
