@@ -112,8 +112,25 @@ A client's privacy class is the most open one it may use; without the header `X-
 | curl | `curl --cacert remote-ca.pem https://192.168.1.20:7712/v1/models -H "Authorization: Bearer sk-swarm-…"` |
 | Python `openai` | `OpenAI(base_url="https://192.168.1.20:7712/v1", api_key="sk-swarm-…", http_client=httpx.Client(verify="remote-ca.pem"))` |
 | Linux (system-wide, e.g. for Open WebUI on the host) | `sudo cp remote-ca.pem /usr/local/share/ca-certificates/ai-swarms-hub.crt && sudo update-ca-certificates` |
-| Docker container | mount the file to `/usr/local/share/ca-certificates/ai-swarms-hub.crt` and run `update-ca-certificates` in the container, or build it into the image |
+| Open WebUI in Docker | see below |
 | Windows (current user) | `Import-Certificate -FilePath remote-ca.pem -CertStoreLocation Cert:\CurrentUser\Root` |
+
+**Open WebUI in Docker** uses Python; it trusts a bundle that `SSL_CERT_FILE` points to. Put the bundle into its data volume, so that it survives recreating the container (on the hub, container name `open-webui`, standard image):
+
+```sh
+docker exec open-webui sh -c 'cp "$(python3 -c "import certifi; print(certifi.where())")" /app/backend/data/ca-bundle.pem'
+docker exec -i open-webui sh -c 'cat >> /app/backend/data/ca-bundle.pem' < ~/.swarmainet/remote-ca.pem
+```
+
+Then add to the service in the Compose file and recreate the container:
+
+```yaml
+    environment:
+      - SSL_CERT_FILE=/app/backend/data/ca-bundle.pem
+      - REQUESTS_CA_BUNDLE=/app/backend/data/ca-bundle.pem
+```
+
+In Portainer, enter the lines in the stack's **editor** (the Compose file), not under “Environment variables” of the stack: those only replace placeholders in the Compose file and do not reach the container. Check with `docker exec open-webui env | grep SSL_CERT_FILE`, then set the connection in Open WebUI to `https://…/v1`. After an update of the image, repeat the two commands, so that the bundle contains its current certificate authorities.
 
 Compare the SHA-256 fingerprint that `setup` and `swarmainet status` show (`remote.tls.ca_sha256`) with that of the copied file. The certificate authority can only certify private addresses and the hub's name, never names on the internet; its key `remote-ca.key` never leaves the hub. Instead of `auto`, `remote.tls: files` with `tls_cert` and `tls_key` uses a certificate of your own; renewed files are picked up within a minute.
 

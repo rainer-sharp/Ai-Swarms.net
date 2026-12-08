@@ -112,8 +112,25 @@ Die Freigabeklasse eines Clients ist die offenste, die er nutzen darf; ohne Head
 | curl | `curl --cacert remote-ca.pem https://192.168.1.20:7712/v1/models -H "Authorization: Bearer sk-swarm-…"` |
 | Python `openai` | `OpenAI(base_url="https://192.168.1.20:7712/v1", api_key="sk-swarm-…", http_client=httpx.Client(verify="remote-ca.pem"))` |
 | Linux (systemweit, z. B. für Open WebUI auf dem Rechner) | `sudo cp remote-ca.pem /usr/local/share/ca-certificates/ai-swarms-hub.crt && sudo update-ca-certificates` |
-| Docker-Container | die Datei nach `/usr/local/share/ca-certificates/ai-swarms-hub.crt` einbinden und im Container `update-ca-certificates` ausführen, oder ins Image übernehmen |
+| Open WebUI in Docker | siehe unten |
 | Windows (aktueller Benutzer) | `Import-Certificate -FilePath remote-ca.pem -CertStoreLocation Cert:\CurrentUser\Root` |
+
+**Open WebUI in Docker** nutzt Python; es vertraut einem Paket, auf das `SSL_CERT_FILE` zeigt. Das Paket ins Datenvolume legen, damit es ein Neuerstellen des Containers übersteht (auf dem Hub, Containername `open-webui`, Standard-Image):
+
+```sh
+docker exec open-webui sh -c 'cp "$(python3 -c "import certifi; print(certifi.where())")" /app/backend/data/ca-bundle.pem'
+docker exec -i open-webui sh -c 'cat >> /app/backend/data/ca-bundle.pem' < ~/.swarmainet/remote-ca.pem
+```
+
+Dann beim Dienst in der Compose-Datei ergänzen und den Container neu erstellen:
+
+```yaml
+    environment:
+      - SSL_CERT_FILE=/app/backend/data/ca-bundle.pem
+      - REQUESTS_CA_BUNDLE=/app/backend/data/ca-bundle.pem
+```
+
+In Portainer die Zeilen im **Editor** des Stacks (der Compose-Datei) eintragen, nicht unter „Environment variables“ des Stacks: Die ersetzen nur Platzhalter in der Compose-Datei und kommen im Container nicht an. Prüfen mit `docker exec open-webui env | grep SSL_CERT_FILE`, dann in Open WebUI die Verbindung auf `https://…/v1` stellen. Nach einem Update des Images die beiden Befehle wiederholen, damit das Paket dessen aktuelle Zertifizierungsstellen enthält.
 
 Den SHA-256-Fingerabdruck, den `setup` und `swarmainet status` zeigen (`remote.tls.ca_sha256`), mit dem der kopierten Datei vergleichen. Die Zertifizierungsstelle kann nur private Adressen und den Namen des Hubs beglaubigen, nie Namen im Internet; ihr Schlüssel `remote-ca.key` verlässt den Hub nie. Statt `auto` nutzt `remote.tls: files` mit `tls_cert` und `tls_key` ein eigenes Zertifikat; erneuerte Dateien übernimmt der Hub innerhalb einer Minute.
 
