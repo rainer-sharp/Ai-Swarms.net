@@ -2,7 +2,7 @@
 
 [English](../credit.md) · **Deutsch**
 
-Stand: **Entwurf**, Stufen 1 und 2 umgesetzt (Konten und Anzeige; Zulassung mit Kreditgrenze und Unchoking, standardmäßig an). Macht die Anreize des [Konzepts](../../docs/de/concept.md#vertrauen-anreize-und-sybil-schutz) konkret: Jeder Knoten führt ein Konto je Peer und bedient fremde Peers nur so weit, wie sie etwas zurückgegeben haben, ohne Währung, ohne globalen Kontostand und ohne zentrale Stelle.
+Stand: **Entwurf**, Stufen 1 und 2 umgesetzt (Konten und Anzeige; Zulassung mit Kreditgrenze und Unchoking, standardmäßig an), Stufe 3 zum Teil (Boni; Relay-Quittungen zurückgestellt). Macht die Anreize des [Konzepts](../../docs/de/concept.md#vertrauen-anreize-und-sybil-schutz) konkret: Jeder Knoten führt ein Konto je Peer und bedient fremde Peers nur so weit, wie sie etwas zurückgegeben haben, ohne Währung, ohne globalen Kontostand und ohne zentrale Stelle.
 
 Heute bedient ein Anbieter mit `accept_public_tasks` jeden fremden Peer im Rahmen seiner Ressourcengrenzen (Slots, Zeitfenster, GPU-Minuten). Wer nur anfragt und nie anbietet, kostet die anderen unbegrenzt Rechenzeit, und neue Identitäten kosten nichts ([Bedrohungsmodell](threat-model.md): Trittbrettfahrer, Sybil). Die Daten für eine Verrechnung gibt es schon: Seit Phase 1 erzeugt jeder Teilauftrag eine von Koordinator und Anbieter signierte Quittung (`internal/receipt`), und `GET /api/status` zeigt geleistete und empfangene Arbeit je Peer.
 
@@ -96,7 +96,7 @@ Boni sind lokale Faktoren auf die Einheiten einer Quittung, gesetzt vom Knoten, 
 4. Als Endantwort übernommen zu werden bringt nichts: Beim Muster `single` träfe das auf fast jede Antwort zu und höbe nur alle Einheiten an (§ 10, Frage 6).
 5. Der Knoten führt seine Boni in einem lokalen Journal neben den Quittungen, damit die Konten einen Neustart überstehen.
 
-### 6.2 Relay-Quittungen
+### 6.2 Relay-Quittungen (zurückgestellt, § 9)
 
 Relays (P2P-Schicht § 6) halten Knoten hinter NAT erreichbar. Ihr Beitrag sind keine Bytes: Vermittelte Verbindungen sind auf wenige MiB und Minuten begrenzt und dienen meist dazu, per Hole Punching eine direkte Verbindung aufzubauen (§ 10, Frage 4). Eine Relay-Quittung zählt deshalb **die Zeit einer Reservierung** und **die vermittelten Verbindungen**:
 
@@ -137,7 +137,7 @@ Fremde sind nie Teil eines Kreises: Verrechnung überträgt Vertrauen, und das K
 
 1. ✅ **Konten und Anzeige:** Einheiten, Verblassen, `stand` und `grenze` je Peer aus dem Quittungsspeicher, Konten je eigener Identität (Netz); `GET /api/credit` und die Weboberfläche zeigen sie, mit `exempt` für vertraute Peers und `over_limit` für Peers jenseits ihrer Grenze. Einstellungen `credit.half_life_d`, `newcomer_units`, `growth`, `max_units`. Noch keine Ablehnungen: messen, wie Konten im offenen Netz aussähen.
 2. ✅ **Zulassung:** Kreditprüfung vor dem REM für fremde Peers (`internal/credit`, Konten mit jeder Quittung fortgeschrieben), Unchoking als Zeitbudget für Fremde und Peers jenseits ihrer Grenze (nach der Simulation überarbeitet, § 5); Ablehnung `kredit ausgeschöpft`, die der Koordinator wie ausgelastet behandelt; Tokenzahlen beim Koordinator gekappt (§ 2). Einstellungen `credit.enforce` (standardmäßig an), `unchoke_share`, `members`.
-3. **Belohnungen:** Boni für Qualität, Seltenheit und Prüfer und ein Abschlag für gescheiterte Prüfungen, aus Kompetenzprofil und Prüfungen (§ 6.1); Relay-Quittungen nach Reservierungszeit und vermittelten Verbindungen, mit verweigerter Verlängerung für Clients, die nicht quittieren (§ 6.2).
+3. **Belohnungen:** ✅ Boni für Qualität, Seltenheit und Prüfer und ein Abschlag für gescheiterte Prüfungen, aus Kompetenzprofil und Prüfungen (§ 6.1); ⏸ Relay-Quittungen nach Reservierungszeit und vermittelten Verbindungen, mit verweigerter Verlängerung für Clients, die nicht quittieren (§ 6.2), **zurückgestellt**, bis Relays anderer im offenen Netz laufen: Heute vermitteln fast nur die eigenen Helferknoten des Projekts, und die stellen keine Aufträge, Kredit nützte ihnen also nicht.
 4. **Verrechnung** unter einander vertrauenden Peers.
 
 **Gate:** In einer Simulation mit ehrlichen Knoten, Trittbrettfahrern und Sybil-Identitäten bekommen Trittbrettfahrer und Sybil-Identitäten höchstens `unchoke_share` der Kapazität (plus das Startguthaben des Budgets), und ehrliche Knoten bekommen höchstens 2 Prozentpunkte weniger ihrer Anfragen beantwortet als ohne Angreifer (✅ [Simulation](../../bench/de/report-credit-sim.md)); auf Hardware mit mindestens drei Knoten im offenen Testnetz wird ein Peer, der nur anfragt, begrenzt, und einer, der auch anbietet, bedient (✅ [Hardware-Test](../../bench/de/report-credit-hw.md)).

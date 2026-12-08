@@ -216,6 +216,9 @@ type Step struct {
 	Skill string `json:"skill,omitempty"`
 	// Check: Ergebnis der Prüffälle (Request.Checks) für diesen Ersteller.
 	Check *CheckResult `json:"check,omitempty"`
+	// SubtaskID: Teilauftrag des Schritts, wie in seiner Quittung
+	// (spec/credit.md § 6.1).
+	SubtaskID string `json:"subtask_id,omitempty"`
 }
 
 // Answer trägt Herkunft, Prüfurteil und Einschränkungen.
@@ -937,7 +940,7 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 			continue
 		}
 		allBusy = false
-		step := Step{Role: role, AgentID: a.ID, PeerID: a.PeerID, Family: a.Family, DurationMs: time.Since(start).Milliseconds()}
+		step := Step{Role: role, AgentID: a.ID, PeerID: a.PeerID, Family: a.Family, DurationMs: time.Since(start).Milliseconds(), SubtaskID: t.SubtaskID}
 		if err != nil {
 			if errors.Is(err, ErrUnavailable) {
 				r.budget.give() // kein Ergebnis; der neue Versuch soll das Budget nicht aufzehren

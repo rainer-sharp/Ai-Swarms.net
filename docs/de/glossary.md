@@ -119,6 +119,7 @@ Begriffe aus Dokumentation und Spezifikation, nach Themen geordnet. Konfiguratio
 | **Kreditgrenze** | wie weit der Kontostand eines Peers unter null fallen darf: Neulingskredit plus die bisherige Leistung des Peers multipliziert mit `growth` (Standard: 2), insgesamt höchstens `max_units` |
 | **Neulingskredit** (`newcomer_units`) | der Vorschuss eines Peers, der schon Arbeit geleistet hat: seine Grenze liegt so viel über seiner Leistung multipliziert mit `growth` (Standard: 20 Einheiten). Ein Peer, der noch nichts geleistet hat, bekommt Arbeit nur über Unchoking |
 | **Unchoking** | ein Zeitbudget (Standard 10 % der Slot-Zeit), das sich alle Peers teilen, die noch nichts geleistet haben oder jenseits ihrer Grenze sind, damit Neulinge zeigen können, was sie können, und neue Identitäten nichts bringen |
+| **Bonus** | ein lokaler Faktor auf die Einheiten einer Quittung, gesetzt vom Knoten, der die Arbeit bekommen hat: × 1,5 für ein geprüftes Ergebnis, eine seltene Fähigkeit oder ein bestätigtes Prüferurteil, × 0,5 für eine gescheiterte Prüfung, zusammen × 0,5 bis × 2 ([Kredit](../../spec/de/credit.md) § 6.1) |
 | **Ausgenommen** (exempt) | Peers, die die Kreditgrenze nie trifft: vertraute Peers, private Netze, Mitglieder (außer bei `credit.members`) |
 | **Verrechnung** (clearing) | Ausgleich von Schulden entlang eines Kreises einander vertrauender Peers (spätere Stufe) |
 

@@ -4,6 +4,12 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
+## [Unveröffentlicht]
+
+### Hinzugefügt
+
+- **Gegenseitiger Kredit, Stufe 3: Boni** ([Kredit](../spec/de/credit.md) § 6.1): Geprüfte Arbeit zählt mehr. Ein Ergebnis eines fremden Anbieters, das eine objektive Prüfung bestand (Kanarie, Prüffälle, Rückmeldung mit `objective`) oder von einem bewährten Prüfer `ok` bekam, Arbeit in einer seltenen Fähigkeit (höchstens zwei bekannte Anbieter, schon bewertet, kein negatives Signal) und ein später bestätigtes Prüferurteil heben die Einheiten seiner Quittung um die Hälfte; eine gescheiterte Prüfung halbiert sie; zusammen × 0,5 bis × 2. Boni sind lokal, werden zum Zeitpunkt der Quittung gebucht, damit sie mit ihr verblassen, und stehen in einem Journal (`credit-bonus.jsonl`) neben den Quittungen. `GET /api/credit` zählt sie unter `bonuses`. Relay-Quittungen sind spezifiziert, aber zurückgestellt, bis Relays anderer im offenen Netz laufen. ([Nutzung](../docs/de/usage.md))
+
 ## [0.17.0] – 2026-12-08
 
 Der Fernzugriff lässt sich jetzt verschlüsseln: Ein Hub, den Geräte, Container und Agenten aus dem lokalen Netz nutzen, spricht auf Wunsch HTTPS, mit einer eigenen Zertifizierungsstelle, die `swarmainet setup` anlegt und die nichts anderes als private Adressen und den Namen des Hubs beglaubigen kann, oder mit einem eigenen Zertifikat. Auf Hardware getestet mit Open WebUI in Docker. TLS ist standardmäßig aus; bestehende Hubs laufen unverändert weiter. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.17.0 und 0.13.x bis 0.16.x arbeiten zusammen.

@@ -54,25 +54,44 @@ func (l *Ledger) Add(r receipt.Receipt) {
 	if now := l.now(); at.IsZero() || at.After(now) {
 		at = now
 	}
-	v := Units(r) / fade(l.p, l.t0, at)
+	l.book(r.Coordinator, r.Provider, Units(r), at, true)
+}
+
+// AddDelta verbucht zusätzliche (oder bei negativem units weniger) Arbeit,
+// die provider für coordinator zur Zeit at geleistet hat, ohne eine Quittung
+// zu zählen: Boni (spec/credit.md § 6.1) verblassen wie die Arbeit selbst.
+func (l *Ledger) AddDelta(coordinator, provider string, units float64, at time.Time) {
+	if provider == coordinator || units == 0 {
+		return
+	}
+	if now := l.now(); at.IsZero() || at.After(now) {
+		at = now
+	}
+	l.book(coordinator, provider, units, at, false)
+}
+
+func (l *Ledger) book(coordinator, provider string, units float64, at time.Time, receipt bool) {
+	v := units / fade(l.p, l.t0, at)
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	given := l.entry(r.Provider, r.Coordinator, r.FinishedAt)
+	given := l.entry(provider, coordinator, at, receipt)
 	given.given += v
-	received := l.entry(r.Coordinator, r.Provider, r.FinishedAt)
+	received := l.entry(coordinator, provider, at, receipt)
 	received.received += v
 }
 
-func (l *Ledger) entry(self, peer string, at time.Time) *entry {
+func (l *Ledger) entry(self, peer string, at time.Time, receipt bool) *entry {
 	k := pair{self, peer}
 	e := l.acc[k]
 	if e == nil {
 		e = &entry{}
 		l.acc[k] = e
 	}
-	e.receipts++
-	if at.After(e.last) {
-		e.last = at
+	if receipt {
+		e.receipts++
+		if at.After(e.last) {
+			e.last = at
+		}
 	}
 	return e
 }

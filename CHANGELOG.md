@@ -4,6 +4,12 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
+## [Unreleased]
+
+### Added
+
+- **Mutual credit, stage 3: bonuses** ([credit](spec/credit.md) § 6.1): checked work counts more. A result of a foreign provider that passed an objective check (canary, code checks, feedback with `objective`) or got `ok` from a reliable verifier, work in a rare skill (at most two known providers, already rated, no negative signal) and a verifier verdict confirmed later raise the units of its receipt by half; a failed check halves them; together × 0.5 to × 2. Bonuses are local, booked at the time of the receipt so that they fade with it, and kept in a journal (`credit-bonus.jsonl`) next to the receipts. `GET /api/credit` counts them under `bonuses`. Relay receipts are specified but postponed until relays of others run in the open network. ([usage](docs/usage.md))
+
 ## [0.17.0] – 2026-12-08
 
 Remote access can now be encrypted: a hub that devices, containers and agents use from the local network optionally speaks HTTPS, with a certificate authority of its own that `swarmainet setup` creates and that can certify nothing but private addresses and the hub's name, or with a certificate of your own. Tested on hardware with Open WebUI in Docker. TLS is off by default; existing hubs keep working unchanged. The protocol stays at version 0.1; nodes with 0.17.0 and 0.13.x to 0.16.x work together.

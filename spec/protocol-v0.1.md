@@ -19,7 +19,7 @@ The keywords MUST, SHOULD and MAY are normative.
 | `/swarmainet/pex/0.1` | Peer exchange (phase 2, see [P2P layer](p2p-layer.md) § 2.4) |
 | `/swarmainet/job/0.1` | Asynchronous tasks at a coordinating peer (phase 3, see [cooperation](cooperation.md) § 7.4) |
 | `/swarmainet/lease/0.1` | Checkpoints and lease at a substitute coordinator (phase 3, see [cooperation](cooperation.md) § 7.4) |
-| `/swarmainet/relay-receipt/0.1` | Relay receipts: the client sends a receipt signed by itself, the relay answers with it countersigned or with a refusal (phase 4, see [credit](credit.md) § 6.2) |
+| `/swarmainet/relay-receipt/0.1` | Relay receipts: the client sends a receipt signed by itself, the relay answers with it countersigned or with a refusal (phase 4, postponed, see [credit](credit.md) § 6.2) |
 
 - Framing: exactly one JSON message (envelope) per line, terminated with `\n`, at most 4 MiB.
 - mDNS service name: `swarmainet-<network_id>`. Private swarms additionally use a libp2p PSK (then TCP only).
@@ -136,7 +136,7 @@ As in the overall concept: `task_id`, `subtask_id`, `producer_peer`, `role`, `re
 Fields: `task_id`, `subtask_id`, `coordinator`, `provider`, `role`, `agent_id`, `model_family`, `status`, `finished_at`, `duration_ms`, `prompt_tokens`, `completion_tokens`, `result_digest`, `coordinator_sig`, `provider_sig`.
 What is signed is `"swarmainet/receipt/v0.1\n" + JSON(receipt without signatures)`. The provider only countersigns if the digest and token counts match its work; the coordinator may lower the token counts to plausible upper bounds, which the provider accepts ([credit](credit.md) § 2). Receipts are idempotent over (`task_id`, `subtask_id`, `provider`).
 
-**Relay receipts** ([credit](credit.md) § 6.2) use the same structure with three optional fields: `kind: "relay"`, `relay_seconds` (time of the reservation in the period) and `circuits` (relayed connections). `coordinator` is the client, `provider` the relay, `task_id` is `relay`, `subtask_id` names the period (`<network>/<start time>`), `finished_at` is its end, `status` is `ok`; tokens and digest stay empty. Receipts without these fields sign exactly as before, so older nodes keep verifying task receipts. Over `/swarmainet/relay-receipt/0.1` the client sends `{"receipt": …}` signed as coordinator; the relay answers `{"receipt": …}` with its signature added, or `{"error": "…"}`.
+**Relay receipts** (planned, postponed; [credit](credit.md) § 6.2) use the same structure with three optional fields: `kind: "relay"`, `relay_seconds` (time of the reservation in the period) and `circuits` (relayed connections). `coordinator` is the client, `provider` the relay, `task_id` is `relay`, `subtask_id` names the period (`<network>/<start time>`), `finished_at` is its end, `status` is `ok`; tokens and digest stay empty. Receipts without these fields sign exactly as before, so older nodes keep verifying task receipts. Over `/swarmainet/relay-receipt/0.1` the client sends `{"receipt": …}` signed as coordinator; the relay answers `{"receipt": …}` with its signature added, or `{"error": "…"}`.
 
 ## 5. Flow of a subtask
 

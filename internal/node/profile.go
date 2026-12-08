@@ -4,6 +4,7 @@
 package node
 
 import (
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/credit"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/orchestrator"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/profile"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
@@ -28,10 +29,16 @@ func (n *Node) recordProfile(ans *orchestrator.Answer) {
 		steps = append(steps, profile.Step{
 			Role: string(s.Role), Agent: key, Family: s.Family,
 			OK: s.Status != protocol.StatusFailed, Verdict: s.Verdict, Strength: strength[key], Node: s.Node, Skill: s.Skill,
+			Subtask: s.SubtaskID,
 		})
 	}
+	// Seltenheit vor Record: die Bewertung muss schon vor diesem Auftrag bestehen.
+	rare := n.rareSteps(ans, steps)
 	n.Profile.Record(profile.TaskInfo{ID: ans.TaskID, Skill: ans.Skill, Pattern: string(ans.Pattern), Tokens: tokens, Steps: steps,
 		Escalated: ans.Escalated})
+	for _, sub := range rare {
+		n.bonus(sub, credit.BonusRarity)
+	}
 }
 
 // rate liefert dem Orchestrator die gemessene Bewertung eines Agenten (Kaskade).

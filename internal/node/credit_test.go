@@ -13,6 +13,7 @@ import (
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/identity"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/orchestrator"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/p2p"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/profile"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 )
 
@@ -118,5 +119,48 @@ func TestCreditAdmission(t *testing.T) {
 	}
 	if got := unchoking.CreditJSON().(map[string]any); got["enforced"] != true || got["unchoke_share"] != 1.0 {
 		t.Fatalf("anzeige %v", got)
+	}
+}
+
+// TestCreditBonusObjective: Eine objektive Rückmeldung zu einem Auftrag beim
+// fremden Anbieter erhöht dessen Konto beim Auftraggeber um die Hälfte der
+// Quittung; eine zweite für denselben Schritt ändert nichts (spec/credit.md § 6.1).
+func TestCreditBonusObjective(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	idA, _ := identity.New()
+	idB, _ := identity.New()
+	a := newTestNode(t, ctx, idA, "mistral-small", "mistral", []string{"general"}, 32000, false)
+	b := newTestNodeWith(t, ctx, idB, "qwen2.5-coder:7b", "qwen", []string{"general"}, 32000, true, func(c *config.Config) {
+		c.Resources.AcceptPublicTasks = true
+		c.Credit.UnchokeShare = 1
+	})
+	if err := a.P2P.Connect(ctx, b.P2P.Addrs()[0]); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return len(a.Agents()) == 2 })
+	ans, err := a.Ask(ctx, orchestrator.Request{Messages: []protocol.ChatMessage{{Role: "user", Content: "hallo"}},
+		Pattern: orchestrator.PatternSingle, Agents: []string{"fake/qwen2.5-coder:7b"}, Privacy: protocol.PrivacyPublic})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return a.Receipts.Count() == 1 })
+	if ans.Steps[0].SubtaskID == "" {
+		t.Fatal("schritt ohne teilauftrag")
+	}
+	received := func() float64 { return a.credit.Account(idA.ID.String(), idB.ID.String()).Received }
+	before := received()
+	if before <= 0 {
+		t.Fatalf("ohne quittung im konto: %v", before)
+	}
+	step := 0
+	if err := a.Feedback(profile.Feedback{TaskID: ans.TaskID, Good: true, Objective: true, Step: &step}); err != nil {
+		t.Fatal(err)
+	}
+	if got := received(); got < before*1.5-1e-9 || got > before*1.5+1e-9 {
+		t.Fatalf("nach objektiver rückmeldung %v, vorher %v", got, before)
+	}
+	if n := a.CreditJSON().(map[string]any)["bonuses"].(map[credit.BonusKind]int); n[credit.BonusQuality] != 1 {
+		t.Fatalf("anzeige %v", n)
 	}
 }

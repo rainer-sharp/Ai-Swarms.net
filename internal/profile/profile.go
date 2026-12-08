@@ -52,6 +52,27 @@ type Step struct {
 	// Teilaufgabe, und gewertet wird in deren Fähigkeit.
 	Node  string
 	Skill string
+	// Subtask: Teilauftrag des Schritts; damit finden die Boni des Kredits
+	// die Quittung (spec/credit.md § 6.1). Leer bei eigenen Agenten ohne Netz.
+	Subtask string
+}
+
+// SignalKind: Art eines Signals für die Boni des Kredits.
+type SignalKind string
+
+const (
+	SignalPassed    SignalKind = "passed"     // Ergebnis bestand eine objektive Prüfung
+	SignalFailed    SignalKind = "failed"     // Ergebnis fiel bei einer objektiven Prüfung durch
+	SignalConfirmed SignalKind = "confirmed"  // Prüferurteil objektiv bestätigt (Treffer oder zutreffendes ok)
+	SignalTrustedOK SignalKind = "trusted_ok" // bewährter Prüfer urteilte ok
+)
+
+// Signal meldet dem Kredit (spec/credit.md § 6.1), was das Profil über einen
+// Schritt erfahren hat.
+type Signal struct {
+	Kind    SignalKind
+	Subtask string
+	Agent   string
 }
 
 // skillOf: Fähigkeit, in der ein Schritt gewertet wird.
@@ -133,6 +154,17 @@ type Profile struct {
 	ctl     map[string]*Controls               // Regler je Kategorie (control.go)
 	sel     Selection                          // Sollwerte für die Regler
 	tasks   []*task                            // Ringpuffer, älteste zuerst
+
+	// OnSignal, falls gesetzt, bekommt objektive Ergebnisse und Urteile
+	// bewährter Prüfer (Boni des Kredits). Läuft unter der Sperre des Profils
+	// und darf das Profil nicht benutzen.
+	OnSignal func(Signal)
+}
+
+func (p *Profile) signal(kind SignalKind, s Step) {
+	if p.OnSignal != nil && s.Subtask != "" {
+		p.OnSignal(Signal{Kind: kind, Subtask: s.Subtask, Agent: s.Agent})
+	}
 }
 
 type fileFormat struct {
@@ -202,6 +234,22 @@ func (p *Profile) verifierStats(key, skill string) *VerifierStats {
 	return v
 }
 
+// Reviewed: Index des Schritts, den der Prüfer in Schritt i beurteilt hat
+// (für die Boni des Kredits); -1 ohne einen solchen.
+func Reviewed(steps []Step, i int) int { return reviewed(steps, i) }
+
+// VerifierTrusted: Gilt das Urteil dieses Prüfers in dieser Fähigkeit als
+// Signal (bewährt)?
+func (p *Profile) VerifierTrusted(agent, skill string) bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	a := p.agents[agent]
+	if a == nil || a.Verifier[skill] == nil {
+		return false
+	}
+	return a.Verifier[skill].Trusted()
+}
+
 // reviewed: Index des Schritts, den der Prüfer in Schritt i beurteilt hat,
 // also des letzten erfolgreichen Erstellers davor; -1 ohne einen solchen.
 func reviewed(steps []Step, i int) int {
@@ -267,6 +315,7 @@ func (p *Profile) Record(ti TaskInfo) {
 		score := 0.0
 		if s.Verdict == "ok" {
 			score = 1
+			p.signal(SignalTrustedOK, steps[j])
 		}
 		p.play(steps[j], sk, score, WeightVerifier)
 	}
@@ -334,6 +383,11 @@ func (p *Profile) Feedback(fb Feedback) error {
 		p.controlFeedback(t, score, weight)
 	}
 	if fb.Objective {
+		if fb.Good {
+			p.signal(SignalPassed, t.steps[idx])
+		} else {
+			p.signal(SignalFailed, t.steps[idx])
+		}
 		for k, s := range t.steps {
 			if s.Role != RoleVerifier || s.Verdict == "" || reviewed(t.steps, k) != idx {
 				continue
@@ -342,10 +396,12 @@ func (p *Profile) Feedback(fb Feedback) error {
 			switch {
 			case s.Verdict == "issues" && !fb.Good:
 				v.Hit++
+				p.signal(SignalConfirmed, s)
 			case s.Verdict == "issues":
 				v.FalseAlarm++
 			case fb.Good:
 				v.CorrectOK++
+				p.signal(SignalConfirmed, s)
 			default:
 				v.Miss++
 			}

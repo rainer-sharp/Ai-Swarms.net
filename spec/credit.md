@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/credit.md)
 
-Status: **draft**, stages 1 and 2 implemented (accounts and display; admission with credit limit and unchoking, on by default). Makes the incentives of the [concept](../docs/concept.md#trust-incentives-and-sybil-protection) concrete: every node keeps an account per peer and serves foreign peers only as far as they have given something back, without a currency, a global balance or a central authority.
+Status: **draft**, stages 1 and 2 implemented (accounts and display; admission with credit limit and unchoking, on by default), stage 3 in part (bonuses; relay receipts postponed). Makes the incentives of the [concept](../docs/concept.md#trust-incentives-and-sybil-protection) concrete: every node keeps an account per peer and serves foreign peers only as far as they have given something back, without a currency, a global balance or a central authority.
 
 Today a provider with `accept_public_tasks` serves every foreign peer within its resource limits (slots, time windows, GPU minutes). Whoever only requests and never provides costs the others computing time without limit, and new identities cost nothing ([threat model](threat-model.md): free riders, Sybil). The data for a settlement already exists: since phase 1, every subtask produces a receipt signed by coordinator and provider (`internal/receipt`), and `GET /api/status` shows given and received work per peer.
 
@@ -96,7 +96,7 @@ Bonuses are local factors on the units of a receipt, set by the node that receiv
 4. Being adopted as the final answer earns nothing: with the pattern `single` that would apply to almost every answer and only raise all units (§ 10, question 6).
 5. The node keeps its bonuses in a local journal next to the receipts, so the accounts survive a restart.
 
-### 6.2 Relay receipts
+### 6.2 Relay receipts (postponed, § 9)
 
 Relays (P2P layer § 6) keep nodes behind NAT reachable. What they contribute is not bytes: relayed connections are limited to a few MiB and minutes and mostly serve to set up a direct connection by hole punching (§ 10, question 4). A relay receipt therefore counts **the time of a reservation** and **the relayed connections**:
 
@@ -137,7 +137,7 @@ Strangers are never part of a cycle: clearing transfers trust, and the concept r
 
 1. ✅ **Accounts and display:** units, fading, `balance` and `limit` per peer from the receipt store, one set of accounts per own identity (network); `GET /api/credit` and the web UI show them, with `exempt` for trusted peers and `over_limit` for peers beyond their limit. Settings `credit.half_life_d`, `newcomer_units`, `growth`, `max_units`. No refusals yet: measuring what accounts would look like in the open network.
 2. ✅ **Admission:** credit check before the REM for foreign peers (`internal/credit`, accounts kept up to date with every receipt), unchoking as a time budget shared by strangers and peers beyond their limit (revised after the simulation, § 5); refusal `kredit ausgeschöpft`, which the coordinator treats as busy; token counts capped at the coordinator (§ 2). Settings `credit.enforce` (default on), `unchoke_share`, `members`.
-3. **Rewards:** bonuses for quality, rarity and verifiers and a deduction for failed checks, from the competence profile and the checks (§ 6.1); relay receipts by reservation time and relayed connections, with refusal of renewal for clients that do not acknowledge (§ 6.2).
+3. **Rewards:** ✅ bonuses for quality, rarity and verifiers and a deduction for failed checks, from the competence profile and the checks (§ 6.1); ⏸ relay receipts by reservation time and relayed connections, with refusal of renewal for clients that do not acknowledge (§ 6.2), **postponed** until relays of others run in the open network: today almost only the project's own helper nodes relay, and they request no tasks, so credit would not help them.
 4. **Clearing** among trusting peers.
 
 **Gate:** in a simulation with honest nodes, free riders and Sybil identities, free riders and Sybil identities get at most `unchoke_share` of the capacity (plus the initial budget) and honest nodes get at most 2 percentage points fewer of their requests answered than without attackers (✅ [simulation](../bench/report-credit-sim.md)); on hardware with at least three nodes in the open test network, a peer that only requests is limited, and one that also provides is served (✅ [hardware test](../bench/report-credit-hw.md)).

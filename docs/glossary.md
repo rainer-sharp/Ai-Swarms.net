@@ -119,6 +119,7 @@ Terms used in the documentation and the specification, grouped by topic. Configu
 | **Credit limit** | how far a peer’s balance may fall below zero: newcomer credit plus the work the peer has contributed, multiplied by `growth` (default: 2), capped at `max_units` |
 | **Newcomer credit** (`newcomer_units`) | the head start of a peer that has contributed work: its limit lies this much above its contribution multiplied by `growth` (default: 20 units). A peer that has not contributed anything yet gets work only via unchoking |
 | **Unchoking** | a time budget (default 10 % of the slot time) shared by all peers that have contributed nothing yet or are beyond their limit, so that newcomers can show what they can do and new identities gain nothing |
+| **Bonus** | a local factor on the units of a receipt, set by the node that received the work: × 1.5 for a checked result, a rare skill or a confirmed verifier verdict, × 0.5 for a failed check, together × 0.5 to × 2 ([credit](../spec/credit.md) § 6.1) |
 | **Exempt** | peers the credit limit never applies to: trusted peers, private networks, members (unless `credit.members`) |
 | **Clearing** | settling debts along a cycle of peers that trust each other (later stage) |
 

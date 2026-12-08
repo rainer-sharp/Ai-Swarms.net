@@ -33,8 +33,12 @@ func (n *Node) CreditJSON() any {
 			accounts = append(accounts, a)
 		}
 	}
-	out := map[string]any{"stage": 2, "enforced": n.Cfg.Credit.Enforce, "params": n.credit.Params(),
+	out := map[string]any{"stage": 3, "enforced": n.Cfg.Credit.Enforce, "params": n.credit.Params(),
 		"unchoke_share": n.Cfg.Credit.UnchokeShare, "accounts": accounts}
+	if n.bonuses != nil {
+		// Gebuchte Boni je Anlass (spec/credit.md § 6.1).
+		out["bonuses"] = n.bonuses.Totals()
+	}
 	if n.creditGate != nil {
 		// Zeitbudget für Fremde und Peers jenseits ihrer Grenze, in Slot-Sekunden.
 		b, c := n.creditGate.Budget()

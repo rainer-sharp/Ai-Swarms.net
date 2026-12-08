@@ -43,6 +43,8 @@ type Node struct {
 	// danach (nil ohne credit.enforce); spec/credit.md.
 	credit     *credit.Ledger
 	creditGate *credit.Gate
+	// bonuses: Boni auf Quittungen eigener Aufträge (spec/credit.md § 6.1).
+	bonuses *credit.Bonuses
 	// Profile: Kompetenzprofil aus eigenen Beobachtungen (spec/cooperation.md § 2).
 	Profile *profile.Profile
 	Orch    *orchestrator.Orchestrator
@@ -174,6 +176,20 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 		n.Nets = append(n.Nets, pn)
 	}
 	n.P2P = n.Nets[0]
+	// Boni gibt es nur auf eigene Aufträge; das Journal liest die Quittungen
+	// erst, wenn alle eigenen Identitäten bekannt sind.
+	own := map[string]bool{}
+	for _, pn := range n.Nets {
+		own[pn.ID().String()] = true
+	}
+	if n.bonuses, err = credit.OpenBonuses(dir, n.credit, func(c string) bool { return own[c] }); err != nil {
+		n.Close()
+		return nil, err
+	}
+	store.Subscribe(n.bonuses.Receipt)
+	if n.Profile != nil {
+		n.Profile.OnSignal = n.bonusSignal
+	}
 	n.Orch = &orchestrator.Orchestrator{Dir: n, Exec: n, Parallel: 3,
 		Default: orchestrator.Pattern(cfg.Tasks.Pattern), Rate: n.rate, Check: n.checkCode}
 	if n.Profile != nil {

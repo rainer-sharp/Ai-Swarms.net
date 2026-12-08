@@ -27,6 +27,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/credit"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/orchestrator"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/profile"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
@@ -243,6 +244,19 @@ func (n *Node) runCanary(a orchestrator.Agent, key, slot string, k canary, verif
 			"antwort", got, "richtig", r.Correct)
 	}
 	n.Profile.RecordCanary(r)
+	// Kanarien sind objektive Prüfungen: Boni des Kredits für fremde Agenten.
+	if !a.Local {
+		switch {
+		case verifier && (r.Verdict == "ok") == r.DraftCorrect, !verifier && r.Correct:
+			kind := credit.BonusQuality
+			if verifier {
+				kind = credit.BonusVerifier
+			}
+			n.bonus(t.SubtaskID, kind)
+		default:
+			n.bonus(t.SubtaskID, credit.BonusFailed)
+		}
+	}
 }
 
 func canaryID() string {
