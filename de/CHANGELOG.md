@@ -4,11 +4,17 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
-## [Unveröffentlicht]
+## [0.17.0] – 2026-12-08
+
+Der Fernzugriff lässt sich jetzt verschlüsseln: Ein Hub, den Geräte, Container und Agenten aus dem lokalen Netz nutzen, spricht auf Wunsch HTTPS, mit einer eigenen Zertifizierungsstelle, die `swarmainet setup` anlegt und die nichts anderes als private Adressen und den Namen des Hubs beglaubigen kann, oder mit einem eigenen Zertifikat. Auf Hardware getestet mit Open WebUI in Docker. TLS ist standardmäßig aus; bestehende Hubs laufen unverändert weiter. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.17.0 und 0.13.x bis 0.16.x arbeiten zusammen.
 
 ### Hinzugefügt
 
 - **Optionales TLS für den Fernzugriff** ([Fernzugriff](../spec/de/remote-access.md) § 8): `remote.tls: auto` legt auf dem Hub eine eigene Zertifizierungsstelle an (`remote-ca.pem`) und spricht nur noch HTTPS (TLS 1.2 oder neuer) mit einem Zertifikat für alle Adressen des Hubs, neu ausgestellt, wenn eine Adresse dazukommt. Namensbeschränkungen verhindern, dass die Zertifizierungsstelle etwas anderes beglaubigt als private Adressen und den Namen des Hubs, nie Namen im Internet. `remote.tls: files` nutzt ein eigenes Zertifikat (`tls_cert`, `tls_key`) und übernimmt erneuerte Dateien innerhalb einer Minute. `swarmainet setup` fragt danach, auch bei einem Hub mit schon eingeschaltetem Fernzugriff, und nennt Datei und Fingerabdruck; der Status zeigt die Betriebsart. Standardmäßig aus. Auf Hardware getestet mit Open WebUI in Docker auf dem Hub (Vertrauen in die Zertifizierungsstelle über `SSL_CERT_FILE`, siehe Nutzung). ([Nutzung](../docs/de/usage.md#fernzugriff-aus-dem-lokalen-netz))
+
+### Hinweise zum Umstieg
+
+- **Laufenden Hub auf TLS umstellen:** `swarmainet setup` bietet das bei einem Hub mit schon eingeschaltetem Fernzugriff an; Port, Clients und Schlüssel bleiben. Jeder Client muss danach `https://` verwenden und einmal `remote-ca.pem` des Hubs vertrauen; für Open WebUI in Docker siehe [Nutzung](../docs/de/usage.md#fernzugriff-aus-dem-lokalen-netz). Mit TLS nimmt der Hub kein einfaches HTTP mehr an.
 
 ## [0.16.0] – 2026-12-08
 
@@ -388,6 +394,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.17.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.14.1...v0.15.0

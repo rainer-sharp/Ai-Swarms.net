@@ -4,11 +4,17 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
-## [Unreleased]
+## [0.17.0] – 2026-12-08
+
+Remote access can now be encrypted: a hub that devices, containers and agents use from the local network optionally speaks HTTPS, with a certificate authority of its own that `swarmainet setup` creates and that can certify nothing but private addresses and the hub's name, or with a certificate of your own. Tested on hardware with Open WebUI in Docker. TLS is off by default; existing hubs keep working unchanged. The protocol stays at version 0.1; nodes with 0.17.0 and 0.13.x to 0.16.x work together.
 
 ### Added
 
 - **Optional TLS for remote access** ([remote access](spec/remote-access.md) § 8): `remote.tls: auto` creates a certificate authority of its own on the hub (`remote-ca.pem`) and serves only HTTPS (TLS 1.2 or newer) with a certificate for all addresses of the hub, reissued when an address is added. Name constraints keep the certificate authority from certifying anything but private addresses and the hub's name, never names on the internet. `remote.tls: files` uses a certificate of your own (`tls_cert`, `tls_key`) and picks up renewed files within a minute. `swarmainet setup` asks for it, also for a hub whose remote access is already on, and shows file and fingerprint; the status shows the mode. Off by default. Tested on hardware with Open WebUI in Docker on the hub (trusting the certificate authority through `SSL_CERT_FILE`, see usage). ([usage](docs/usage.md#remote-access-from-the-local-network))
+
+### Upgrade notes
+
+- **Switching a running hub to TLS:** `swarmainet setup` offers it for a hub whose remote access is already on; port, clients and keys stay. Every client then has to use `https://` and trust `remote-ca.pem` of the hub once; for Open WebUI in Docker see [usage](docs/usage.md#remote-access-from-the-local-network). With TLS, the hub accepts no plain HTTP any more.
 
 ## [0.16.0] – 2026-12-08
 
@@ -387,6 +393,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.17.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.14.1...v0.15.0
