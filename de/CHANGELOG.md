@@ -4,11 +4,19 @@
 
 Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Changelog](https://keepachangelog.com/de/1.1.0/); die Versionen folgen [Semantic Versioning](https://semver.org/lang/de/) mit dem üblichen Vorbehalt für 0.x: Zwischen Minor-Versionen sind inkompatible Änderungen noch möglich.
 
-## [Unveröffentlicht]
+## [0.16.0] – 2026-12-08
+
+Der Schwarm lässt sich jetzt aus dem ganzen lokalen Netz nutzen: Ein Knoten wird zum Hub, den Geräte, Container und Agenten mit einem eigenen Schlüssel erreichen, ohne jeweils einen Knoten zu betreiben. Aus dem Netz erreichbar ist nur die OpenAI-API; die Verwaltung bleibt auf localhost. Private, Gruppen- und öffentliche Netze bleiben getrennt, ein Hub je Netzart. Auf Hardware getestet mit Open WebUI in Docker und einem zweiten Rechner. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.16.0 und 0.13.x bis 0.15.x arbeiten zusammen.
 
 ### Hinzugefügt
 
 - **Fernzugriff auf die OpenAI-API** ([Fernzugriff](../spec/de/remote-access.md)): Geräte, Container und Agenten im lokalen Netz nutzen die OpenAI-API eines Hubs mit einem Schlüssel je Client, statt jeweils einen Knoten zu betreiben. `remote.enabled` und `remote.listen` (nur private Adressen, `private:PORT` für alle, etwa LAN und Docker-Brücke); `swarmainet client add|list|revoke` legt Schlüssel an (einmal angezeigt, nur der Hash gespeichert) und widerruft sie ohne Neustart. Erreichbar ist nur `/v1`, die Verwaltung bleibt auf `node.gateway`; Freigabeklasse und parallele Anfragen je Client, Aufträge an ihren Client gebunden, Sperre nach 10 Fehlversuchen. Ein Hub gehört zu genau einem Schwarmnetz: privat, Gruppe und öffentlich laufen als getrennte Instanzen. `swarmainet setup` fragt danach, auch bei einer vorhandenen Konfiguration, und legt den ersten Client an; später erscheinende Adressen (etwa die Docker-Brücke) übernimmt der Knoten innerhalb von 30 s. Vorerst ohne TLS. Auf Hardware getestet: Open WebUI in Docker auf dem Hub und ein zweiter Rechner im LAN mit je eigenem Schlüssel; ein widerrufener Schlüssel wurde nach 0,8 s abgelehnt. ([Nutzung](../docs/de/usage.md#fernzugriff-aus-dem-lokalen-netz), [Konfiguration](../docs/de/configuration.md))
+
+### Hinweise zum Umstieg
+
+- **Fernzugriff ist standardmäßig aus;** bestehende Konfigurationen laufen unverändert weiter. `swarmainet setup` bietet ihn auch bei einer vorhandenen Konfiguration an und ändert dann nur den Abschnitt `remote:`.
+- **Ein Hub gehört zu genau einem Schwarmnetz:** Mit `remote.enabled` muss `node.networks` leer sein, sonst startet der Knoten nicht. Ein Knoten in mehreren Netzen läuft ohne Fernzugriff weiter wie bisher.
+- **Firewall:** Unter Linux muss der Port der Fernadresse eventuell freigegeben werden (etwa mit `ufw`, siehe [Nutzung](../docs/de/usage.md#fernzugriff-aus-dem-lokalen-netz)); unter Windows deckt ihn die Regel ab, die `setup` anlegt.
 
 ## [0.15.1] – 2026-12-07
 
@@ -374,6 +382,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.16.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.14.0...v0.14.1

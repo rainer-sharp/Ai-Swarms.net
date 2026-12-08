@@ -4,11 +4,19 @@
 
 All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [Semantic Versioning](https://semver.org/) with the usual caveat for 0.x: incompatible changes are still possible between minor versions.
 
-## [Unreleased]
+## [0.16.0] – 2026-12-08
+
+The swarm can now be used from the whole local network: a node becomes a hub that devices, containers and agents reach with a key of their own, without running a node each. Only the OpenAI API is reachable from the network; the management stays on localhost. Private, group and public networks stay separate, one hub per network type. Tested on hardware with Open WebUI in Docker and a second computer. The protocol stays at version 0.1; nodes with 0.16.0 and 0.13.x to 0.15.x work together.
 
 ### Added
 
 - **Remote access to the OpenAI API** ([remote access](spec/remote-access.md)): devices, containers and agents in the local network use the OpenAI API of a hub with a key per client instead of running a node each. `remote.enabled` and `remote.listen` (only private addresses, `private:PORT` for all of them, e.g. LAN and Docker bridge); `swarmainet client add|list|revoke` creates keys (shown once, only the hash stored) and revokes them without a restart. Only `/v1` is reachable, the management stays on `node.gateway`; privacy class and parallel requests per client, jobs bound to their client, blocking after 10 failed attempts. A hub belongs to exactly one swarm network: private, group and public run as separate instances. `swarmainet setup` asks for it, also for an existing configuration, and creates the first client; addresses that appear later (e.g. the Docker bridge) are picked up within 30 s. Without TLS for now. Tested on hardware: Open WebUI in Docker on the hub and a second computer in the LAN, each with its own key; a revoked key was refused after 0.8 s. ([usage](docs/usage.md#remote-access-from-the-local-network), [configuration](docs/configuration.md))
+
+### Upgrade notes
+
+- **Remote access is off by default;** existing configurations keep working unchanged. `swarmainet setup` offers it also for an existing configuration and then changes only the section `remote:`.
+- **A hub belongs to exactly one swarm network:** with `remote.enabled`, `node.networks` must be empty, otherwise the node does not start. A node in several networks keeps working without remote access.
+- **Firewall:** on Linux, the port of the remote address may need to be opened (e.g. with `ufw`, see [usage](docs/usage.md#remote-access-from-the-local-network)); on Windows, the rule created by `setup` covers it.
 
 ## [0.15.1] – 2026-12-07
 
@@ -373,6 +381,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.16.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.14.0...v0.14.1
