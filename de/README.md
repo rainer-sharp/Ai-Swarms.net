@@ -31,6 +31,8 @@ Unter Windows in der PowerShell: `irm https://raw.githubusercontent.com/rainer-s
 
 ## Warum ein Schwarm
 
+<p align="center"><img src="../docs/assets/AI-Swarms-Werbeanimation-DE.gif" width="800" alt="Was passiert bei einem Ausfall: Mit einem Anbieter steht alles still; im Schwarm fallen einzelne Knoten aus und andere Wege übernehmen. Gemessen: 1 Anbieter 90 %, 2 Anbieter 99,8 %, 3 Anbieter 100 % der Anfragen beantwortet"></p>
+
 - **Kein einzelner Ausfallpunkt:** Es gibt keinen zentralen Server und keinen einzelnen Anbieter. Anfragen laufen direkt zwischen den Knoten; fällt ein Knoten oder Modell aus oder sagt ab, übergibt der Schwarm die Anfrage an einen anderen mit derselben Fähigkeit, und nach einem Ausfall verbinden sich die Knoten von selbst wieder. Je mehr Knoten, desto mehr Ausweichmöglichkeiten: In einer Messung, in der jeder Anbieter ein Fünftel der Zeit ausfiel, beantwortete bei einer Frist von 5 s ein Anbieter 90 % der Anfragen, zwei desselben Modells 99,8 %, drei alle ([Bericht](../bench/de/report-failover.md)).
 - **Mehr, als ein Rechner fasst:** Der Schwarm kombiniert Modelle, die nicht gemeinsam in den Speicher eines Rechners passen. In einer Messung löste ein starkes Modell auf einer Maschine mit kleinen Spezialisten und einem Bildmodell auf einer anderen 27 von 30 Aufgaben mit Code, Rechnung und Bild; die großen Modelle allein keine ([Bericht](../bench/de/report-mix-gen-full.md)).
 - **Datenschutz von Grund auf:** Ihre Modelle laufen auf Ihrer eigenen Hardware, nicht in einer Cloud. Je Anfrage legen Sie fest, wer sie sehen darf: nur Ihre eigenen Geräte, Ihr vertrauter Kreis, Fremde nur gekürzt und pseudonymisiert, oder alle. Voreingestellt ist der vertraute Kreis; öffentlich wird nichts, was Sie nicht freigeben.

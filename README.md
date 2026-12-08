@@ -31,6 +31,8 @@ On Windows, in PowerShell: `irm https://raw.githubusercontent.com/rainer-sharp/A
 
 ## Why a swarm
 
+<p align="center"><img src="docs/assets/AI-Swarms-Werbeanimation-EN.gif" width="800" alt="What happens during an outage: with one provider, everything stops; in the swarm, single nodes go offline and other routes take over. Measured: 1 provider 90 %, 2 providers 99.8 %, 3 providers 100 % of the requests answered"></p>
+
 - **No single point of failure:** there is no central server and no single provider. Requests go directly between the nodes; if a node or model fails or refuses, the swarm hands the request to another that offers the same ability, and after an outage the nodes reconnect on their own. The more nodes, the more alternatives: in a measurement with each provider unavailable a fifth of the time and a deadline of 5 s, one provider answered 90 % of the requests, two of the same model 99.8 %, three all ([report](bench/report-failover.md)).
 - **More than one machine can hold:** the swarm combines models that do not fit into the memory of one computer together. In a measurement, a strong model on one machine with small specialists and an image model on another solved 27 of 30 tasks with code, calculation and an image; the large models alone solved none ([report](bench/report-mix-gen-full.md)).
 - **Privacy by design:** your models run on your own hardware, not in a cloud. For each request you decide who may see it: only your own devices, your trusted circle, strangers only in shortened and pseudonymised form, or everyone. The default is the trusted circle; nothing goes public unless you allow it.
