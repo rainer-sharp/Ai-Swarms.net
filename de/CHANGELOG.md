@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **Beschreibung des öffentlichen Startknotens:** was `seed.ai-swarms.net` tut, was er sieht (weder Anfragen noch Antworten), was bei einem Ausfall passiert und wie man einen eigenen betreibt; aus der README verlinkt. ([Netzarten](../docs/de/networks.md#der-öffentliche-startknoten))
+
 ### Behoben
 
 - **`install.sh` startet auch Dienste aus der Vorlage neu:** Es erkannte nur systemd-Benutzerdienste, deren `ExecStart` das Programm mit vollem Pfad nennt, wie `swarmainet setup` es schreibt. Dienste aus der Vorlage in `deploy/linux`, die `%h/.local/bin/swarmainet` schreibt, liefen mit der alten Fassung weiter, und das Skript meldete „keine laufenden Dienste“.

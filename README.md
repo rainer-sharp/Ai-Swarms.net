@@ -76,6 +76,7 @@ curl -s http://127.0.0.1:7711/v1/chat/completions -H 'Content-Type: application/
 Or in Open WebUI, enter the URL `http://127.0.0.1:7711/v1` under *Settings → Connections* and select the model `swarmainet`. The answer shows which models worked on it.
 
 - **Which network:** `setup` offers the open network, a **private network of your own** or an invitation link. In a private network, only your devices that you invite can see the node; in the open network it is visible to others with its peer ID and address, but accepts no foreign tasks until you enable that ([network types](docs/networks.md)).
+- **Start node of the project:** a new node finds the open network via `seed.ai-swarms.net`. This start node only helps with finding and connecting: it runs no models, sees no prompts or answers, and nodes that are connected keep working without it. What it does, what it sees and what happens if it is down: [the public start node](docs/networks.md#the-public-start-node).
 - **More devices:** on a running node, run `swarmainet invite -with-key`, and on the new device choose the invitation link in `setup` (or `swarmainet join '<link>'`). On a LAN the devices then find each other on their own; for multiple sites see [network types](docs/networks.md#several-sites).
 - **Devices and containers without a node of their own:** allow remote access in `setup` and give each application its own key ([usage](docs/usage.md#remote-access-from-the-local-network)).
 

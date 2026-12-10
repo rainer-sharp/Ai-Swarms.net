@@ -94,6 +94,16 @@ Without a network key and without membership, a node is in the open network (`ne
 - **Entry via DNS seeds:** a new node without peers asks the built-in seed `seed.ai-swarms.net` (TXT records under `_dnsaddr.seed.ai-swarms.net`) for entry nodes; after that, peer cache, peer exchange and DHT carry it. It asks again if its DHT routing table becomes empty or it has no relay slot behind NAT, e.g. after the start node was down. Own seeds with `node.dns_seeds`, disable with `[none]`.
 - **Port forwarding via UPnP/NAT-PMP** (`node.port_mapping: true`, opt-in) makes a node behind a home router reachable without configuring the router manually. The forwardings expire within a minute after the node ends. On a FritzBox, "Allow automatic port forwarding" must be set for the device; that, however, allows every program on this device to open ports. It does not help with DS-Lite and CGNAT.
 
+### The public start node
+
+So that a new node finds the open network without any address being entered, the project runs a start node at `seed.ai-swarms.net` on a small VPS ([setup](../deploy/vps/README.md)). It is a node like any other, only with fixed tasks:
+
+- **What it does:** it names entry nodes to new nodes (DNS seed), answers in the DHT and relays connections for nodes behind NAT until they can connect directly (hole punching). Each relayed connection is limited to 10 minutes and 8 MiB.
+- **What it does not do:** it runs no models, accepts no tasks and coordinates nothing. Requests and answers go directly between the nodes involved.
+- **What it sees:** like any node, which peer IDs and addresses connect to it and how much traffic it relays. It cannot read relayed traffic, because the nodes encrypt their connection end to end. It sees neither prompts nor answers.
+- **If it is down:** nodes that were connected before stay connected via peer cache, peer exchange and DHT; reachable nodes relay for others themselves (`node.relay_service: auto`). Only a node starting for the very first time needs it, or instead an invitation link with an entry point from a publicly reachable node of the open network (`swarmainet invite`, then `swarmainet join '<link>'` or the link in `setup`).
+- **Independent of the project:** anyone can run a start node of their own in the same way and enter it with `node.dns_seeds` or as `node.bootstrap`. The more nodes are publicly reachable, the less the network depends on this one ([spec/p2p-layer.md](../spec/p2p-layer.md) § 6.1).
+
 ## Several networks at once
 
 Further networks are listed under `node.networks`, each with its own port, its own DHT and by default its own peer ID (`identity: separate`), so that participation in a private network cannot be recognised in the open one. Backends, resource manager and receipts are shared; `provide`, `accept_public_tasks`, `trackers`, `allowed_tools`, `dns_seeds` and others apply per network and take the values of the first one if not specified. Tasks of the classes `trusted` and `reduced` only go to peers of private networks, membership networks or to `trusted_peers`; `public` may go into any network. Example in [`config.example.yaml`](../config.example.yaml); `ping` and `invite` choose the network with `-net`.

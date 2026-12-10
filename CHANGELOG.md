@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Added
+
+- **Documentation of the public start node:** what `seed.ai-swarms.net` does, what it sees (no prompts or answers), what happens if it is down and how to run one of your own; linked from the README. ([network types](docs/networks.md#the-public-start-node))
+
 ### Fixed
 
 - **`install.sh` restarts services from the template too:** it only recognised systemd user services whose `ExecStart` names the program with the full path, as `swarmainet setup` writes it. Services set up from the template in `deploy/linux`, which writes `%h/.local/bin/swarmainet`, kept running with the old version and the script reported “no running services”.

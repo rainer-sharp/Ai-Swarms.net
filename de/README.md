@@ -76,6 +76,7 @@ curl -s http://127.0.0.1:7711/v1/chat/completions -H 'Content-Type: application/
 Oder in Open WebUI unter *Einstellungen → Verbindungen* die URL `http://127.0.0.1:7711/v1` eintragen und das Modell `swarmainet` wählen. Die Antwort zeigt, welche Modelle daran gearbeitet haben.
 
 - **Welches Netz:** `setup` bietet das offene Netz, ein **eigenes privates Netz** oder einen Einladungslink an. Im privaten Netz sehen nur Ihre Geräte, die Sie einladen, den Knoten; im offenen Netz ist er für andere mit Peer-ID und Adresse sichtbar, nimmt aber keine fremden Aufträge an, bis Sie das einschalten ([Netzarten](../docs/de/networks.md)).
+- **Startknoten des Projekts:** Ein neuer Knoten findet das offene Netz über `seed.ai-swarms.net`. Dieser Startknoten hilft nur beim Finden und Verbinden: Er betreibt keine Modelle, sieht weder Anfragen noch Antworten, und verbundene Knoten arbeiten ohne ihn weiter. Was er tut, was er sieht und was bei einem Ausfall passiert: [der öffentliche Startknoten](../docs/de/networks.md#der-öffentliche-startknoten).
 - **Weitere Geräte:** Auf einem laufenden Knoten `swarmainet invite -with-key` aufrufen und auf dem neuen Gerät in `setup` den Einladungslink wählen (oder `swarmainet join '<link>'`). Im LAN finden sich die Geräte danach selbst; für mehrere Standorte siehe [Netzarten](../docs/de/networks.md#mehrere-standorte).
 - **Geräte und Container ohne eigenen Knoten:** in `setup` den Fernzugriff erlauben und jeder Anwendung einen eigenen Schlüssel geben ([Nutzung](../docs/de/usage.md#fernzugriff-aus-dem-lokalen-netz)).
 
