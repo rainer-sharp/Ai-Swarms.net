@@ -13,6 +13,20 @@
   <img alt="Linux, macOS, Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey">
 </p>
 
+**Why does this project even exist?**
+The idea arose following a lengthy discussion during an AI training course about the use of AI in our own projects and within companies to improve processes.
+There, we had an in-depth discussion about the risks of relying on large providers and their models. You’re completely at the mercy of these providers, both in terms of availability and the behavior of the models. But if you want to remain competitive, you’ll have to use AI in the future.
+
+This kept me up all night, and it occurred to me that the opposite of something big might be something small—and that there’s such a thing as “swarm intelligence.”
+This gave rise to the idea for this project and the following hypotheses:
+* A swarm of small specialists can perform the tasks of models from large providers.
+* If one member of the swarm fails or is temporarily unavailable, others can take over its task.
+* Different models, when combined, could possess greater intelligence than a single model.
+
+I’ve already been able to verify the first and second points through testing with my limited resources.
+As for the third point, I’ve been unable to conduct tests because I lack the necessary resources. Although everything has been implemented for this purpose, I haven’t been able to provide proof. I would greatly appreciate any help with this.
+
+
 **Local language models form a team – across computers, sites and people.** AI-Swarms.net connects the computers on which you run models – with Ollama, llama.cpp, vLLM or LM Studio – into a swarm: your devices at home and in the office, the machines of a club or team, or anyone in the open network. One node per site or member is enough: further computers join as model servers, and devices, containers and agents use the node with a key of their own. The nodes find each other over the internet, also behind NAT and without open ports. For each request your node assembles a team from the models of all nodes: one model drafts, a model from a different family reviews, and revisions happen only if flaws are found. Your applications talk to the swarm as if it were a single OpenAI endpoint – no cloud, no central server.
 
 <p align="center"><img src="docs/overview.svg" width="900" alt="Applications use one OpenAI endpoint; nodes at several sites and of a group form a team of models, peer to peer"></p>

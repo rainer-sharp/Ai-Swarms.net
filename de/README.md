@@ -13,6 +13,19 @@
   <img alt="Linux, macOS, Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey">
 </p>
 
+**Warum gibt es dieses Projekt überhaupt?**
+Der Idee ging im Rahmen einer KI-Fortbildung eine längere Diskussion über den Einsatz von KI in eigenen Projekten und in Unternehmen zur Verbesserung von Prozessen voraus.
+Dort haben wir einen intensiven Dialog über die Risiken von Abhängigkeiten zu großen Anbietern und ihren Modellen geführt. Man ist diesen Anbietern komplett hilflos ausgeliefert, sowohl was die Verfügbarkeit als auch das Verhalten von Modellen angeht. Aber wenn man wettbewerbsfähig sein möchte, muss man KI in Zukunft nutzen.
+
+Das hat mir eine schlaflose Nacht beschert und dabei ist mir der Gedanke gekommen, dass der Gegenpol von etwas Großem das Kleine sein kann und es den Begriff der "Schwarmintelligenz" gibt.
+Daraus entstand die Idee für dieses Projekt und die folgenden Thesen:
+* Ein Schwarm aus kleinen Spezialisten kann die Aufgaben von Modellen großer Anbieter erfüllen.
+* Wenn einer aus dem Schwarm ausfällt oder gerade nicht verfügbar ist, können andere seine Aufgabe übernehmen.
+* Unterschiedliche Modelle könnten in Kombination eine höhere Intelligenz haben als das einzelne Modell.
+
+Den ersten und zweiten Punkt konnte ich schon mittels Tests mit meinen bescheidenen Möglichkeiten belegen.
+Bei dem dritten Punkt scheitere ich an Tests, weil mir die notwendigen Ressourcen fehlen. Es ist zwar alles dafür implementiert, aber einen Nachweis konnte ich nicht erzeugen. Da würde ich mich über Hilfe sehr freuen.
+
 **Lokale Sprachmodelle bilden ein Team – über Rechner, Standorte und Menschen hinweg.** AI-Swarms.net verbindet die Rechner, auf denen Sie Modelle betreiben – mit Ollama, llama.cpp, vLLM oder LM Studio –, zu einem Schwarm: Ihre Geräte zuhause und im Büro, die Rechner eines Vereins oder Teams oder alle im offenen Netz. Ein Knoten je Standort oder Mitglied genügt: Weitere Rechner kommen als Modellserver dazu, und Geräte, Container und Agenten nutzen den Knoten mit einem eigenen Schlüssel. Die Knoten finden sich über das Internet, auch hinter NAT und ohne offene Ports. Für jede Anfrage stellt Ihr Knoten ein Team aus den Modellen aller Knoten zusammen: Ein Modell entwirft, ein Modell einer anderen Familie prüft, und nur bei Mängeln wird nachgebessert. Ihre Anwendungen sprechen mit dem Schwarm wie mit einem einzelnen OpenAI-Endpunkt – ohne Cloud, ohne zentralen Server.
 
 <p align="center"><img src="../docs/de/overview.svg" width="900" alt="Anwendungen nutzen einen OpenAI-Endpunkt; Knoten an mehreren Standorten und einer Gruppe bilden ein Team aus Modellen, Peer-to-Peer"></p>
