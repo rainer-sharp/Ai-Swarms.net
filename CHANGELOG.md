@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.20.0] – 2026-12-13
+
+The swarm now recognises code and maths in English requests as well and sends them to the models that are good at them; before, the rules knew almost only German keywords. Optionally, a small model of your own classifies the requests the rules do not recognise. The protocol stays at version 0.1; nodes with 0.20.0 and 0.13.x to 0.19.x work together, and existing configurations keep working without changes.
+
 ### Added
 
 - **Router model (opt-in):** with `cooperation.router_agent`, a small model of your own or of a trusted peer classifies requests the keyword rules do not recognise as code or maths. The router never asks foreign nodes. If the model does not answer within 2 s, the rules apply. The answer names in `routed_by` who determined the kind of task. With `llama3.1:8b`, 189 of 190 new examples were classified correctly, with the rules alone 181; a call takes about 0.16 s. ([cooperation](spec/cooperation.md) § 3.4)
@@ -16,6 +20,11 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 - **Search for image models in the open network:** for a public image generation, the node searched for general models instead of image models. Search and selection now use the same kind of task.
 - **Recognising code and maths in English requests:** the router knew almost only German keywords, so “write a program” or “what is the derivative” were treated as general questions and did not go to the code or maths model. Dates such as `2026-12-13`, times and phone numbers, by contrast, counted as a calculation. The rules now cover both languages; of 45 English examples not used for adjusting them, they assign 38 correctly instead of 20.
 - **`install.sh` restarts services from the template too:** it only recognised systemd user services whose `ExecStart` names the program with the full path, as `swarmainet setup` writes it. Services set up from the template in `deploy/linux`, which writes `%h/.local/bin/swarmainet`, kept running with the old version and the script reported “no running services”.
+
+### Upgrade notes
+
+- **English code and maths requests** may now be answered by a different model than before: the code or maths model instead of a general one. Nothing needs to be configured.
+- **Before switching on the router model:** the model server has to keep the router model loaded next to the answering model. If Ollama keeps only one model loaded, the two evict each other, the router answers too late and the rules apply. `OLLAMA_MAX_LOADED_MODELS=2` or a separate model server helps, at the cost of more memory.
 
 ## [0.19.1] – 2026-12-08
 
@@ -440,6 +449,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.20.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.17.0...v0.18.0

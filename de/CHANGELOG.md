@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+## [0.20.0] – 2026-12-13
+
+Der Schwarm erkennt Code und Mathe jetzt auch in englischen Anfragen und schickt sie an die Modelle, die das gut können; bisher kannten die Regeln fast nur deutsche Stichwörter. Auf Wunsch ordnet ein kleines eigenes Modell die Anfragen ein, die die Regeln nicht erkennen. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.20.0 und 0.13.x bis 0.19.x arbeiten zusammen, und bestehende Konfigurationen laufen ohne Änderung weiter.
+
 ### Hinzugefügt
 
 - **Router-Modell (Opt-in):** Mit `cooperation.router_agent` ordnet ein kleines eigenes oder vertrautes Modell Anfragen ein, die die Stichwortregeln nicht als Code oder Mathe erkennen. Fremde Knoten fragt der Router nie. Antwortet das Modell nicht binnen 2 s, gelten die Regeln. Die Antwort nennt in `routed_by`, wer die Aufgabenart bestimmt hat. Mit `llama3.1:8b` waren 189 von 190 neuen Beispielen richtig eingeordnet, mit den Regeln allein 181; ein Aufruf dauert etwa 0,16 s. ([Kooperation](../spec/de/cooperation.md) § 3.4)
@@ -16,6 +20,11 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 - **Suche nach Bildmodellen im offenen Netz:** Bei einer öffentlichen Bilderzeugung suchte der Knoten nach allgemeinen Modellen statt nach Bildmodellen. Suche und Auswahl verwenden jetzt dieselbe Aufgabenart.
 - **Code und Mathe in englischen Anfragen erkennen:** Der Router kannte fast nur deutsche Stichwörter. „Write a program“ oder „what is the derivative“ galten deshalb als allgemeine Fragen und gingen nicht an das Code- oder Mathemodell. Daten wie `2026-12-13`, Uhrzeiten und Telefonnummern galten dagegen als Rechnung. Die Regeln decken jetzt beide Sprachen ab; von 45 englischen Beispielen, die nicht zum Anpassen dienten, ordnen sie 38 statt 20 richtig ein.
 - **`install.sh` startet auch Dienste aus der Vorlage neu:** Es erkannte nur systemd-Benutzerdienste, deren `ExecStart` das Programm mit vollem Pfad nennt, wie `swarmainet setup` es schreibt. Dienste aus der Vorlage in `deploy/linux`, die `%h/.local/bin/swarmainet` schreibt, liefen mit der alten Fassung weiter, und das Skript meldete „keine laufenden Dienste“.
+
+### Hinweise zum Umstieg
+
+- **Englische Code- und Matheanfragen** beantwortet jetzt möglicherweise ein anderes Modell als bisher: das Code- oder Mathemodell statt eines allgemeinen. Einzustellen ist dafür nichts.
+- **Vor dem Einschalten des Router-Modells:** Der Modellserver muss das Router-Modell neben dem antwortenden Modell geladen halten. Hält Ollama nur ein Modell geladen, verdrängen sich beide gegenseitig, der Router antwortet zu spät, und es gelten die Regeln. Abhilfe schafft `OLLAMA_MAX_LOADED_MODELS=2` oder ein eigener Modellserver, beides braucht mehr Speicher.
 
 ## [0.19.1] – 2026-12-08
 
@@ -441,6 +450,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.20.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.17.0...v0.18.0
