@@ -2,7 +2,7 @@
 
 [English](../concept.md) · **Deutsch**
 
-**Fassung 2 vom 18.11.2026, zuletzt geändert am 21.11.2026.** Projekt, Software und Domain heißen **AI-Swarms.net** (Programm `swarmainet`; bis 26.11.2026 hieß die Software „SwarmAiNet“). Die erste Fassung vom 14.10.2026 trug noch den Arbeitstitel „KI-Schwarm“ und liegt im [Archiv](../archive/concept-2026-10-14-de.pdf). Sie führte ein Claude- und ein GPT-5-Konzept zusammen und entschied die Punkte, in denen sie sich widersprachen. Diese Fassung bringt das Konzept auf den Stand von Spezifikation und Umsetzung; was sich gegenüber der ersten Fassung geändert hat, steht am Ende ([Änderungen](#änderungen-gegenüber-fassung-1)). Verbindlich im Detail ist die [Spezifikation](../../spec/de/README.md).
+**Fassung 2 vom 18.11.2026, zuletzt geändert am 13.12.2026.** Projekt, Software und Domain heißen **AI-Swarms.net** (Programm `swarmainet`; bis 26.11.2026 hieß die Software „SwarmAiNet“). Die erste Fassung vom 14.10.2026 trug noch den Arbeitstitel „KI-Schwarm“ und liegt im [Archiv](../archive/concept-2026-10-14-de.pdf). Sie führte ein Claude- und ein GPT-5-Konzept zusammen und entschied die Punkte, in denen sie sich widersprachen. Diese Fassung bringt das Konzept auf den Stand von Spezifikation und Umsetzung; was sich gegenüber der ersten Fassung geändert hat, steht am Ende ([Änderungen](#änderungen-gegenüber-fassung-1)). Verbindlich im Detail ist die [Spezifikation](../../spec/de/README.md).
 
 AI-Swarms.net ist ein selbstverwaltetes P2P-Netz, in dem unterschiedliche lokale Sprachmodelle (LLMs) pro Aufgabe ein Team bilden, sich gegenseitig prüfen und so bessere Ergebnisse liefern sollen als das beste Einzelmodell. Es verbindet zuerst die eigenen Geräte, dann Gruppen und Firmen und schließlich beliebige Teilnehmer mit eingeschränkten Rechten. Der Mehrwert gegenüber dem besten Einzelmodell wird nicht vorausgesetzt, sondern gemessen. Es ist ein Schwarm von Sprachmodellen, kein Agenten-Framework: Mitglieder sind die Modelle selbst auf verschiedenen Rechnern, und Agenten und Anwendungen nutzen den Schwarm wie ein einzelnes Modell.
 
@@ -84,7 +84,7 @@ Der Schwarm fragt nicht „Wer hat Modell X?“, sondern „Wer kann Aufgabe Y u
 
 **Fähigkeits-Taxonomie:** ein gemeinsames Grundvokabular (`reasoning.math`, `code.<sprache>`, `code.review`, `vision.ocr`, `audio.transcribe`, `retrieval.embed`, `domain.engineering` …) plus freie Tags für Neues. Die DHT enthält nur Verweise „Peer X bietet Fähigkeit Y“, je Fähigkeit auf vier Schlüssel verteilt, damit kein Knoten zum Engpass wird ([P2P-Schicht](../../spec/de/p2p-layer.md) § 5).
 
-**Gemessenes Profil** (Phase 3; seit 21.11.2026 erfasst, noch nicht für die Auswahl genutzt): Jeder Knoten führt für die Agenten, mit denen er arbeitet, einen Kompetenzwert pro Fähigkeit nach Glicko-2. Quellen, nach Gewicht:
+**Gemessenes Profil** (Phase 3; seit 21.11.2026 erfasst, mit `cooperation.selection: bandit` für die Auswahl genutzt): Jeder Knoten führt für die Agenten, mit denen er arbeitet, einen Kompetenzwert pro Fähigkeit nach Glicko-2. Quellen, nach Gewicht:
 
 1. Objektiv prüfbare Aufgaben: Code mit Tests, Mathe mit exakter Lösung, Extraktion mit Ground Truth.
 2. Canary-Aufgaben mit bekannter Lösung.
@@ -162,7 +162,7 @@ Jede Nachricht trägt Protokollversion, Task-ID, Absender, Ablaufzeit, Nonce und
 
 ## Auswahl und Regelung
 
-Heute wählt der Orchestrator nach Regeln: Fähigkeit, bei Gleichstand Lastverteilung, Prüfer nach Familie und Modellstärke. Seit Stufe 2 von Phase 3 kann stattdessen ein Bandit das Muster wählen (Opt-in, `cooperation.selection: bandit`); in weiteren Stufen entscheidet er, welche Modellkombination arbeitet, und PI-Regler entscheiden, wie viel Aufwand eingesetzt wird. Die Auswahl ist eine diskrete Entscheidung und daher keine Aufgabe für einen PID-Regler. Einzelheiten: [Kooperation](../../spec/de/cooperation.md).
+Heute wählt der Orchestrator nach Regeln: Fähigkeit, bei Gleichstand Lastverteilung, Prüfer nach Familie und Modellstärke. Seit Stufe 2 von Phase 3 kann stattdessen ein Bandit das Muster wählen (Opt-in, `cooperation.selection: bandit`); das Kompetenzprofil besetzt dann Ersteller und Prüfer, und PI-Regler entscheiden, wie viel Aufwand eingesetzt wird. Planer und Synthese gehen weiter an das stärkste Modell. Die Auswahl ist eine diskrete Entscheidung und daher keine Aufgabe für einen PID-Regler. Einzelheiten: [Kooperation](../../spec/de/cooperation.md).
 
 **Auswahl (Bandit über Rezepte):** Bewertet werden nicht alle Modellkombinationen, sondern Rezepte aus Muster und Rollenbesetzung, z. B. „Coder-Familie A + Prüfer anderer Familie“. Zuerst gelten harte Filter: Modalität, Freigabeklasse, Verfügbarkeit, Lizenz, erlaubte Werkzeuge. Unter den übrigen wählt Thompson Sampling pro Aufgabenkategorie das günstigste Rezept, das den Qualitäts-Sollwert voraussichtlich erreicht. Ein kleiner Anteil geht an neue Agenten (Exploration); Vielfalt der Modellfamilien wird bei Prüfungen bewusst bevorzugt.
 
@@ -394,9 +394,24 @@ Der Schwarm gilt als Erfolg, wenn er bei gleichem Budget eine höhere geprüfte 
 
 ## Roadmap
 
-![Roadmap: sechs Phasen mit je einem Gate](concept-roadmap.svg)
+![Roadmap: sechs Phasen mit je einem Gate; Phase 4 und die Zusammenarbeit der Modelle laufen parallel](concept-roadmap.svg)
 
-Die P2P-Schicht wurde in Phase 2 robust gemacht, bevor in Phase 3 die Schwarmintelligenz dazukommt; beides gleichzeitig zu debuggen wäre eine Falle. Phase 2 umfasst dabei schon das offene Netz mit einem öffentlichen Startknoten, weil es dieselbe Technik nutzt und sich nur so auf Hardware prüfen ließ. Geöffnet und beworben wird es für alle aber erst in Phase 4. Das Gate von Phase 3 ist die Kernhypothese: Erfüllt der Schwarm es nicht, wird vor Phase 4 das Konzept überarbeitet. Stand im Einzelnen: [Stand der Entwicklung](status.md).
+Die P2P-Schicht wurde in Phase 2 robust gemacht, bevor in Phase 3 die Schwarmintelligenz dazukam; beides gleichzeitig zu debuggen wäre eine Falle gewesen. Phase 2 umfasste dabei schon das offene Netz mit einem öffentlichen Startknoten, weil es dieselbe Technik nutzt und sich nur so auf Hardware prüfen ließ. Phase 4 öffnet es für alle; öffentlich angekündigt ist es seit Dezember 2026.
+
+**Gate von Phase 3:** Die Kernhypothese war, dass der Schwarm bei gleichem Budget das beste Einzelmodell schlägt oder kleine Spezialisten ein großes Modell ersetzen. Beides ist nicht gezeigt. Als erfüllt gilt das Gate seit dem 6.12.2026 in einer anderen Form: Ein starker Koordinator mit Spezialisten löste 27 von 30 gemischten Aufgaben, die beiden großen Modelle allein keine, weil ihnen Fähigkeiten wie die Bilderzeugung fehlen. Mit einem kleinen Koordinator waren es 2 von 30 ([Messplan](../../spec/de/measurement-plan.md#hypothese-2-team-kleiner-spezialisten)). Die erste Hypothese bleibt offen.
+
+**Zwei Stränge parallel:** Seit Dezember 2026 geht neben Phase 4 die Arbeit an der Zusammenarbeit der Modelle weiter. Dieser Strang baut auf Phase 3 auf und hat keine eigene Phasennummer. Die Reihenfolge folgt aus den Abhängigkeiten: Alles, was je Aufgabenart lernt, braucht zuerst einen verlässlichen Router.
+
+| Schritt | Inhalt | Stand |
+|---|---|---|
+| 1 · Router | Aufgabenart in Deutsch und Englisch erkennen, auf Wunsch mit einem kleinen eigenen Modell | umgesetzt ([Kooperation](../../spec/de/cooperation.md) § 3.4) |
+| 2 · Planer mit Kompetenzprofil | Der Planer von `decompose` sieht, was die Modelle nachweislich gut können, nicht nur die Namen ihrer Fähigkeiten | als Nächstes |
+| 3 · Weitere Spezialisten | Embeddings, Reranking, OCR | geplant |
+| 4 · Latenzregler | Antwortzeit je Aufgabenart auf einem Sollwert halten | geplant ([Kooperation](../../spec/de/cooperation.md) § 4) |
+| 5 · Gelernte Auswahl als Standard | Kaskade und Bandit ohne Opt-in | erst, wenn Messungen den Nutzen zeigen |
+| 6 · Mixture of Agents, Debatte | Antworten schichtweise verbessern, Gegenpositionen abwägen | Idee, nur auf Wunsch |
+
+Stand im Einzelnen: [Stand der Entwicklung](status.md).
 
 ## Offene Fragen und verwandte Projekte
 
@@ -424,5 +439,5 @@ Die P2P-Schicht wurde in Phase 2 robust gemacht, bevor in Phase 3 die Schwarmint
 | Protokoll | ohne Ablehnungsnachricht | `TASK_REJECT` ergänzt |
 | Konfiguration | deutsche Schlüssel (`ressourcen`, `vorrang_eigene_nutzung` …) | englische Schlüssel (`resources`, `prioritize_own_use` …) |
 | Befehl | `swarm status` | `swarmainet status` |
-| Roadmap | „Das offene Netz kommt erst, wenn der Schwarm das beste Einzelmodell schlägt“ | offenes Netz technisch in Phase 2, für alle geöffnet erst in Phase 4; Stand je Phase in der Grafik |
+| Roadmap | „Das offene Netz kommt erst, wenn der Schwarm das beste Einzelmodell schlägt“ | offenes Netz technisch in Phase 2, für alle geöffnet in Phase 4; seit Dezember 2026 die Zusammenarbeit der Modelle als zweiter Strang neben Phase 4 |
 | Kooperationsmuster | Kaskade als Standard, MoA, Debatte, Mensch im Kreislauf | Stand je Muster ausgewiesen; Kaskade und Task-Graph in Phase 3 |

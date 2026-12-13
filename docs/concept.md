@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/concept.md)
 
-**Version 2 of 18 Nov 2026, last changed on 21 Nov 2026.** Project, software and domain are called **AI-Swarms.net** (program `swarmainet`; until 26 Nov 2026 the software was called "SwarmAiNet"). The first version of 14 Oct 2026 still carried the working title "KI-Schwarm" and is kept in the [archive](archive/concept-2026-10-14-de.pdf) (in German). It merged a Claude concept and a GPT-5 concept and decided the points on which they contradicted each other. This version brings the concept up to date with the specification and the implementation; what has changed compared with the first version is listed at the end ([changes](#changes-from-version-1)). The [specification](../spec/README.md) is authoritative in the details.
+**Version 2 of 18 Nov 2026, last changed on 13 Dec 2026.** Project, software and domain are called **AI-Swarms.net** (program `swarmainet`; until 26 Nov 2026 the software was called "SwarmAiNet"). The first version of 14 Oct 2026 still carried the working title "KI-Schwarm" and is kept in the [archive](archive/concept-2026-10-14-de.pdf) (in German). It merged a Claude concept and a GPT-5 concept and decided the points on which they contradicted each other. This version brings the concept up to date with the specification and the implementation; what has changed compared with the first version is listed at the end ([changes](#changes-from-version-1)). The [specification](../spec/README.md) is authoritative in the details.
 
 AI-Swarms.net is a self-governing P2P network in which different local language models (LLMs) form a team per task, check each other and thus aim to deliver better results than the best single model. It first connects your own devices, then groups and companies and finally any participants with restricted rights. The added value over the best single model is not assumed but measured. It is a swarm of language models, not an agent framework: its members are the models themselves on different computers, and agents and applications use the swarm like a single model.
 
@@ -84,7 +84,7 @@ The swarm does not ask "Who has model X?" but "Who can do task Y under condition
 
 **Capability taxonomy:** a shared basic vocabulary (`reasoning.math`, `code.<language>`, `code.review`, `vision.ocr`, `audio.transcribe`, `retrieval.embed`, `domain.engineering` …) plus free tags for new things. The DHT only contains references "peer X offers capability Y", spread over four keys per capability, so that no node becomes a bottleneck ([P2P layer](../spec/p2p-layer.md) § 5).
 
-**Measured profile** (phase 3; recorded since 21 Nov 2026, not yet used for selection): every node keeps a competence value per capability according to Glicko-2 for the agents it works with. Sources, by weight:
+**Measured profile** (phase 3; recorded since 21 Nov 2026, used for selection with `cooperation.selection: bandit`): every node keeps a competence value per capability according to Glicko-2 for the agents it works with. Sources, by weight:
 
 1. Objectively checkable tasks: code with tests, maths with an exact solution, extraction with ground truth.
 2. Canary tasks with a known solution.
@@ -162,7 +162,7 @@ Every message carries protocol version, task ID, sender, expiry time, nonce and 
 
 ## Selection and control
 
-Today the orchestrator selects by rules: skill, on a tie load balancing, verifier by family and model strength. Since stage 2 of phase 3, a bandit can choose the pattern instead (opt-in, `cooperation.selection: bandit`); in further stages it decides which model combination works, and PI controllers decide how much effort is used. Selection is a discrete decision and therefore not a task for a PID controller. Details: [cooperation](../spec/cooperation.md).
+Today the orchestrator selects by rules: skill, on a tie load balancing, verifier by family and model strength. Since stage 2 of phase 3, a bandit can choose the pattern instead (opt-in, `cooperation.selection: bandit`); the competence profile then casts creator and verifier, and PI controllers decide how much effort is used. Planner and synthesis still go to the strongest model. Selection is a discrete decision and therefore not a task for a PID controller. Details: [cooperation](../spec/cooperation.md).
 
 **Selection (bandit over recipes):** not all model combinations are rated, but recipes made of pattern and role casting, e.g. "coder family A + verifier of another family". Hard filters apply first: modality, privacy class, availability, licence, allowed tools. Among the rest, Thompson sampling per task category chooses the cheapest recipe that is expected to reach the quality target. A small share goes to new agents (exploration); diversity of model families is deliberately preferred for reviews.
 
@@ -394,9 +394,24 @@ The swarm counts as a success if, at equal budget, it delivers higher verified q
 
 ## Roadmap
 
-![Roadmap: six phases, each with a gate](concept-roadmap.svg)
+![Roadmap: six phases, each with a gate; phase 4 and the models working together run in parallel](concept-roadmap.svg)
 
-The P2P layer was made robust in phase 2 before swarm intelligence is added in phase 3; debugging both at the same time would be a trap. Phase 2 already includes the open network with a public start node, because it uses the same technology and could only be tested on hardware this way. It will only be opened up and promoted for everyone in phase 4, however. The gate of phase 3 is the core hypothesis: if the swarm does not meet it, the concept is revised before phase 4. Detailed status: [development status](status.md).
+The P2P layer was made robust in phase 2 before swarm intelligence was added in phase 3; debugging both at the same time would have been a trap. Phase 2 already included the open network with a public start node, because it uses the same technology and could only be tested on hardware this way. Phase 4 opens it up for everyone; it has been publicly announced since December 2026.
+
+**Gate of phase 3:** the core hypothesis was that the swarm beats the best single model at equal budget, or that small specialists replace a large model. Neither has been shown. The gate was considered met on 6 Dec 2026 in a different form: a strong coordinator plus specialists solved 27 of 30 mixed tasks, the two large models alone none, because they lack abilities such as image generation. With a small coordinator it was 2 of 30 ([measurement plan](../spec/measurement-plan.md#hypothesis-2-team-of-small-specialists)). The first hypothesis remains open.
+
+**Two strands in parallel:** since December 2026, work continues next to phase 4 on how the models work together. This strand builds on phase 3 and has no phase number of its own. The order follows from the dependencies: everything that learns per kind of task needs a reliable router first.
+
+| Step | Contents | Status |
+|---|---|---|
+| 1 · Router | recognise the kind of task in German and English; optionally with a small model of your own | implemented ([cooperation](../spec/cooperation.md) § 3.4) |
+| 2 · Planner with competence profile | the planner of `decompose` sees what the models have proven to be good at, not only the names of their skills | next |
+| 3 · More specialists | embeddings, reranking, OCR | planned |
+| 4 · Latency control | keep the response time per kind of task at a target value | planned ([cooperation](../spec/cooperation.md) § 4) |
+| 5 · Learned selection as default | cascade and bandit without opt-in | only once measurements show the benefit |
+| 6 · Mixture of Agents, debate | improve answers in layers, weigh opposing positions | idea, only on request |
+
+Detailed status: [development status](status.md).
 
 ## Open questions and related projects
 
@@ -424,5 +439,5 @@ The P2P layer was made robust in phase 2 before swarm intelligence is added in p
 | Protocol | without a refusal message | `TASK_REJECT` added |
 | Configuration | German keys (`ressourcen`, `vorrang_eigene_nutzung` …) | English keys (`resources`, `prioritize_own_use` …) |
 | Command | `swarm status` | `swarmainet status` |
-| Roadmap | "The open network only comes once the swarm beats the best single model" | open network technically in phase 2, opened up for everyone only in phase 4; status per phase in the graphic |
+| Roadmap | "The open network only comes once the swarm beats the best single model" | open network technically in phase 2, opened up for everyone in phase 4; since December 2026 the models working together as a second strand next to phase 4 |
 | Cooperation patterns | cascade as default, MoA, debate, human in the loop | status shown per pattern; cascade and task graph in phase 3 |
