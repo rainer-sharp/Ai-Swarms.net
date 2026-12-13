@@ -99,7 +99,7 @@ Rollen sind dynamisch: Derselbe Knoten kann bei einer Aufgabe Spezialist sein un
 
 | Rolle | Aufgabe | Typisch geeignet |
 |---|---|---|
-| Router | Anfrage einordnen: direkt beantworten oder im Schwarm bearbeiten | heute Regeln nach Stichwörtern (Deutsch, Englisch); kleines, schnelles Modell für unklare Fälle als Entwurf ([Kooperation](../../spec/de/cooperation.md) § 3.4) |
+| Router | Anfrage einordnen: direkt beantworten oder im Schwarm bearbeiten | heute Regeln nach Stichwörtern (Deutsch, Englisch); auf Wunsch ein kleines, schnelles Modell für unklare Fälle ([Kooperation](../../spec/de/cooperation.md) § 3.4) |
 | Planer | Aufgabe in Teilaufgaben zerlegen, Task-Graph erstellen | großes Reasoning-Modell, bevorzugt lokal |
 | Spezialist | Teilaufgabe in seiner Domäne lösen | Fachmodell |
 | Prüfer | Ergebnis prüfen, Tests ausführen, Fehler benennen | Modell anderer Familie, Werkzeug-Knoten |

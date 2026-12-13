@@ -23,16 +23,21 @@ func Route(msgs []protocol.ChatMessage) string {
 	lower := strings.ToLower(text)
 	switch {
 	case isCodeRequest(text, lower):
-		for _, l := range langRe {
-			if l.re.MatchString(lower) || l.name == "go" && goNameRe.MatchString(text) {
-				return "code." + l.name
-			}
-		}
-		return "code"
+		return codeSkill(text, lower)
 	case isMathRequest(lower):
 		return "reasoning.math"
 	}
 	return "general"
+}
+
+// codeSkill: code mit der Programmiersprache, wenn der Text eine nennt.
+func codeSkill(text, lower string) string {
+	for _, l := range langRe {
+		if l.re.MatchString(lower) || l.name == "go" && goNameRe.MatchString(text) {
+			return "code." + l.name
+		}
+	}
+	return "code"
 }
 
 var (

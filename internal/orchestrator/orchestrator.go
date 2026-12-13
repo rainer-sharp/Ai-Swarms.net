@@ -232,6 +232,9 @@ type Answer struct {
 	Skill   string           `json:"skill"`
 	// SelectedBy: wer das Muster gewählt hat: request, rules oder bandit.
 	SelectedBy string `json:"selected_by,omitempty"`
+	// RoutedBy: wer die Aufgabenart (Skill) bestimmt hat: request, rules oder
+	// model (Router-Modell, spec/cooperation.md § 3.4).
+	RoutedBy string `json:"routed_by,omitempty"`
 	// Escalated: In der Kaskade hat das beste Modell neu gelöst.
 	Escalated   bool     `json:"escalated,omitempty"`
 	Verdict     string   `json:"verdict,omitempty"`
@@ -269,7 +272,16 @@ type Orchestrator struct {
 	// der Sandbox (spec/cooperation.md § 2.5); nil: keine Sandbox.
 	Check func(ctx context.Context, answer string, c *Checks) *CheckResult
 
-	load loadTracker
+	// RouterAgent: Agent-ID des Modells, das Anfragen einordnet, die die
+	// Regeln für general halten (spec/cooperation.md § 3.4); leer: nur Regeln.
+	RouterAgent string
+	// Discover sucht Anbieter einer Fähigkeit im offenen Netz, bevor ein
+	// Auftrag mit Freigabeklasse public oder reduced besetzt wird; nil: keine
+	// Suche.
+	Discover func(ctx context.Context, skill string)
+
+	load   loadTracker
+	router routerState
 }
 
 // loadTracker verteilt Teilaufträge auf gleich geeignete Agenten: wer gerade
@@ -532,8 +544,9 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 	if req.Checks != nil && req.Skill == "" {
 		req.Skill = SkillCode
 	}
+	routedBy := routedByRequest
 	if req.Skill == "" {
-		req.Skill = Route(req.Messages)
+		req.Skill, routedBy = Route(req.Messages), routedByRules
 	}
 	if !req.Limits.Deadline.IsZero() {
 		var cancel context.CancelFunc
@@ -545,7 +558,14 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 		req.Pattern = PatternSingle // Prüfer und Synthese passen nicht in den Werkzeug-Kreislauf
 	}
 	r := &run{o: o, req: req, taskID: newID(), images: hasImages(req.Messages), budget: &budget{}, en: English(req.Messages)}
-	r.ans = &Answer{TaskID: r.taskID, Pattern: req.Pattern, Skill: req.Skill, SelectedBy: "request"}
+	r.ans = &Answer{TaskID: r.taskID, Pattern: req.Pattern, Skill: req.Skill, SelectedBy: "request", RoutedBy: routedBy}
+	if routedBy == routedByRules && req.Skill == "general" {
+		r.routeModel(ctx)
+		req.Skill = r.req.Skill
+	}
+	if o.Discover != nil && (req.Privacy == protocol.PrivacyPublic || req.Privacy == protocol.PrivacyReduced) {
+		o.Discover(ctx, req.Skill)
+	}
 	if imageTrusted {
 		r.limit("bilder lassen sich nicht pseudonymisieren: reduced gilt für diese anfrage wie trusted, nur eigene und vertraute knoten")
 	}

@@ -99,7 +99,7 @@ Roles are dynamic: the same node can be a specialist for one task and a verifier
 
 | Role | Task | Typically suitable |
 |---|---|---|
-| Router | Classify the request: answer directly or process in the swarm | today keyword rules (German, English); a small, fast model for unclear cases as a draft ([cooperation](../spec/cooperation.md) § 3.4) |
+| Router | Classify the request: answer directly or process in the swarm | today keyword rules (German, English); optionally a small, fast model for unclear cases ([cooperation](../spec/cooperation.md) § 3.4) |
 | Planner | Split the task into subtasks, create a task graph | large reasoning model, preferably local |
 | Specialist | Solve a subtask in its domain | domain model |
 | Verifier | Check a result, run tests, name errors | model of another family, tool node |

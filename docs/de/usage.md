@@ -27,7 +27,7 @@ curl -s http://127.0.0.1:7711/v1/chat/completions \
   -d '{"model":"swarmainet","messages":[{"role":"user","content":"Schreibe eine Python-Funktion für Primzahlen"}]}'
 ```
 
-Die Antwort enthält zusätzlich das Feld `swarmainet` mit Ablauf, Prüfurteil, gefundenen Mängeln und Einschränkungen. In `steps[]` stehen je Schritt Agent, Peer, Dauer und Tokens. `selected_by` nennt, wer das Muster gewählt hat (`request`, `rules` oder `bandit`), `escalated: true`, dass die Kaskade eskaliert hat, `graph[]` die Teilaufgaben von `decompose` mit Fähigkeit, Abhängigkeiten, Muster und Status.
+Die Antwort enthält zusätzlich das Feld `swarmainet` mit Ablauf, Prüfurteil, gefundenen Mängeln und Einschränkungen. In `steps[]` stehen je Schritt Agent, Peer, Dauer und Tokens. `selected_by` nennt, wer das Muster gewählt hat (`request`, `rules` oder `bandit`), `routed_by`, wer die Aufgabenart `skill` bestimmt hat (`request`, `rules` oder `model`, das [Router-Modell](configuration.md)), `escalated: true`, dass die Kaskade eskaliert hat, `graph[]` die Teilaufgaben von `decompose` mit Fähigkeit, Abhängigkeiten, Muster und Status.
 
 ## Streaming
 

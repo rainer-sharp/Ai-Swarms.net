@@ -159,16 +159,16 @@ Die Aufgabenart (`skill`) einer Anfrage bestimmt Besetzung, Prüfanweisung, Komp
 
 **Regeln (umgesetzt):** Der Koordinator ordnet die letzte Nutzernachricht nach Stichwörtern und Mustern in Deutsch und Englisch `code` (mit Sprache, wenn erkennbar), `reasoning.math` oder `general` zu. Eindeutige Zeichen entscheiden allein, mehrdeutige Wörter nur zusammen mit anderen; im Zweifel gilt `general`. Nennt die Anfrage eine Fähigkeit, gilt diese. Beispiele und Mindestquoten: `internal/orchestrator/testdata/route.jsonl`, `TestRouteExamples`.
 
-**Router-Modell (Entwurf, noch nicht umgesetzt):** Was die Regeln nicht erkennen, landet bei `general`. Nur dort fragt der Koordinator ein kleines Modell.
+**Router-Modell (umgesetzt, Opt-in):** Was die Regeln nicht erkennen, landet bei `general`. Nur dort fragt der Koordinator ein kleines Modell.
 
 1. **Einschalten:** `cooperation.router_agent: <agent_id>` nennt das Modell; ohne Eintrag bleibt es bei den Regeln. Der Knoten wählt nicht selbst eines aus, weil ein Aufruf bei manchen Backends das gerade geladene Modell verdrängt.
-2. **Wann:** nur wenn die Regeln `general` ergeben und die Anfrage weder Fähigkeit noch Muster `decompose`, Prüffälle, Aufnahme, Bild oder Bilderzeugung mitbringt. Erkennen die Regeln `code` oder `reasoning.math`, entfällt der Aufruf.
+2. **Wann:** nur wenn die Regeln `general` ergeben und die Anfrage weder Fähigkeit noch Muster `decompose`, Prüffälle, Aufnahme, Bild oder Bilderzeugung mitbringt. Beschränkt sie die Agenten (`X-SwarmAiNet-Agents`), muss das Router-Modell dabei sein. Erkennen die Regeln `code` oder `reasoning.math`, entfällt der Aufruf.
 3. **Wer:** Das Modell MUSS ein eigenes sein oder, außer bei `local`, das eines vertrauten Peers. Fremde Knoten bekommen nie eine Anfrage zum Einordnen, auch nicht bei `public`.
 4. **Eingabe:** die letzte Nutzernachricht, höchstens 2.000 Zeichen, als Daten gekennzeichnet. Ein eingeschleuster Text kann höchstens eine falsche Aufgabenart bewirken, denn:
 5. **Ausgabe:** JSON mit genau einem Wert aus `code`, `math`, `general`. Alles andere zählt als `general`. Die Programmiersprache bestimmen weiter die Regeln.
-6. **Frist:** 2 s. Läuft sie ab oder scheitert der Aufruf, gilt `general`, und die Anfrage geht ohne weitere Verzögerung weiter. Nach drei Fehlschlägen in Folge pausiert der Router 5 Minuten. Ein Aufruf, der nur am Laden des Modells scheitert, SOLL das Laden nicht abbrechen.
-7. **Einmal je Auftrag:** Suche nach Anbietern über die DHT und Auswahl MÜSSEN dasselbe Ergebnis verwenden (heute ordnet jede für sich ein).
-8. **Sichtbar:** Die Antwort nennt `routed_by` (`request`, `rules`, `model`); der Aufruf erscheint als Schritt mit Rolle `router`. Er zählt als eigene Nutzung und nicht gegen das Budget des Auftrags.
+6. **Frist:** 2 s. Läuft sie ab oder scheitert der Aufruf, gilt `general`, und die Anfrage geht ohne weitere Verzögerung weiter. Der Aufruf selbst läuft bis zu 60 s im Hintergrund weiter, damit ein Backend, das das Modell gerade lädt, das Laden beendet; so lange fragt der Knoten nicht erneut. Nach drei Fehlschlägen in Folge pausiert der Router 5 Minuten. Nur eine pünktliche Antwort setzt die Zählung zurück, eine Absage wegen Auslastung zählt nicht.
+7. **Einmal je Auftrag:** Suche nach Anbietern über die DHT und Auswahl MÜSSEN dasselbe Ergebnis verwenden.
+8. **Sichtbar:** Die Antwort nennt `routed_by` (`request`, `rules`, `model`); der Aufruf erscheint als Schritt mit Rolle `router`, und der Denkbereich nennt die Aufgabenart, wenn sie nicht `general` ist. Er zählt als eigene Nutzung und nicht gegen das Budget des Auftrags.
 
 **Messung (13.12.2026):** richtig zugeordnete Anfragen; die kleinen Modelle liefen in Ollama auf einem anderen Rechner im selben Netz.
 
@@ -184,6 +184,16 @@ Die Aufgabenart (`skill`) einer Anfrage bestimmt Besetzung, Prüfanweisung, Komp
 Nur die englische Reihe von Flash blieb beim Anpassen der Regeln ungesehen; die übrigen Zahlen der neuen Regeln sind deshalb zu günstig. Der erste Aufruf, bei dem Ollama das Modell lädt, dauerte 3 bis 10 s. Grenzen: kleine Mengen, klare Fälle, Aufgabenart von Flash selbst vergeben, bei den eigenen Beispielen zählt für die Regeln auch die Programmiersprache. `phi4-mini` hielt Briefe und E-Mails mehrmals für Code; keine allgemeine Anfrage der Reihen hielten die neuen Regeln für Code oder Mathe.
 
 **Abnahme:** Regeln und Modell zusammen sind auf neuen, vorher ungesehenen Beispielen besser als die Regeln allein, halten höchstens 2 % der allgemeinen Anfragen für Code oder Mathe, und 90 % der Aufrufe bleiben unter 0,5 s.
+
+**Erfüllt am 13.12.2026** mit `llama3.1:8b` an 190 neuen Beispielen, die Flash nach dem Festlegen von Regeln und Anweisung schrieb:
+
+| Aufgabenart | Regeln allein | Regeln und Modell |
+|---|---|---|
+| Code (30) | 28 | 30 |
+| Mathe (30) | 23 | 30 |
+| allgemein (130) | 130 | 129 (0,8 % falsch) |
+
+Das Modell wurde 139-mal gefragt, immer mit brauchbarer Antwort, im Median in 0,16 s und höchstens in 0,18 s. Der Fehler: die Bitte, einen Satz aus einer Kundenmail zu übersetzen, galt als Code. Gemessen mit geladenem Modell. **Grenze aus dem Versuch am laufenden Knoten:** Hält der Server nur ein Modell geladen, verdrängen sich Router-Modell und antwortendes Modell; der Router überschreitet dann die Frist, und es bleibt bei den Regeln.
 
 **Später:** kurze Folgefragen („und jetzt kürzer“) mit der vorigen Nachricht einordnen; weitere Aufgabenarten, sobald es dafür Modelle gibt; abschätzen, ob ein einzelnes Modell genügt oder ein Team lohnt. Für Letzteres fehlen noch Messdaten.
 

@@ -27,7 +27,7 @@ curl -s http://127.0.0.1:7711/v1/chat/completions \
   -d '{"model":"swarmainet","messages":[{"role":"user","content":"Write a Python function for prime numbers"}]}'
 ```
 
-The response additionally contains the field `swarmainet` with the procedure, the review verdict, the flaws found and limitations. `steps[]` lists agent, peer, duration and tokens for each step. `selected_by` says who chose the pattern (`request`, `rules` or `bandit`), `escalated: true` that the cascade escalated, `graph[]` the subtasks of `decompose` with skill, dependencies, pattern and status.
+The response additionally contains the field `swarmainet` with the procedure, the review verdict, the flaws found and limitations. `steps[]` lists agent, peer, duration and tokens for each step. `selected_by` says who chose the pattern (`request`, `rules` or `bandit`), `routed_by` who determined the kind of task `skill` (`request`, `rules` or `model`, the [router model](configuration.md)), `escalated: true` that the cascade escalated, `graph[]` the subtasks of `decompose` with skill, dependencies, pattern and status.
 
 ## Streaming
 

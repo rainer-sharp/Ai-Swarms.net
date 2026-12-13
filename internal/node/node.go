@@ -191,7 +191,8 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 		n.Profile.OnSignal = n.bonusSignal
 	}
 	n.Orch = &orchestrator.Orchestrator{Dir: n, Exec: n, Parallel: 3,
-		Default: orchestrator.Pattern(cfg.Tasks.Pattern), Rate: n.rate, Check: n.checkCode}
+		Default: orchestrator.Pattern(cfg.Tasks.Pattern), Rate: n.rate, Check: n.checkCode,
+		RouterAgent: cfg.Cooperation.RouterAgent, Discover: n.discover}
 	if n.Profile != nil {
 		n.Profile.SetSelection(n.selection())
 	}
@@ -265,6 +266,13 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 	return n.net(a.Network).Execute(ctx, a, t)
 }
 
+// discover sucht im offenen Netz fehlende Anbieter über die DHT.
+func (n *Node) discover(ctx context.Context, skill string) {
+	for _, pn := range n.Nets {
+		pn.Discover(ctx, skill) // nur offene Netze suchen
+	}
+}
+
 // taskDeadline: Frist eines eigenen Auftrags. decompose (angefordert oder als
 // Standardmuster) bekommt decompose_deadline_s, weil Planer, Teilaufgaben in
 // Wellen und Synthese nacheinander laufen; 0 heißt jeweils ohne eigene Frist
@@ -300,16 +308,6 @@ func (n *Node) Ask(ctx context.Context, req orchestrator.Request) (*orchestrator
 	req.Limits.MaxDepth = 1 // Phase 1: keine Weiterdelegation
 	if req.PseudonymizeTerms == nil {
 		req.PseudonymizeTerms = a.PseudonymizeTerms
-	}
-	if req.Privacy == protocol.PrivacyPublic || req.Privacy == protocol.PrivacyReduced {
-		// Im offenen Netz fehlende Anbieter über die DHT suchen.
-		skill := req.Skill
-		if skill == "" {
-			skill = orchestrator.Route(req.Messages)
-		}
-		for _, pn := range n.Nets {
-			pn.Discover(ctx, skill) // nur offene Netze suchen
-		}
 	}
 	ans, err := n.Orch.Run(ctx, req)
 	if errors.Is(err, orchestrator.ErrNoAgent) || errors.Is(err, orchestrator.ErrToolsNotAllowed) {

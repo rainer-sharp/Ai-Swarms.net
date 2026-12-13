@@ -126,6 +126,10 @@ type Cooperation struct {
 	// (Thompson Sampling über Muster nach Kompetenzprofil). Eine Anfrage, die
 	// ein Muster nennt (swarmainet/<muster>), bekommt es immer.
 	Selection string `yaml:"selection"`
+	// RouterAgent: Agent-ID eines kleinen eigenen oder vertrauten Modells, das
+	// Anfragen einordnet (Code, Mathe, allgemein), die die Regeln nicht
+	// erkennen (spec/cooperation.md § 3.4); leer: nur Regeln.
+	RouterAgent string `yaml:"router_agent,omitempty"`
 	// Exploration: Anteil zufälliger Wahl unter den besetzbaren Mustern.
 	Exploration float64 `yaml:"exploration"`
 	// Targets: Sollwerte je Aufgabenkategorie (code, math, general …).

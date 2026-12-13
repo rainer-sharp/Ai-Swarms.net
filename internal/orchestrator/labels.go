@@ -29,6 +29,7 @@ var english = map[string]string{
 	"Urteil: Mängel":                    "Verdict: flaws",
 	"Urteil: keines, Antwort ungeprüft": "Verdict: none, answer unchecked",
 	"*nicht verwendet: %s*":             "*not used: %s*",
+	"Aufgabenart laut %s: %s.":          "Kind of task according to %s: %s.",
 	"Prüfer unsicher (Konfidenz %.2f unter der Schwelle %.2f): Eskalation.": "Verifier unsure (confidence %.2f below the threshold %.2f): escalating.",
 
 	"Für fremde Knoten gekürzt: %d Nachrichten (%d Zeichen) zu einer Aufgabe mit %d Zeichen.":                                                                                       "Shortened for foreign nodes: %d messages (%d characters) into a task of %d characters.",

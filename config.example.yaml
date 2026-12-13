@@ -121,6 +121,7 @@ tasks:
 # Wahl des Musters, wenn eine Anfrage keines nennt (spec/cooperation.md § 3).
 cooperation:
   selection: rules                  # rules: tasks.pattern | bandit: nach Kompetenzprofil (Opt-in)
+  # router_agent: ollama/llama3.1:8b  # kleines Modell ordnet Anfragen ein, die die Regeln nicht erkennen (Code, Mathe); ohne Angabe nur Regeln
   exploration: 0.05                 # Anteil zufälliger Wahl
   canary_rate: 0.05                 # mit bandit: Kanarienaufgaben je Agent (bekannte Lösung), nur eigene/vertraute
   canary_newcomer_rate: 0.2         # dasselbe in der Neulingsphase
