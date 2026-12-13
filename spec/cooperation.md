@@ -285,6 +285,53 @@ If a subtask fails after the usual fallback attempts, its successors are not exe
 
 Tested on hardware with one model (Qwen3.8 via vLLM): the planner split a three-part request into code, review of the code and an explanation, and left a simple question undivided. Not yet: selection by the bandit, nested decomposition, mixed modalities.
 
+### 6.3 Planner with competence profile (draft)
+
+**Problem:** the competence profile (§ 2) measures how good every agent is at every skill, but decomposition hardly uses it:
+
+- The planner sees only the names of the skills. It does not know whether the specialist for `code.python` is better than itself, and hands parts to weaker models too.
+- In casting, an agent that claims a skill always comes before a generalist. The rating only decides among equally suited agents (§ 3.2). So here a claim counts for more than a measurement.
+
+According to the measurements so far, decomposing pays off when the coordinator lacks an ability. For pure text tasks it cost time without better quality ([status](../docs/status.md)). The planner should therefore only hand over what another model has been proven to do better, or what it cannot do itself.
+
+**Draft:**
+
+1. **The yardstick** is the model that the planner step asks first (strongest own one, § 6.2). For every skill, the coordinator compares it with the admitted agents:
+
+   | Level | Condition |
+   |---|---|
+   | `missing` | the yardstick does not have the skill (today `image.generate`) |
+   | `better` | another agent is reliably better: its `r − RD` is above `r + RD` of the yardstick |
+   | `not_better` | the yardstick and all agents that claim the skill are measured, and none is reliably better |
+   | `unknown` | everything else, i.e. too little data |
+
+   An agent counts as measured from three games in the skill. If they are missing, the most frequently measured skill of the same domain counts (`code.python` for `code`). `strength` does not count, because it is a claim.
+2. **Instruction:** for every skill, the planner gets the level in words (“better than you”, “you cannot do this”, “not better than you”, “not measured”). It combines parts of level `not_better` into one subtask `general`. It sees no model names, peer IDs or numbers.
+3. **Foreign planners** get only the names of the skills, as today. The profile is local (§ 9), and the levels would reveal something from it. Trusted peers get them.
+4. **Check by the coordinator:** if every subtask has the skill `general` or the level `not_better`, decomposing gains nothing. The task then runs without it, with a note in the thinking phase. This catches small planners that do not follow the instruction (see the preliminary test).
+5. **Casting:** an agent measured as reliably better comes before one that merely claims the skill; the condition is the same as for `better`. This applies to creators in every pattern, not only to decomposition. Without data, today's order stays. Skills a model must have (`image.generate`, `audio.transcribe`) are excluded.
+6. **Limit:** the planner gets at most 4,096 output tokens, models with a thinking phase 16,384. A plan that is cut off counts as invalid, and the task runs without decomposition.
+7. **Visible:** `graph[]` names the level of every subtask in `fit`.
+8. **Switching on:** with `cooperation.selection: bandit`, without a switch of its own. With `rules`, planner and casting stay as today. `decompose` still runs only on request.
+
+**Preliminary test (13 Dec 2026):** twelve requests of our own (four simple ones, four with code and a calculation, four with an image) to two planners, each with today's instruction and with made-up levels. The table counts plans that match the levels given.
+
+| Planner | today | specialists `better` | specialists `not_better` |
+|---|---|---|---|
+| Qwen3.8 Flash | 12/12 | 12/12 | **12/12** |
+| `llama3.1:8b` | 8/12 | 7/12 | **0/12** |
+
+Flash follows the levels: with `not_better`, “code and calculation” became a single subtask every time. `llama3.1:8b` ignores them and splits even simple questions into up to six parts. With `not_better`, the check from point 4 would have rejected all four plans for “code and calculation”, and likewise every plan that splits a simple question into `general` parts only. Five times the small model had no usable plan after more than 190 s; point 6 helps against that. Limits: a small set, our own requests, one attempt per request, only plans and no answers assessed.
+
+**Acceptance:**
+
+- With `selection: rules`, nothing changes (existing tests).
+- Simulation with artificial agents of known quality: after learning, at least 90 % of the subtasks go to the better agent, both with a weak specialist next to a strong generalist and the other way round. Without data, casting is the same as today.
+- At least 40 new, previously unseen requests with fixed levels: with a strong planner, at least 95 % of the decisions match. With a small planner, no plan consisting only of `general` and `not_better` is left after the check by the coordinator.
+- The team with Flash still solves all six tasks from the [first run with image generation](../bench/report-mix-gen.md).
+
+**Limits:** ratings of different agents come from different tasks. An agent that only got easy ones looks too good; the distance by both uncertainties softens this but does not remove it. If the planner combines code and a calculation into `general`, the profile learns nothing about `code` or `reasoning.math` from it. If several parts are independent and several equally good models are free, decomposing could save time despite point 4; that belongs to the latency loop (§ 4).
+
 ## 7. Lease coordinator
 
 ### 7.1 Purpose
