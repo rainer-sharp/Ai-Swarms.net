@@ -42,6 +42,7 @@ var english = map[string]string{
 	"Kein Plan.":                           "No plan.",
 	"Plan ungültig: %s.":                   "Plan invalid: %s.",
 	"Der Planer sieht keine Teilaufgaben.": "The planner sees no subtasks.",
+	"Kein anderes Modell ist für die Teile nachweislich besser.":           "No other model has proven better at the parts.",
 	"Fortgesetzt ab Prüfpunkt: Plan mit %d Teilaufgaben, %d davon fertig.": "Resumed from checkpoint: plan with %d subtasks, %d of them done.",
 	"Teilaufgaben:":                    "Subtasks:",
 	" nach %s":                         " after %s",

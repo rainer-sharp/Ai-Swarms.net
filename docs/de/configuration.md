@@ -20,7 +20,7 @@ Geheimnisse gehören nicht in die Datei: Der Home-Assistant-Token kommt aus eine
 
 | Schlüssel | Standard | Bedeutung |
 |---|---|---|
-| `selection` | `rules` | `rules`: es gilt `tasks.pattern`; `bandit`: der Knoten wählt das Muster je Aufgabenkategorie und besetzt Ersteller und Prüfer nach seinem Kompetenzprofil ([Kooperation](../../spec/de/cooperation.md) § 3). Eine Anfrage mit `swarmainet/<muster>` bekommt immer dieses Muster |
+| `selection` | `rules` | `rules`: es gilt `tasks.pattern`; `bandit`: der Knoten wählt das Muster je Aufgabenkategorie und besetzt Ersteller und Prüfer nach seinem Kompetenzprofil ([Kooperation](../../spec/de/cooperation.md) § 3); bei `decompose` werden nur Teile abgegeben, die ein anderes Modell nachweislich besser kann oder die dem planenden Modell fehlen (§ 6.3). Eine Anfrage mit `swarmainet/<muster>` bekommt immer dieses Muster |
 | `router_agent` | leer | Agent-ID eines kleinen Modells, z. B. `ollama/llama3.1:8b`, das Anfragen einordnet (Code, Mathe, allgemein), die die Stichwortregeln nicht erkennen. Nur eigene Modelle oder die vertrauter Peers; antwortet es nicht binnen 2 s, gelten die Regeln. Das Modell sollte dauerhaft geladen bleiben: Hält der Server nur ein Modell zugleich, verdrängen sich Router und antwortendes Modell ständig (bei Ollama `OLLAMA_MAX_LOADED_MODELS` ab 2) ([Kooperation](../../spec/de/cooperation.md) § 3.4) |
 | `coordinate_for_others` | `false` | [asynchrone Aufträge](usage.md#asynchrone-aufträge) vertrauter Peers koordinieren und ihre Prüfpunkte als Ersatzkoordinator halten; dieser Knoten sieht deren Aufträge dann im Klartext |
 | `exploration` | `0.05` | Anteil zufälliger Wahl unter den besetzbaren Mustern (0 bis 0,5) |

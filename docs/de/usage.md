@@ -27,7 +27,7 @@ curl -s http://127.0.0.1:7711/v1/chat/completions \
   -d '{"model":"swarmainet","messages":[{"role":"user","content":"Schreibe eine Python-Funktion für Primzahlen"}]}'
 ```
 
-Die Antwort enthält zusätzlich das Feld `swarmainet` mit Ablauf, Prüfurteil, gefundenen Mängeln und Einschränkungen. In `steps[]` stehen je Schritt Agent, Peer, Dauer und Tokens. `selected_by` nennt, wer das Muster gewählt hat (`request`, `rules` oder `bandit`), `routed_by`, wer die Aufgabenart `skill` bestimmt hat (`request`, `rules` oder `model`, das [Router-Modell](configuration.md)), `escalated: true`, dass die Kaskade eskaliert hat, `graph[]` die Teilaufgaben von `decompose` mit Fähigkeit, Abhängigkeiten, Muster und Status.
+Die Antwort enthält zusätzlich das Feld `swarmainet` mit Ablauf, Prüfurteil, gefundenen Mängeln und Einschränkungen. In `steps[]` stehen je Schritt Agent, Peer, Dauer und Tokens. `selected_by` nennt, wer das Muster gewählt hat (`request`, `rules` oder `bandit`), `routed_by`, wer die Aufgabenart `skill` bestimmt hat (`request`, `rules` oder `model`, das [Router-Modell](configuration.md)), `escalated: true`, dass die Kaskade eskaliert hat, `graph[]` die Teilaufgaben von `decompose` mit Fähigkeit, Abhängigkeiten, Muster und Status, mit Kompetenzprofil auch `fit`: ob die Fähigkeit dem planenden Modell fehlt (`missing`), ein anderes nachweislich besser ist (`better`), keines besser ist (`not_better`) oder Messdaten fehlen (`unknown`).
 
 ## Streaming
 
@@ -239,7 +239,7 @@ Ohne Weiteres ist ein Auftrag verloren, wenn sein Koordinator ausfällt (er gilt
 
 ## Rückmeldungen und Kompetenzprofil
 
-Jeder Knoten führt ein Kompetenzprofil der Agenten, mit denen er arbeitet: eine Glicko-2-Bewertung je Agent und Fähigkeit, dazu eine Prüferstatistik (wie oft sich das `issues` oder `ok` eines Prüfers als richtig erwies). Es sammelt vorerst nur; die Auswahl der Agenten nutzt es noch nicht ([Kooperation](../../spec/de/cooperation.md) § 2).
+Jeder Knoten führt ein Kompetenzprofil der Agenten, mit denen er arbeitet: eine Glicko-2-Bewertung je Agent und Fähigkeit, dazu eine Prüferstatistik (wie oft sich das `issues` oder `ok` eines Prüfers als richtig erwies). Es sammelt immer; die Auswahl der Agenten nutzt es mit `cooperation.selection: bandit` ([Kooperation](../../spec/de/cooperation.md) § 2, § 3, § 6.3).
 
 Eine Rückmeldung zu einer Antwort nutzt deren `task_id` aus dem Feld `swarmainet`:
 

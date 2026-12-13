@@ -201,6 +201,8 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 		n.Orch.Choose, n.Orch.Theta = n.choose, n.Profile.Theta
 		// Rollen nach Kompetenzprofil besetzen (spec/cooperation.md § 3.1).
 		n.Orch.Cast = n.cast
+		// Messwerte bei Planung und Besetzung (spec/cooperation.md § 6.3).
+		n.Orch.Measure = n.measure
 	}
 	return n, nil
 }

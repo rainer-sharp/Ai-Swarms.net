@@ -6,6 +6,16 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Added
+
+- **Planner with competence profile:** with `cooperation.selection: bandit`, `decompose` hands over only parts that another model is proven to do better or that the planning model cannot do itself. The coordinator checks the plan against the competence profile: it drops decompositions that gain nothing and combines the remaining parts into one subtask. The planner itself learns nothing from the profile, so neither does a foreign one. `graph[]` in the answer names the assessment in `fit`. ([cooperation](spec/cooperation.md) § 6.3)
+
+### Changed
+
+- **Plans of small models:** subtask names with unusual characters or more than 16 characters no longer make a plan invalid; they are replaced.
+- **Measured before claimed:** with `cooperation.selection: bandit`, a model measured as reliably better comes before one that merely claims the skill in its configuration, in every pattern except the cascade. To obtain the data, general models also get canary tasks in calculation and Python code if another model claims these skills.
+- **Limit for the planner:** it gets at most half of the remaining time of a task and at most 16,384 output tokens. Small models sometimes wrote endlessly, and there was no time left for the answer.
+
 ## [0.20.0] – 2026-12-13
 
 The swarm now recognises code and maths in English requests as well and sends them to the models that are good at them; before, the rules knew almost only German keywords. Optionally, a small model of your own classifies the requests the rules do not recognise. The protocol stays at version 0.1; nodes with 0.20.0 and 0.13.x to 0.19.x work together, and existing configurations keep working without changes.

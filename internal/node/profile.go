@@ -49,6 +49,11 @@ func (n *Node) rate(a orchestrator.Agent, skill string) (float64, bool) {
 	return n.Profile.Rating(profile.AgentKey(a.PeerID, a.ID), skill)
 }
 
+// measure: Bewertung und Unsicherheit für Vergleiche zwischen Agenten.
+func (n *Node) measure(a orchestrator.Agent, skill string) (r, rd float64, ok bool) {
+	return n.Profile.Measured(profile.AgentKey(a.PeerID, a.ID), skill)
+}
+
 // cast: Ziehung aus dem Kompetenzprofil für die Besetzung einer Rolle,
 // als Ersteller (Glicko-2-Bewertung) oder als Prüfer (Trefferquote).
 func (n *Node) cast(a orchestrator.Agent, skill string, verifier bool) float64 {

@@ -160,7 +160,8 @@ func TestParsePlan(t *testing.T) {
 		{"sich selbst", `{"nodes":[{"id":"a","prompt":"x","deps":["a"]}]}`, "unbekannter vorgänger"},
 		{"leer", `{"nodes":[{"id":"a","prompt":"  "}]}`, "text leer"},
 		{"zu viele", `{"nodes":[{"id":"a","prompt":"x"},{"id":"b","prompt":"x"},{"id":"c","prompt":"x"}]}`, "erlaubt sind 2"},
-		{"id", `{"nodes":[{"id":"a b","prompt":"x"}]}`, "ungültige"},
+		{"leere id", `{"nodes":[{"id":"","prompt":"x"}]}`, "ungültige"},
+		{"doppelte lange id", `{"nodes":[{"id":"a.b","prompt":"x"},{"id":"a.b","prompt":"y"}]}`, "ungültige oder doppelte id"},
 	} {
 		if _, err := parsePlan(c.in, 2, known); err == nil || !strings.Contains(err.Error(), c.err) {
 			t.Errorf("%s: %v", c.name, err)
@@ -169,6 +170,18 @@ func TestParsePlan(t *testing.T) {
 	p, err := parsePlan(`Plan: {"nodes":[{"id":"a","skill":"code.python","prompt":"x"},{"id":"b","skill":"zauberei","prompt":"y","deps":["a","a"]}]}`, 2, known)
 	if err != nil || p.Nodes[0].Skill != "code.python" || p.Nodes[1].Skill != "general" || len(p.Nodes[1].Deps) != 1 {
 		t.Fatalf("%v %+v", err, p)
+	}
+}
+
+// TestRenameIDs: Unerlaubte ids werden ersetzt, auch als Vorgänger.
+func TestRenameIDs(t *testing.T) {
+	p, err := parsePlan(`{"nodes":[{"id":"time.calculation","prompt":"x"},{"id":"t1","prompt":"y"},`+
+		`{"id":"holzpreis_funktion","prompt":"z","deps":["time.calculation","t1"]}]}`, 3, []string{"general"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Nodes[0].ID != "t2" || p.Nodes[1].ID != "t1" || p.Nodes[2].ID != "t3" || !slices.Equal(p.Nodes[2].Deps, []string{"t1", "t2"}) {
+		t.Fatalf("%+v", p.Nodes)
 	}
 }
 

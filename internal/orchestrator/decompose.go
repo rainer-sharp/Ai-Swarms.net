@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 )
@@ -32,6 +33,8 @@ const (
 	maxGraphNodes = 6
 	// maxNodePrompt: Größe des Textes einer Teilaufgabe.
 	maxNodePrompt = 8 << 10
+	// planMaxTokens: Ausgabe des Planers einschließlich seines Nachdenkens.
+	planMaxTokens = 16384
 )
 
 // planNode ist eine Teilaufgabe im Plan.
@@ -102,6 +105,8 @@ type GraphNode struct {
 	Skill   string   `json:"skill"`
 	Deps    []string `json:"deps,omitempty"`
 	Pattern Pattern  `json:"pattern,omitempty"`
+	// Fit: Stufe der Fähigkeit gegenüber dem Planer (fit.go), nur mit Bandit.
+	Fit string `json:"fit,omitempty"`
 	// Status: ok, failed oder skipped (ein Vorgänger ist gescheitert).
 	Status string `json:"status"`
 	Error  string `json:"error,omitempty"`
@@ -203,6 +208,7 @@ func parsePlan(s string, maxNodes int, known []string) (plan, error) {
 	if len(p.Nodes) > maxNodes {
 		return p, fmt.Errorf("%d teilaufgaben, erlaubt sind %d", len(p.Nodes), maxNodes)
 	}
+	renameIDs(p.Nodes)
 	ids := map[string]bool{}
 	for i := range p.Nodes {
 		n := &p.Nodes[i]
@@ -235,6 +241,40 @@ func parsePlan(s string, maxNodes int, known []string) (plan, error) {
 		p.Synthesis = p.Synthesis[:maxNodePrompt]
 	}
 	return p, nil
+}
+
+// renameIDs ersetzt ids mit unerlaubten Zeichen oder Überlänge („holzpreis_
+// funktion“, „time.calculation“), an denen sonst brauchbare Pläne kleiner
+// Modelle scheitern, auch in den Vorgängern. Leere und doppelte bleiben
+// stehen und machen den Plan ungültig.
+func renameIDs(nodes []planNode) {
+	used := map[string]bool{}
+	for _, n := range nodes {
+		used[n.ID] = true
+	}
+	names := map[string]string{}
+	for i, n := range nodes {
+		if n.ID == "" || nodeIDRe.MatchString(n.ID) || names[n.ID] != "" {
+			continue
+		}
+		k := i + 1
+		for used[fmt.Sprintf("t%d", k)] {
+			k++
+		}
+		names[n.ID] = fmt.Sprintf("t%d", k)
+		used[names[n.ID]] = true
+	}
+	for i := range nodes {
+		n := &nodes[i]
+		if s := names[n.ID]; s != "" {
+			n.ID = s
+		}
+		for j, d := range n.Deps {
+			if s := names[d]; s != "" {
+				n.Deps[j] = s
+			}
+		}
+	}
 }
 
 // order teilt die Teilaufgaben in Wellen: Jede Welle hängt nur von früheren
@@ -279,6 +319,16 @@ func (r *run) undivided(ctx context.Context, why string) error {
 	return r.runPattern(ctx)
 }
 
+// planContext: Der Planer bekommt höchstens die Hälfte der verbleibenden
+// Zeit. Kleine Modelle schreiben mit erzwungenem JSON manchmal bis zur
+// Token-Grenze; für die Antwort ohne Zerlegung muss danach Zeit bleiben.
+func planContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if d, ok := ctx.Deadline(); ok {
+		return context.WithTimeout(ctx, time.Until(d)/2)
+	}
+	return context.WithCancel(ctx)
+}
+
 func (r *run) decompose(ctx context.Context) error {
 	// Bilder: Ein Bildmodell erfasst ihren Inhalt als Text; danach arbeiten
 	// Planer, Teilaufgaben und Synthese ohne Bilder (kleine Spezialisten
@@ -311,9 +361,11 @@ func (r *run) decompose(ctx context.Context) error {
 		return ErrNoAgent
 	}
 	known := r.knownSkills()
-	res, _, err := r.exec(ctx, protocol.RolePlanner, planners, func(c []protocol.ChatMessage) []protocol.ChatMessage {
+	pctx, cancel := planContext(ctx)
+	res, planner, err := r.exec(pctx, protocol.RolePlanner, planners, func(c []protocol.ChatMessage) []protocol.ChatMessage {
 		return planPrompt(c, known, n)
-	}, planSchema(n, known), out{label: "Plan"})
+	}, planSchema(n, known), out{label: "Plan", maxTokens: planMaxTokens})
+	cancel()
 	if err != nil {
 		if errors.Is(err, ErrNotPseudonymized) || ctx.Err() != nil {
 			return err
@@ -322,13 +374,17 @@ func (r *run) decompose(ctx context.Context) error {
 		return r.undivided(ctx, r.tr("Kein Plan."))
 	}
 	p, perr := parsePlan(res.Result.Content, n, known)
+	r.levels = r.skillLevels(planner, known)
 	switch {
 	case perr != nil:
 		r.limit("plan ungültig (" + perr.Error() + "): ohne zerlegung beantwortet")
 		return r.undivided(ctx, r.tr("Plan ungültig: %s.", perr.Error()))
 	case len(p.Nodes) == 1:
 		return r.undivided(ctx, r.tr("Der Planer sieht keine Teilaufgaben."))
+	case !worthwhile(p, r.levels):
+		return r.undivided(ctx, r.tr("Kein anderes Modell ist für die Teile nachweislich besser."))
 	}
+	p = mergeRest(p, r.levels)
 	r.notePlan(p)
 	r.checkpoint(p, nil)
 	results, err := r.runGraph(ctx, p, nil)
@@ -447,7 +503,7 @@ func (r *run) runGraph(ctx context.Context, p plan, done map[string]string) (map
 	failed := map[string]bool{}
 	graph := map[string]*GraphNode{}
 	for _, n := range p.Nodes {
-		graph[n.ID] = &GraphNode{ID: n.ID, Skill: n.Skill, Deps: n.Deps}
+		graph[n.ID] = &GraphNode{ID: n.ID, Skill: n.Skill, Deps: n.Deps, Fit: r.levels[n.Skill]}
 		if _, ok := results[n.ID]; ok {
 			graph[n.ID].Status = protocol.StatusOK // aus dem Prüfpunkt
 		}
@@ -612,7 +668,7 @@ func graphSynthPrompt(msgs []protocol.ChatMessage, p plan, results map[string]st
 func (r *run) synthesizeGraph(ctx context.Context, p plan, results map[string]string) error {
 	res, _, err := r.exec(ctx, protocol.RoleSynthesizer, r.coordinators(), func(c []protocol.ChatMessage) []protocol.ChatMessage {
 		return graphSynthPrompt(c, p, results)
-	}, "", out{"Synthese", toContent})
+	}, "", out{label: "Synthese", to: toContent})
 	if err == nil {
 		content, added := keepCode(res.Result.Content, p, results)
 		if added > 0 {

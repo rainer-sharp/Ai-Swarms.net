@@ -20,7 +20,7 @@ Secrets do not belong in the file: the Home Assistant token comes from an enviro
 
 | Key | Default | Meaning |
 |---|---|---|
-| `selection` | `rules` | `rules`: `tasks.pattern` applies; `bandit`: the node chooses the pattern per task category and casts creators and verifiers from its competence profile ([cooperation](../spec/cooperation.md) § 3). A request with `swarmainet/<pattern>` always gets that pattern |
+| `selection` | `rules` | `rules`: `tasks.pattern` applies; `bandit`: the node chooses the pattern per task category and casts creators and verifiers from its competence profile ([cooperation](../spec/cooperation.md) § 3); with `decompose`, only parts are handed over that another model is proven to do better or that the planning model cannot do itself (§ 6.3). A request with `swarmainet/<pattern>` always gets that pattern |
 | `router_agent` | empty | Agent ID of a small model, e.g. `ollama/llama3.1:8b`, that classifies requests (code, maths, general) the keyword rules do not recognise. Only your own models or those of trusted peers; if it does not answer within 2 s, the rules apply. The model should stay loaded: if the server keeps only one model at a time, the router and the answering model keep evicting each other (with Ollama, `OLLAMA_MAX_LOADED_MODELS` of 2 or more) ([cooperation](../spec/cooperation.md) § 3.4) |
 | `coordinate_for_others` | `false` | Coordinate [asynchronous jobs](usage.md#asynchronous-jobs) of trusted peers and hold their checkpoints as substitute coordinator; this node then sees their jobs in plain text |
 | `exploration` | `0.05` | Share of random choice among the feasible patterns (0 to 0.5) |

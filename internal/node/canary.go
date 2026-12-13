@@ -143,7 +143,7 @@ func (n *Node) canaryAfter(ans *orchestrator.Answer) {
 			continue
 		}
 		a := agents[i]
-		skills := canarySkills(a)
+		skills := canarySkills(a, agents)
 		if len(skills) == 0 {
 			continue // keine prüfbare Fähigkeit, z. B. Code ohne Sandbox
 		}
@@ -178,16 +178,26 @@ func (n *Node) canaryAfter(ans *orchestrator.Answer) {
 
 // canarySkills: Fähigkeiten, in denen eine Kanarie den Agenten prüfen kann:
 // Rechnen (reasoning.math, sonst general) und Python-Code, wenn die Sandbox
-// auf diesem Rechner läuft. Gibt es beides, wird je Kanarie gelost.
-func canarySkills(a orchestrator.Agent) []string {
+// auf diesem Rechner läuft. Gibt es mehrere, wird je Kanarie gelost.
+// Generalisten bekommen auch Kanarien in Fähigkeiten, die nur andere Agenten
+// angeben: Ohne Messwert bliebe offen, ob der Spezialist besser ist
+// (spec/cooperation.md § 6.3).
+func canarySkills(a orchestrator.Agent, all []orchestrator.Agent) []string {
 	var out []string
+	claims := func(skill string) bool {
+		return slices.Contains(a.Skills, skill) || slices.Contains(a.Skills, "general") &&
+			slices.ContainsFunc(all, func(b orchestrator.Agent) bool { return slices.Contains(b.Skills, skill) })
+	}
 	switch {
 	case slices.Contains(a.Skills, "reasoning.math"):
 		out = append(out, "reasoning.math")
 	case slices.Contains(a.Skills, "general"):
 		out = append(out, "general")
+		if claims("reasoning.math") {
+			out = append(out, "reasoning.math")
+		}
 	}
-	if slices.Contains(a.Skills, codeCanarySkill) && sandbox.Available() == nil {
+	if claims(codeCanarySkill) && sandbox.Available() == nil {
 		out = append(out, codeCanarySkill)
 	}
 	return out

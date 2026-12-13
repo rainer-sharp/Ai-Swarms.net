@@ -265,6 +265,10 @@ type Orchestrator struct {
 	// geeigneten, nicht ausgelasteten Agenten. nil: bisherige Regeln
 	// (Ersteller nach Auslastung im Wechsel, Prüfer nach Stärke).
 	Cast func(a Agent, skill string, verifier bool) float64
+	// Measure liefert Bewertung und Unsicherheit eines Agenten als Ersteller
+	// für Vergleiche bei Planung und Besetzung (spec/cooperation.md § 6.3,
+	// fit.go); ok=false, solange Messdaten fehlen. nil: ohne Messwerte.
+	Measure func(a Agent, skill string) (r, rd float64, ok bool)
 	// Theta liefert die Konfidenzschwelle der Kaskade (Regler, spec/
 	// cooperation.md § 4.1); nil oder 0: Kriterium 3 ist aus.
 	Theta func(skill string) float64
@@ -407,7 +411,8 @@ type run struct {
 	budget *budget // verbrauchte Teilaufträge, bei decompose mit den Teilaufgaben geteilt
 	en     bool    // englische Anfrage: Texte im Denkbereich englisch (labels.go)
 	mu     sync.Mutex
-	images bool // Anfrage mit Bildern: nur Agenten mit Vision
+	images bool              // Anfrage mit Bildern: nur Agenten mit Vision
+	levels map[string]string // decompose: Stufe je Fähigkeit (fit.go)
 
 	// Pseudonymisierung bei reduced, angelegt beim ersten fremden Agenten.
 	pzMu   sync.Mutex
@@ -458,6 +463,8 @@ const (
 type out struct {
 	label string
 	to    target
+	// maxTokens begrenzt die Ausgabe zusätzlich zur Grenze der Anfrage.
+	maxTokens int
 }
 
 // streaming: Diese Anfrage wird gestreamt. Mit Werkzeugen läuft nur der
@@ -658,6 +665,8 @@ func (r *run) verifierCandidates(exclude func(Agent) bool) []Agent {
 // Ausgelastete Peers kommen in beiden Fällen nach hinten. Mit score (Profil)
 // entscheidet unter gleich geeigneten, nicht ausgelasteten Agenten die
 // Ziehung; einmal je Aufruf gezogen, damit die Reihenfolge stimmig bleibt.
+// Bei Erstellern (balance) rückt hinter einen gesichert besser gemessenen
+// Agenten, wer die Fähigkeit nur angibt (creatorFit).
 func (r *run) rank(skill string, preferLocal, balance bool, exclude func(Agent) bool, score func(Agent) float64) []Agent {
 	var out []Agent
 	for _, a := range r.o.Dir.Agents() {
@@ -666,6 +675,16 @@ func (r *run) rank(skill string, preferLocal, balance bool, exclude func(Agent) 
 		}
 	}
 	out = fitting(out, skill)
+	var fit map[string]float64
+	if balance {
+		fit = r.creatorFit(out, skill)
+	}
+	fitOf := func(a Agent) float64 {
+		if fit != nil {
+			return fit[a.key()]
+		}
+		return skillScore(a, skill)
+	}
 	loads := make(map[string]agentLoad, len(out))
 	scores := make(map[string]float64, len(out))
 	for _, a := range out {
@@ -675,7 +694,7 @@ func (r *run) rank(skill string, preferLocal, balance bool, exclude func(Agent) 
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
-		si, sj := skillScore(out[i], skill), skillScore(out[j], skill)
+		si, sj := fitOf(out[i]), fitOf(out[j])
 		if preferLocal {
 			if out[i].Local {
 				si += 0.5
@@ -895,6 +914,9 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 			pz, conv = m, min
 		}
 		t.Messages = msgs(conv)
+		if m := o.maxTokens; m > 0 && (t.Limits.MaxTokens == 0 || t.Limits.MaxTokens > m) {
+			t.Limits.MaxTokens = m
+		}
 		var view *pseudo.View
 		if pz != nil {
 			var err error
@@ -1061,7 +1083,7 @@ func (r *run) single(ctx context.Context) error {
 }
 
 func (r *run) draftVerify(ctx context.Context) error {
-	draft, drafter, err := r.exec(ctx, protocol.RoleSpecialist, r.candidates(r.req.Skill, false, nil), asIs, "", out{"Entwurf", toReasoning})
+	draft, drafter, err := r.exec(ctx, protocol.RoleSpecialist, r.candidates(r.req.Skill, false, nil), asIs, "", out{label: "Entwurf", to: toReasoning})
 	if err != nil {
 		return err
 	}
@@ -1081,7 +1103,7 @@ func (r *run) verifyAndRevise(ctx context.Context, author Agent) {
 	draft := r.ans.Content
 	synth, _, err := r.exec(ctx, protocol.RoleSynthesizer, r.coordinators(), func(c []protocol.ChatMessage) []protocol.ChatMessage {
 		return withImages(synthPrompt(c, []string{draft}, v.Issues), c)
-	}, "", out{"Überarbeitung", toContent})
+	}, "", out{label: "Überarbeitung", to: toContent})
 	if err != nil {
 		r.limit("synthese fehlgeschlagen: antwort mit bekannten mängeln")
 		return
@@ -1266,7 +1288,7 @@ func (r *run) combine(ctx context.Context, synthTo target) (Agent, error) {
 	}
 	synth, synthesizer, err := r.exec(ctx, protocol.RoleSynthesizer, r.coordinators(), func(c []protocol.ChatMessage) []protocol.ChatMessage {
 		return withImages(synthPrompt(c, got, nil), c)
-	}, "", out{"Synthese", synthTo})
+	}, "", out{label: "Synthese", to: synthTo})
 	if err != nil {
 		r.ans.Content = got[0]
 		r.limit("synthese fehlgeschlagen: erste lösung ungeprüft")

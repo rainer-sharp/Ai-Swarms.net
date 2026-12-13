@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	mrand "math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 
@@ -105,5 +106,31 @@ func TestCodeCanaryRecordsSignal(t *testing.T) {
 	})
 	if st.R >= 1500 {
 		t.Fatalf("falsche code-antwort nicht als niederlage verbucht: %+v", st)
+	}
+}
+
+// TestCanarySkills: Ein Generalist bekommt Kanarien auch in Fähigkeiten, die
+// nur andere angeben; ein Spezialist nur in seinen.
+func TestCanarySkills(t *testing.T) {
+	chef := orchestrator.Agent{ID: "chef", Skills: []string{"general"}}
+	coder := orchestrator.Agent{ID: "coder", Skills: []string{codeCanarySkill}}
+	math := orchestrator.Agent{ID: "math", Skills: []string{"reasoning.math"}}
+	code := []string{}
+	if sandbox.Available() == nil {
+		code = append(code, codeCanarySkill)
+	}
+	for _, c := range []struct {
+		a    orchestrator.Agent
+		all  []orchestrator.Agent
+		want []string
+	}{
+		{chef, []orchestrator.Agent{chef}, []string{"general"}},
+		{chef, []orchestrator.Agent{chef, coder, math}, append([]string{"general", "reasoning.math"}, code...)},
+		{math, []orchestrator.Agent{chef, coder, math}, []string{"reasoning.math"}},
+		{coder, []orchestrator.Agent{chef, coder, math}, code},
+	} {
+		if got := canarySkills(c.a, c.all); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, erwartet %v", c.a.ID, got, c.want)
+		}
 	}
 }

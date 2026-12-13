@@ -83,3 +83,31 @@ func TestCastVerifiers(t *testing.T) {
 		t.Fatalf("erste wahl: %v", wins)
 	}
 }
+
+// TestMeasured: Ohne Partien in der Fähigkeit zählt die am häufigsten
+// gemessene desselben Bereichs; unter drei Partien gilt nichts als gemessen.
+func TestMeasured(t *testing.T) {
+	p := Open("")
+	play := func(skill string, n int, ok bool) {
+		for range n {
+			p.RecordCanary(CanaryResult{Agent: "a", Skill: skill, Correct: ok})
+		}
+	}
+	play("code.go", 2, true)
+	if _, _, ok := p.Measured("a", "code.go"); ok {
+		t.Fatal("zwei partien gelten als gemessen")
+	}
+	play("code.python", 10, false)
+	play("code.rust", 4, true)
+	if r, rd, ok := p.Measured("a", "code"); !ok || r >= 1500 || rd >= 350 {
+		t.Fatalf("code: %f %f %v", r, rd, ok)
+	}
+	if r, _, ok := p.Measured("a", "code.rust"); !ok || r <= 1500 {
+		t.Fatalf("code.rust: %f %v", r, ok)
+	}
+	for _, s := range []string{"reasoning.math", "general"} {
+		if _, _, ok := p.Measured("a", s); ok {
+			t.Fatalf("%s gilt als gemessen", s)
+		}
+	}
+}

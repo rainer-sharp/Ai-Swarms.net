@@ -274,7 +274,7 @@ Scheitert eine Teilaufgabe nach den üblichen Ausweichversuchen, werden ihre Nac
 **Umsetzung (Stufe 4):** Muster `decompose`, nur auf ausdrücklichen Wunsch (Modellname `swarmainet/decompose` oder `tasks.pattern: decompose`). Der Bandit wählt es noch nicht, weil sein Nutzen ungemessen ist.
 
 - **Planer:** gewählt wie der Synthesizer (eigene Modelle zuerst, Fähigkeit `general`, dann nach `strength`, nicht reihum nach Auslastung wie Spezialisten), nicht nach der besten Fachfähigkeit, denn er sieht das ganze Gespräch. Er bekommt die Fähigkeiten der zugelassenen Agenten. Lohnt keine Zerlegung, liefert er genau eine Teilaufgabe, und der Auftrag läuft ohne Zerlegung mit dem Muster aus `tasks.pattern` (`draft_verify_synthesize`, wenn das selbst `decompose` ist).
-- **Prüfung:** eindeutige ids, bekannte Vorgänger, keine Kreise, Prompts bis 8 KiB; unbekannte Fähigkeiten werden zu `general`, weil kleine Modelle gern welche erfinden. Höchstens 6 Teilaufgaben und höchstens (`max_subtasks` − 2) / 2: Planer und Synthese kosten je einen Teilauftrag, eine Teilaufgabe mit Prüfung etwa zwei. Ein ungültiger Plan oder ein gescheiterter Planer führt zur Antwort ohne Zerlegung, mit Hinweis unter `limitations`.
+- **Prüfung:** eindeutige ids (mit unüblichen Zeichen oder mehr als 16 Zeichen werden sie ersetzt), bekannte Vorgänger, keine Kreise, Prompts bis 8 KiB; unbekannte Fähigkeiten werden zu `general`, weil kleine Modelle gern welche erfinden. Höchstens 6 Teilaufgaben und höchstens (`max_subtasks` − 2) / 2: Planer und Synthese kosten je einen Teilauftrag, eine Teilaufgabe mit Prüfung etwa zwei. Ein ungültiger Plan oder ein gescheiterter Planer führt zur Antwort ohne Zerlegung, mit Hinweis unter `limitations`.
 - **Ausführung:** in Wellen, alle Teilaufgaben, deren Vorgänger fertig sind, laufen parallel. Jede läuft als Unterauftrag mit eigenem Muster (Bandit für die Fähigkeit der Teilaufgabe, sonst das Muster nach Regel); alle teilen sich Budget, Frist und Freigabeklasse. Eine Teilaufgabe bekommt ihren Prompt und die Ergebnisse ihrer Vorgänger in `<ergebnis>`-Begrenzern als eine einzige Nutzer-Nachricht. Bei `reduced` wird sie für fremde Agenten eigens pseudonymisiert; eine Kürzung ist nicht nötig, weil der Prompt schon in sich geschlossen ist.
 - **Bilder:** Ein Bildmodell (das stärkste eigene) erfasst zuerst den Inhalt der Bilder als Text: sichtbaren Text wörtlich, Zahlen mit Beschriftung, Tabellen, jeden Wert eines Diagramms. Die Bilder werden dann durch diesen Text ersetzt (in `<bildinhalt>`-Begrenzern, als Daten), und Planer, Teilaufgaben und Synthese arbeiten ohne Bilder, damit auch Spezialisten ohne Bildverständnis mit den Werten arbeiten können.
 - **Bilderzeugung:** Bietet ein zugelassener Agent `image.generate` an, darf der Planer eine Teilaufgabe mit dieser Fähigkeit anlegen; ihr Prompt ist nur die Bildbeschreibung. Sie läuft als Bildauftrag bei einem Bildmodell (bei `reduced` im vertrauten Kreis). Die Synthese bekommt einen Platzhalter („Bild 1“), und der Koordinator hängt die Bilder als Markdown-Bilder mit data-URL an die Antwort, damit Chat-Clients sie anzeigen; Zeilen in Code-Blöcken, die auf ein Bild verweisen („Bild 1“), entfernt er aus der gesammelten Antwort, weil kleine Synthese-Modelle den Platzhalter sonst in den Code schreiben. Bilder gehören nicht in den Prüfpunkt; nach einer Übernahme laufen solche Teilaufgaben neu.
@@ -285,16 +285,16 @@ Scheitert eine Teilaufgabe nach den üblichen Ausweichversuchen, werden ihre Nac
 
 Auf Hardware mit einem Modell geprüft (Qwen3.8 über vLLM): Der Planer zerlegte eine dreiteilige Anfrage in Code, Prüfung des Codes und eine Erklärung und ließ eine einfache Frage unzerlegt. Noch nicht: Wahl durch den Bandit, verschachtelte Zerlegung, gemischte Modalitäten.
 
-### 6.3 Planer mit Kompetenzprofil (Entwurf)
+### 6.3 Planer mit Kompetenzprofil
 
-**Problem:** Das Kompetenzprofil (§ 2) misst, wie gut jeder Agent in jeder Fähigkeit ist, beim Zerlegen nutzt es aber fast niemand:
+**Anlass:** Das Kompetenzprofil (§ 2) misst, wie gut jeder Agent in jeder Fähigkeit ist, beim Zerlegen spielte das aber kaum eine Rolle:
 
-- Der Planer sieht nur die Namen der Fähigkeiten. Er weiß nicht, ob der Spezialist für `code.python` besser ist als er selbst, und gibt Teile auch an schwächere Modelle ab.
-- Bei der Besetzung kommt ein Agent, der eine Fähigkeit selbst angibt, immer vor einem Generalisten. Die Bewertung entscheidet nur unter gleich geeigneten (§ 3.2). Eine Selbstauskunft wiegt hier also mehr als eine Messung.
+- Der Planer sah nur die Namen der Fähigkeiten. Er wusste nicht, ob der Spezialist für `code.python` besser ist als er selbst, und gab Teile auch an schwächere Modelle ab.
+- Bei der Besetzung kam ein Agent, der eine Fähigkeit selbst angibt, immer vor einem Generalisten. Die Bewertung entschied nur unter gleich geeigneten (§ 3.2). Eine Selbstauskunft wog also mehr als eine Messung.
 
 Zerlegen lohnt sich nach den bisherigen Messungen, wenn dem Koordinator eine Fähigkeit fehlt. Bei reinen Textaufgaben kostete es Zeit, ohne bessere Qualität ([Stand](../../docs/de/status.md)). Der Planer soll deshalb nur abgeben, was ein anderer nachweislich besser kann oder was er selbst nicht kann.
 
-**Entwurf:**
+**Regeln (umgesetzt, mit `cooperation.selection: bandit`):**
 
 1. **Maßstab** ist das Modell, das der Planer-Schritt zuerst fragt (stärkstes eigenes, § 6.2). Der Koordinator vergleicht es je Fähigkeit mit den zugelassenen Agenten:
 
@@ -306,31 +306,39 @@ Zerlegen lohnt sich nach den bisherigen Messungen, wenn dem Koordinator eine Fä
    | `unknown` | alles andere, also zu wenig Messdaten |
 
    Als gemessen gilt ein Agent ab drei Partien in der Fähigkeit. Fehlen sie, zählt die am häufigsten gemessene Fähigkeit desselben Bereichs (`code.python` für `code`). `strength` zählt nicht, weil es eine Selbstauskunft ist.
-2. **Anweisung:** Der Planer bekommt zu jeder Fähigkeit die Stufe in Worten („besser als du“, „kannst du nicht“, „nicht besser als du“, „nicht gemessen“). Teile der Stufe `not_better` fasst er in einer Teilaufgabe `general` zusammen. Namen von Modellen, Peer-IDs und Zahlen sieht er nicht.
-3. **Fremde Planer** bekommen wie heute nur die Namen der Fähigkeiten. Das Profil ist lokal (§ 9), und die Stufen verrieten daraus etwas. Vertraute Peers bekommen sie.
-4. **Prüfung durch den Koordinator:** Haben alle Teilaufgaben die Fähigkeit `general` oder die Stufe `not_better`, bringt die Zerlegung nichts. Der Auftrag läuft dann ohne sie, mit Hinweis im Denkbereich. Das fängt kleine Planer ab, die die Anweisung nicht befolgen (siehe Vorversuch).
-5. **Besetzung:** Ein gesichert besser gemessener Agent kommt vor einem, der die Fähigkeit nur angibt; die Bedingung ist dieselbe wie bei `better`. Das gilt für Ersteller in jedem Muster, nicht nur beim Zerlegen. Ohne Messdaten bleibt die heutige Reihenfolge. Fähigkeiten, die ein Modell haben muss (`image.generate`, `audio.transcribe`), sind ausgenommen.
-6. **Begrenzung:** Der Planer bekommt höchstens 4.096 Ausgabe-Tokens, bei Modellen mit Denkphase 16.384. Ein abgeschnittener Plan gilt als ungültig, und der Auftrag läuft ohne Zerlegung.
+2. **Der Planer erfährt nichts aus dem Profil.** Er sieht wie bisher nur die Namen der Fähigkeiten. Der Entwurf wollte ihm die Stufen mitteilen, dagegen spricht der Versuch weiter unten. Auch ein fremder Planer bekommt so nichts aus dem lokalen Profil (§ 9).
+3. **Prüfung durch den Koordinator:** Haben alle Teilaufgaben die Fähigkeit `general` oder die Stufe `not_better`, bringt die Zerlegung nichts. Der Auftrag läuft dann ohne sie, mit Hinweis im Denkbereich.
+4. **Zusammenfassen:** Lohnt sich nur ein Teil der Teilaufgaben, fasst der Koordinator die übrigen zu einer zusammen. Haben sie alle dieselbe Fähigkeit, bleibt diese, sonst gilt `general`. Entstünde dabei ein Kreis oder ein Text über 8 KiB, bleibt der Plan, wie er ist.
+5. **Besetzung:** Ein gesichert besser gemessener Agent kommt vor einem, der die Fähigkeit nur angibt; die Bedingung ist dieselbe wie bei `better`. Das gilt für Ersteller in jedem Muster, nicht nur beim Zerlegen. Ohne Messdaten bleibt die heutige Reihenfolge. Ausgenommen sind Fähigkeiten, die ein Modell haben muss (`image.generate`, `audio.transcribe`), und die Kaskade, die absichtlich mit einem günstigen Modell beginnt (§ 5).
+6. **Begrenzung:** Der Planer bekommt höchstens die Hälfte der verbleibenden Zeit des Auftrags und höchstens 16.384 Ausgabe-Tokens, weniger, wenn `tasks.max_tokens` (Standard 8.192) oder die Anfrage es so festlegt. Der Entwurf sah für Modelle ohne Denkphase eine kleinere Grenze vor, der Knoten weiß aber nicht, welche Modelle eine haben. Ohne brauchbaren Plan läuft der Auftrag ohne Zerlegung. Diese Begrenzung gilt auch mit `rules`.
 7. **Sichtbar:** `graph[]` nennt je Teilaufgabe die Stufe in `fit`.
-8. **Einschalten:** mit `cooperation.selection: bandit`, ohne eigenen Schalter. Mit `rules` bleiben Planer und Besetzung wie heute. `decompose` läuft weiter nur auf Wunsch.
+8. **Messdaten für Generalisten:** Ein Generalist bekommt Kanarien (§ 2.3) auch im Rechnen und in Python-Code, wenn ein anderer Agent diese Fähigkeiten angibt. Sonst würde er dort kaum je gemessen, weil der Spezialist die Aufgaben bekommt, und die Stufe bliebe `unknown`.
+9. **Einschalten:** mit `cooperation.selection: bandit`, ohne eigenen Schalter. `decompose` läuft weiter nur auf Wunsch.
 
-**Vorversuch (13.12.2026):** zwölf eigene Anfragen (vier einfache, vier mit Code und Rechnung, vier mit Bild) an zwei Planer, jeweils mit der heutigen Anweisung und mit erfundenen Stufen. Gezählt sind Pläne, die zur Vorgabe passen.
+**Warum der Planer die Stufen nicht sieht (13.12.2026):** In einem Vorversuch mit zwölf eigenen Anfragen richtete sich Qwen3.8 Flash nach ihnen, `llama3.1:8b` nicht. Deshalb kamen Prüfung und Zusammenfassen durch den Koordinator dazu, und damit wurden die Stufen in der Anweisung überflüssig. Verglichen an denselben 48 Anfragen, die Flash geschrieben hatte, beide Male mit Koordinator:
 
-| Planer | heute | Spezialisten `better` | Spezialisten `not_better` |
+| Anweisung | Flash: passende Pläne | Flash: Ausgabe-Tokens, Median / P90 / höchstens | `llama3.1:8b`: passende Pläne |
 |---|---|---|---|
-| Qwen3.8 Flash | 12/12 | 12/12 | **12/12** |
-| `llama3.1:8b` | 8/12 | 7/12 | **0/12** |
+| mit Stufen | 44/48 | 591 / 1.998 / 6.141 | 18/48 |
+| **ohne Stufen** | **44/48** | **478 / 1.354 / 2.808** | **27/48** |
 
-Flash richtet sich nach den Stufen: Aus „Code und Rechnung“ wurde bei `not_better` jedes Mal eine einzige Teilaufgabe. `llama3.1:8b` beachtet sie nicht und zerlegt auch einfache Fragen in bis zu sechs Teile. Die Prüfung aus Punkt 4 hätte bei `not_better` alle vier Pläne für „Code und Rechnung“ verworfen, ebenso jeden Plan, der eine einfache Frage nur in `general`-Teile zerlegt. Fünfmal lieferte das kleine Modell nach über 190 s keinen brauchbaren Plan; dagegen hilft Punkt 6. Grenzen: kleine Menge, eigene Anfragen, ein Versuch je Anfrage, nur Pläne und keine Antworten bewertet.
+Die vier Abweichungen von Flash betrafen in beiden Fällen dieselben Anfragen. Sie enthielten die verlangte Funktion schon fertig, und Flash plante nur die Rechnung.
 
-**Abnahme:**
+**Abnahme: erfüllt am 13.12.2026.** „Passend“ heißt: Nach Prüfung und Zusammenfassen gehen genau die Teile weg, die fehlen oder die ein anderer besser kann, und der Rest bleibt in höchstens einer Teilaufgabe.
 
-- Mit `selection: rules` ändert sich nichts (bestehende Tests).
-- Simulation mit künstlichen Agenten bekannter Güte: Nach dem Lernen gehen mindestens 90 % der Teilaufgaben an den besseren Agenten, sowohl bei schwachem Spezialisten neben starkem Generalisten als auch umgekehrt. Ohne Messdaten ist die Besetzung dieselbe wie heute.
-- Mindestens 40 neue, vorher ungesehene Anfragen mit festgelegten Stufen: Mit einem starken Planer passen mindestens 95 % der Entscheidungen. Mit einem kleinen Planer bleibt nach der Prüfung durch den Koordinator kein Plan übrig, der nur aus `general` und `not_better` besteht.
-- Die sechs Aufgaben aus dem [ersten Lauf mit Bilderzeugung](../../bench/de/report-mix-gen.md) löst das Team mit Flash weiterhin alle.
+| Vorgabe | Ergebnis |
+|---|---|
+| Mit `selection: rules` ändern sich Planer und Besetzung nicht | bestehende Tests bestanden; neu sind nur die Begrenzung (Punkt 6) und das Ersetzen unüblicher ids |
+| Simulation: nach dem Lernen mindestens 90 % beim besseren Agenten | 100 % in allen zehn Läufen (`TestLearnedCasting`), Signal nur aus Kanarien |
+| Starker Planer: mindestens 95 % passende Entscheidungen bei mindestens 40 neuen Anfragen | Flash 48/48 |
+| Kleiner Planer: keine nutzlose Zerlegung bleibt übrig | `llama3.1:8b` 0; passend waren 26/48 |
+| Die sechs Aufgaben mit Bild löst das Team mit Flash weiterhin | 6/6, alle 18 Teile richtig |
 
-**Grenzen:** Bewertungen verschiedener Agenten stammen aus verschiedenen Aufgaben. Wer nur leichte bekam, steht zu gut da; der Abstand um beide Unsicherheiten mildert das, behebt es aber nicht. Fasst der Planer Code und Rechnung zu `general` zusammen, lernt das Profil daraus nichts über `code` oder `reasoning.math`. Sind mehrere Teile unabhängig und mehrere gleich gute Modelle frei, könnte das Zerlegen trotz Punkt 4 Zeit sparen; das gehört zum Latenz-Regler (§ 4).
+Die 48 Anfragen der Abnahme schrieb Flash nach dem Festlegen der Regeln; anders als im Vergleich davor durften sie keine fertige Funktion enthalten. Bei den sechs Aufgaben waren die Spezialisten im Profil als schwächer vorgegeben. Flash gab daher nur das Bild ab und löste Code und Rechnung in einem Schritt selbst, mit vier statt sechs Schritten je Auftrag. Schneller wurde es dadurch nicht: im Median 135 s statt 104 s im [ersten Lauf](../../bench/de/report-mix-gen.md), bei nur einem Lauf und anderer Last auf dem Server.
+
+**Folgerung:** Ein starker Planer ist weiter nötig. Der Koordinator verhindert nutzlose Zerlegungen, aber falsch zugeordnete Teile eines kleinen Planers kann er nicht erkennen.
+
+**Grenzen:** Bewertungen verschiedener Agenten stammen aus verschiedenen Aufgaben. Wer nur leichte bekam, steht zu gut da; der Abstand um beide Unsicherheiten mildert das, behebt es aber nicht. Fasst der Koordinator Code und Rechnung zu `general` zusammen, lernt das Profil daraus nichts über `code` oder `reasoning.math`. Sind mehrere Teile unabhängig und mehrere gleich gute Modelle frei, könnte das Zerlegen trotz Punkt 4 Zeit sparen; das gehört zum Latenz-Regler (§ 4).
 
 ## 7. Lease-Koordinator
 

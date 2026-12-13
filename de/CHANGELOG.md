@@ -6,6 +6,16 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **Planer mit Kompetenzprofil:** Mit `cooperation.selection: bandit` gibt `decompose` nur Teile ab, die ein anderes Modell nachweislich besser kann oder die dem planenden Modell fehlen. Der Koordinator prüft den Plan am Kompetenzprofil: Er verwirft Zerlegungen ohne Nutzen und fasst die übrigen Teile zu einer Teilaufgabe zusammen. Der Planer selbst erfährt nichts aus dem Profil, ein fremder also auch nicht. `graph[]` in der Antwort nennt die Einschätzung in `fit`. ([Kooperation](../spec/de/cooperation.md) § 6.3)
+
+### Geändert
+
+- **Pläne kleiner Modelle:** Namen von Teilaufgaben mit unüblichen Zeichen oder mehr als 16 Zeichen machen einen Plan nicht mehr ungültig; sie werden ersetzt.
+- **Gemessen vor angegeben:** Mit `cooperation.selection: bandit` kommt ein gesichert besser gemessenes Modell vor einem, das die Fähigkeit nur in seiner Konfiguration angibt, in jedem Muster außer der Kaskade. Für die Messdaten bekommen allgemeine Modelle auch Kanarienaufgaben im Rechnen und in Python-Code, wenn ein anderes Modell diese Fähigkeiten angibt.
+- **Grenze für den Planer:** Er bekommt höchstens die Hälfte der verbleibenden Zeit eines Auftrags und höchstens 16.384 Ausgabe-Tokens. Kleine Modelle schrieben manchmal endlos, und für die Antwort blieb keine Zeit.
+
 ## [0.20.0] – 2026-12-13
 
 Der Schwarm erkennt Code und Mathe jetzt auch in englischen Anfragen und schickt sie an die Modelle, die das gut können; bisher kannten die Regeln fast nur deutsche Stichwörter. Auf Wunsch ordnet ein kleines eigenes Modell die Anfragen ein, die die Regeln nicht erkennen. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.20.0 und 0.13.x bis 0.19.x arbeiten zusammen, und bestehende Konfigurationen laufen ohne Änderung weiter.

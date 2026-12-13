@@ -125,16 +125,51 @@ func (p *Profile) Choose(skill string, feasible []string, def string, sel Select
 	return best
 }
 
+// minGames: ab so vielen Partien gilt ein Agent in einer Fähigkeit als gemessen.
+const minGames = 3
+
 // Rating: gemessene Bewertung eines Agenten in einer Fähigkeit, sobald sie
 // über den Startwert hinaus Gewicht hat (mindestens drei Partien).
 func (p *Profile) Rating(agent, skill string) (float64, bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	a := p.agents[agent]
-	if a == nil || a.Skills[skill] == nil || a.Skills[skill].Games < 3 {
+	if a == nil || a.Skills[skill] == nil || a.Skills[skill].Games < minGames {
 		return 0, false
 	}
 	return a.Skills[skill].R, true
+}
+
+// Measured: Bewertung und Unsicherheit (mit Zuwachs bis jetzt) eines Agenten
+// in einer Fähigkeit für Vergleiche zwischen Agenten (spec/cooperation.md
+// § 6.3). Ohne mindestens drei Partien in skill zählt die am häufigsten
+// gemessene Fähigkeit desselben Bereichs (code.python für code).
+func (p *Profile) Measured(agent, skill string) (r, rd float64, ok bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	a := p.agents[agent]
+	if a == nil {
+		return 0, 0, false
+	}
+	best, name := a.Skills[skill], skill
+	if best == nil || best.Games < minGames {
+		best = nil
+		domain, _, _ := strings.Cut(skill, ".")
+		for s, x := range a.Skills {
+			d, _, _ := strings.Cut(s, ".")
+			if d != domain || x == nil || x.Games < minGames {
+				continue
+			}
+			if best == nil || x.Games > best.Games || x.Games == best.Games && s < name {
+				best, name = x, s
+			}
+		}
+	}
+	if best == nil {
+		return 0, 0, false
+	}
+	cur := best.Current(p.now())
+	return cur.R, cur.RD, true
 }
 
 func (p *Profile) recipe(cat, pattern string) *RecipeStats {

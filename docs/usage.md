@@ -27,7 +27,7 @@ curl -s http://127.0.0.1:7711/v1/chat/completions \
   -d '{"model":"swarmainet","messages":[{"role":"user","content":"Write a Python function for prime numbers"}]}'
 ```
 
-The response additionally contains the field `swarmainet` with the procedure, the review verdict, the flaws found and limitations. `steps[]` lists agent, peer, duration and tokens for each step. `selected_by` says who chose the pattern (`request`, `rules` or `bandit`), `routed_by` who determined the kind of task `skill` (`request`, `rules` or `model`, the [router model](configuration.md)), `escalated: true` that the cascade escalated, `graph[]` the subtasks of `decompose` with skill, dependencies, pattern and status.
+The response additionally contains the field `swarmainet` with the procedure, the review verdict, the flaws found and limitations. `steps[]` lists agent, peer, duration and tokens for each step. `selected_by` says who chose the pattern (`request`, `rules` or `bandit`), `routed_by` who determined the kind of task `skill` (`request`, `rules` or `model`, the [router model](configuration.md)), `escalated: true` that the cascade escalated, `graph[]` the subtasks of `decompose` with skill, dependencies, pattern and status, and with the competence profile also `fit`: whether the planning model lacks the skill (`missing`), another one is proven better (`better`), none is better (`not_better`) or data is missing (`unknown`).
 
 ## Streaming
 
@@ -239,7 +239,7 @@ Without further measures, a job is lost if its coordinator fails (it then counts
 
 ## Feedback and competence profile
 
-Every node keeps a competence profile of the agents it works with: a Glicko-2 rating per agent and skill, plus a verifier statistic (how often a verifier's `issues` or `ok` turned out to be right). It only collects data for now; the selection of agents does not use it yet ([cooperation](../spec/cooperation.md) § 2).
+Every node keeps a competence profile of the agents it works with: a Glicko-2 rating per agent and skill, plus a verifier statistic (how often a verifier's `issues` or `ok` turned out to be right). It always collects data; the selection of agents uses it with `cooperation.selection: bandit` ([cooperation](../spec/cooperation.md) § 2, § 3, § 6.3).
 
 Feedback on an answer uses its `task_id` from the field `swarmainet`:
 
