@@ -153,6 +153,40 @@ The previous rule-based selection becomes the **prior knowledge** of the bandit 
 
 The bandit chooses discretely *what* is used. How much effort within a recipe (review rounds, number of parallel models) is determined by the controller (§ 4). A PID controller for selection is explicitly not intended.
 
+### 3.4 Router: recognising the kind of task
+
+The kind of task (`skill`) of a request determines casting, review instructions, competence profile and the category of bandit and controllers. A wrong assignment therefore also distorts everything the node learns.
+
+**Rules (implemented):** the coordinator assigns the last user message by keywords and patterns in German and English to `code` (with the language if recognisable), `reasoning.math` or `general`. Unambiguous signs decide alone, ambiguous words only together with others; in doubt, `general` applies. If the request names a skill, that one applies. Examples and minimum rates: `internal/orchestrator/testdata/route.jsonl`, `TestRouteExamples`.
+
+**Router model (draft, not implemented yet):** what the rules do not recognise ends up as `general`. Only there does the coordinator ask a small model.
+
+1. **Switching on:** `cooperation.router_agent: <agent_id>` names the model; without an entry the rules alone apply. The node does not pick one itself, because with some backends a call evicts the model currently loaded.
+2. **When:** only if the rules yield `general` and the request carries neither a skill nor the pattern `decompose`, check cases, a recording, an image or image generation. If the rules recognise `code` or `reasoning.math`, the call is omitted.
+3. **Who:** the model MUST be the node's own or, except with `local`, that of a trusted peer. Foreign nodes never get a request for classification, not even with `public`.
+4. **Input:** the last user message, at most 2,000 characters, marked as data. Injected text can at most cause a wrong kind of task, because:
+5. **Output:** JSON with exactly one value out of `code`, `math`, `general`. Anything else counts as `general`. The programming language is still determined by the rules.
+6. **Deadline:** 2 s. If it expires or the call fails, `general` applies and the request continues without further delay. After three failures in a row the router pauses for 5 minutes. A call that only fails because the model is being loaded SHOULD NOT abort the loading.
+7. **Once per task:** the search for providers via the DHT and the selection MUST use the same result (today each classifies on its own).
+8. **Visible:** the answer names `routed_by` (`request`, `rules`, `model`); the call appears as a step with role `router`. It counts as own use and not against the budget of the task.
+
+**Measurement (13 Dec 2026):** correctly assigned requests; the small models ran in Ollama on another computer in the same network.
+
+| Examples | old rules | new rules | `gemma3:4b` | `phi4-mini` | `llama3.1:8b` |
+|---|---|---|---|---|---|
+| own, German and English (102) | 44 | 101 | 98 | 100 | 100 |
+| written by Qwen3.8 Flash, German (90) | 46 | 87 | 79 | 87 | 90 |
+| **written by Qwen3.8 Flash, English (45)** | 20 | **38** | – | 43 | **45** |
+| GSM8K, question only (40) | 2 | 39 | 40 | 40 | 40 |
+| HumanEval, description only (40) | 11 | 40 | 40 | 39 | 39 |
+| Time, median / P90 | – | – | 0.19 / 0.20 s | 0.09 / 0.14 s | 0.15 / 0.21 s |
+
+Only the English row by Flash stayed unseen while the rules were adjusted; the other figures of the new rules are therefore too favourable. The first call, for which Ollama loads the model, took 3 to 10 s. Limits: small sets, clear cases, the kind of task assigned by Flash itself, and for the own examples the rules also have to get the programming language right. `phi4-mini` repeatedly took letters and emails for code; the new rules took no general request of these sets for code or maths.
+
+**Acceptance:** on new, previously unseen examples, rules and model together are better than the rules alone, take at most 2 % of the general requests for code or maths, and 90 % of the calls stay below 0.5 s.
+
+**Later:** classify short follow-up questions (“now shorter”) with the previous message; further kinds of task as soon as there are models for them; estimate whether a single model is enough or a team is worthwhile. Measurements for the latter are still missing.
+
 ## 4. Controlling the effort
 
 ### 4.1 Control loops

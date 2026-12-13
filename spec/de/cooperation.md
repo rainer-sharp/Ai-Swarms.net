@@ -153,6 +153,40 @@ Die bisherige regelbasierte Auswahl wird zum **Vorwissen** (Prior) des Bandits u
 
 Der Bandit wählt diskret, *womit* gearbeitet wird. Wie viel Aufwand innerhalb eines Rezepts (Prüfrunden, Zahl paralleler Modelle) bestimmt der Regler (§ 4). Ein PID-Regler für die Auswahl ist ausdrücklich nicht vorgesehen.
 
+### 3.4 Router: Aufgabenart erkennen
+
+Die Aufgabenart (`skill`) einer Anfrage bestimmt Besetzung, Prüfanweisung, Kompetenzprofil und die Kategorie von Bandit und Reglern. Eine falsche Zuordnung verfälscht also auch alles, was der Knoten lernt.
+
+**Regeln (umgesetzt):** Der Koordinator ordnet die letzte Nutzernachricht nach Stichwörtern und Mustern in Deutsch und Englisch `code` (mit Sprache, wenn erkennbar), `reasoning.math` oder `general` zu. Eindeutige Zeichen entscheiden allein, mehrdeutige Wörter nur zusammen mit anderen; im Zweifel gilt `general`. Nennt die Anfrage eine Fähigkeit, gilt diese. Beispiele und Mindestquoten: `internal/orchestrator/testdata/route.jsonl`, `TestRouteExamples`.
+
+**Router-Modell (Entwurf, noch nicht umgesetzt):** Was die Regeln nicht erkennen, landet bei `general`. Nur dort fragt der Koordinator ein kleines Modell.
+
+1. **Einschalten:** `cooperation.router_agent: <agent_id>` nennt das Modell; ohne Eintrag bleibt es bei den Regeln. Der Knoten wählt nicht selbst eines aus, weil ein Aufruf bei manchen Backends das gerade geladene Modell verdrängt.
+2. **Wann:** nur wenn die Regeln `general` ergeben und die Anfrage weder Fähigkeit noch Muster `decompose`, Prüffälle, Aufnahme, Bild oder Bilderzeugung mitbringt. Erkennen die Regeln `code` oder `reasoning.math`, entfällt der Aufruf.
+3. **Wer:** Das Modell MUSS ein eigenes sein oder, außer bei `local`, das eines vertrauten Peers. Fremde Knoten bekommen nie eine Anfrage zum Einordnen, auch nicht bei `public`.
+4. **Eingabe:** die letzte Nutzernachricht, höchstens 2.000 Zeichen, als Daten gekennzeichnet. Ein eingeschleuster Text kann höchstens eine falsche Aufgabenart bewirken, denn:
+5. **Ausgabe:** JSON mit genau einem Wert aus `code`, `math`, `general`. Alles andere zählt als `general`. Die Programmiersprache bestimmen weiter die Regeln.
+6. **Frist:** 2 s. Läuft sie ab oder scheitert der Aufruf, gilt `general`, und die Anfrage geht ohne weitere Verzögerung weiter. Nach drei Fehlschlägen in Folge pausiert der Router 5 Minuten. Ein Aufruf, der nur am Laden des Modells scheitert, SOLL das Laden nicht abbrechen.
+7. **Einmal je Auftrag:** Suche nach Anbietern über die DHT und Auswahl MÜSSEN dasselbe Ergebnis verwenden (heute ordnet jede für sich ein).
+8. **Sichtbar:** Die Antwort nennt `routed_by` (`request`, `rules`, `model`); der Aufruf erscheint als Schritt mit Rolle `router`. Er zählt als eigene Nutzung und nicht gegen das Budget des Auftrags.
+
+**Messung (13.12.2026):** richtig zugeordnete Anfragen; die kleinen Modelle liefen in Ollama auf einem anderen Rechner im selben Netz.
+
+| Beispiele | Regeln alt | Regeln neu | `gemma3:4b` | `phi4-mini` | `llama3.1:8b` |
+|---|---|---|---|---|---|
+| eigene, Deutsch und Englisch (102) | 44 | 101 | 98 | 100 | 100 |
+| von Qwen3.8 Flash geschrieben, Deutsch (90) | 46 | 87 | 79 | 87 | 90 |
+| **von Qwen3.8 Flash geschrieben, Englisch (45)** | 20 | **38** | – | 43 | **45** |
+| GSM8K, nur die Frage (40) | 2 | 39 | 40 | 40 | 40 |
+| HumanEval, nur die Beschreibung (40) | 11 | 40 | 40 | 39 | 39 |
+| Zeit, Median / P90 | – | – | 0,19 / 0,20 s | 0,09 / 0,14 s | 0,15 / 0,21 s |
+
+Nur die englische Reihe von Flash blieb beim Anpassen der Regeln ungesehen; die übrigen Zahlen der neuen Regeln sind deshalb zu günstig. Der erste Aufruf, bei dem Ollama das Modell lädt, dauerte 3 bis 10 s. Grenzen: kleine Mengen, klare Fälle, Aufgabenart von Flash selbst vergeben, bei den eigenen Beispielen zählt für die Regeln auch die Programmiersprache. `phi4-mini` hielt Briefe und E-Mails mehrmals für Code; keine allgemeine Anfrage der Reihen hielten die neuen Regeln für Code oder Mathe.
+
+**Abnahme:** Regeln und Modell zusammen sind auf neuen, vorher ungesehenen Beispielen besser als die Regeln allein, halten höchstens 2 % der allgemeinen Anfragen für Code oder Mathe, und 90 % der Aufrufe bleiben unter 0,5 s.
+
+**Später:** kurze Folgefragen („und jetzt kürzer“) mit der vorigen Nachricht einordnen; weitere Aufgabenarten, sobald es dafür Modelle gibt; abschätzen, ob ein einzelnes Modell genügt oder ein Team lohnt. Für Letzteres fehlen noch Messdaten.
+
 ## 4. Regelung des Aufwands
 
 ### 4.1 Regelkreise

@@ -8,10 +8,12 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ### Added
 
+- **Draft for a router model:** a small model of your own shall classify requests the rules do not recognise, with measurements of three models. ([cooperation](spec/cooperation.md) § 3.4)
 - **Documentation of the public start node:** what `seed.ai-swarms.net` does, what it sees (no prompts or answers), what happens if it is down and how to run one of your own; linked from the README. ([network types](docs/networks.md#the-public-start-node))
 
 ### Fixed
 
+- **Recognising code and maths in English requests:** the router knew almost only German keywords, so “write a program” or “what is the derivative” were treated as general questions and did not go to the code or maths model. Dates such as `2026-12-13`, times and phone numbers, by contrast, counted as a calculation. The rules now cover both languages; of 45 English examples not used for adjusting them, they assign 38 correctly instead of 20.
 - **`install.sh` restarts services from the template too:** it only recognised systemd user services whose `ExecStart` names the program with the full path, as `swarmainet setup` writes it. Services set up from the template in `deploy/linux`, which writes `%h/.local/bin/swarmainet`, kept running with the old version and the script reported “no running services”.
 
 ## [0.19.1] – 2026-12-08

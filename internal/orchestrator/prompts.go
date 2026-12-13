@@ -14,38 +14,6 @@ import (
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 )
 
-// Route ordnet eine Anfrage einer Fähigkeit zu. Phase 1: Heuristik;
-// ein kleines lokales Router-Modell folgt in Phase 3.
-func Route(msgs []protocol.ChatMessage) string {
-	text := strings.ToLower(lastUser(msgs))
-	switch {
-	case strings.Contains(text, "```") || codeRe.MatchString(text):
-		for _, l := range langRe {
-			if l.re.MatchString(text) {
-				return "code." + l.name
-			}
-		}
-		return "code"
-	case mathRe.MatchString(text):
-		return "reasoning.math"
-	}
-	return "general"
-}
-
-var (
-	codeRe = regexp.MustCompile(`\b(funktion|function|def |class |compile|kompilier|bug|stacktrace|regex|sql|programm|code)\b`)
-	mathRe = regexp.MustCompile(`(\d+\s*[\+\-\*/\^=]\s*\d+)|\b(beweis|integral|ableitung|gleichung|wahrscheinlichkeit|berechne|löse)\b`)
-	langRe = []struct {
-		name string
-		re   *regexp.Regexp
-	}{
-		{"python", regexp.MustCompile(`\bpython\b|\bdef \w+\(`)},
-		{"go", regexp.MustCompile(`\bgolang\b|\bfunc \w+\(|\bin go\b`)},
-		{"cpp", regexp.MustCompile(`c\+\+|#include`)},
-		{"rust", regexp.MustCompile(`\brust\b|\bfn \w+\(`)},
-	}
-)
-
 func lastUser(msgs []protocol.ChatMessage) string {
 	for i := len(msgs) - 1; i >= 0; i-- {
 		if msgs[i].Role == "user" {

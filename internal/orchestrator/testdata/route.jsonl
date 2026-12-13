@@ -1,0 +1,237 @@
+{"set": "dev", "skill": "code.python", "text": "Schreibe eine Python-Funktion, die Primzahlen bis n liefert."}
+{"set": "dev", "skill": "code.python", "text": "Write a Python script that renames all files in a folder."}
+{"set": "dev", "skill": "code.python", "text": "Warum wirft das einen Fehler?\n```python\ndef f(x):\n    return x[0]\nf(3)\n```"}
+{"set": "dev", "skill": "code.go", "text": "How do I close a channel safely in Go?"}
+{"set": "dev", "skill": "code.go", "text": "Erkläre mir diesen Code: func add(a int, b int) int { return a + b }"}
+{"set": "dev", "skill": "code.cpp", "text": "Wann brauche ich in C++ einen virtuellen Destruktor?"}
+{"set": "dev", "skill": "code.rust", "text": "Why does the borrow checker reject this? fn main() { let s = String::new(); let t = s; println!(\"{}\", s); }"}
+{"set": "dev", "skill": "code", "text": "Write a program that reads a CSV file and prints the third column."}
+{"set": "dev", "skill": "code", "text": "Schreibe ein Programm, das zwei Textdateien vergleicht."}
+{"set": "dev", "skill": "code", "text": "Fix the bug in my JavaScript event handler."}
+{"set": "dev", "skill": "code", "text": "Welche SQL-Abfrage liefert mir alle Kunden ohne Bestellung?"}
+{"set": "dev", "skill": "code", "text": "Give me a regex that matches IPv4 addresses."}
+{"set": "dev", "skill": "code", "text": "Ich bekomme eine NullPointerException in meiner Java-Klasse, was tun?"}
+{"set": "dev", "skill": "code", "text": "Implement a binary search tree with insert and delete."}
+{"set": "dev", "skill": "code", "text": "Schreib mir ein Bash-Skript, das alte Logdateien löscht."}
+{"set": "dev", "skill": "code", "text": "Refactor this method so that it is easier to test."}
+{"set": "dev", "skill": "code", "text": "How can I write unit tests for a REST API?"}
+{"set": "dev", "skill": "reasoning.math", "text": "Löse die Gleichung 3x + 4 = 10."}
+{"set": "dev", "skill": "reasoning.math", "text": "What is the derivative of x^2 * sin(x)?"}
+{"set": "dev", "skill": "reasoning.math", "text": "Berechne 17 * 23."}
+{"set": "dev", "skill": "reasoning.math", "text": "Calculate 15% of 240."}
+{"set": "dev", "skill": "reasoning.math", "text": "Wie groß ist die Wahrscheinlichkeit, mit zwei Würfeln eine 7 zu werfen?"}
+{"set": "dev", "skill": "reasoning.math", "text": "What is the probability of drawing two aces in a row?"}
+{"set": "dev", "skill": "reasoning.math", "text": "Prove that the square root of 2 is irrational."}
+{"set": "dev", "skill": "reasoning.math", "text": "Beweise, dass es unendlich viele Primzahlen gibt."}
+{"set": "dev", "skill": "reasoning.math", "text": "Solve for x: 2x - 5 = 11"}
+{"set": "dev", "skill": "reasoning.math", "text": "Bilde die Ableitung von ln(x)."}
+{"set": "dev", "skill": "reasoning.math", "text": "A train travels 120 km in 1.5 hours. How many km does it travel in 4 hours?"}
+{"set": "dev", "skill": "reasoning.math", "text": "Ein Hemd kostet 40 Euro und wird um 15 % reduziert. Wie viel kostet es jetzt?"}
+{"set": "dev", "skill": "reasoning.math", "text": "Find the integral of 1/x from 1 to e."}
+{"set": "dev", "skill": "reasoning.math", "text": "12 + 30 / 5 = ?"}
+{"set": "dev", "skill": "general", "text": "Wie wird das Wetter morgen?"}
+{"set": "dev", "skill": "general", "text": "What happened on 2026-12-13?"}
+{"set": "dev", "skill": "general", "text": "Der Termin ist von 10-12 Uhr, schreibe eine kurze Einladung."}
+{"set": "dev", "skill": "general", "text": "Write a friendly email to my landlord about the broken heating."}
+{"set": "dev", "skill": "general", "text": "Was ist ein Schwarm?"}
+{"set": "dev", "skill": "general", "text": "Summarise the causes of the First World War in three sentences."}
+{"set": "dev", "skill": "general", "text": "Translate into German: The meeting was moved to Friday."}
+{"set": "dev", "skill": "general", "text": "Wie lautet der Dresscode für eine Hochzeit im Sommer?"}
+{"set": "dev", "skill": "general", "text": "What are the opening hours of the museum, 9-17 or 10-18?"}
+{"set": "dev", "skill": "general", "text": "Erkläre den Unterschied zwischen Wetter und Klima."}
+{"set": "dev", "skill": "general", "text": "Which TV program did people watch in the 1980s?"}
+{"set": "dev", "skill": "general", "text": "Wie entsteht Rost an einem Fahrrad?"}
+{"set": "dev", "skill": "general", "text": "Is a python venomous?"}
+{"set": "dev", "skill": "general", "text": "What is the postal code of Berlin Mitte?"}
+{"set": "dev", "skill": "general", "text": "Wie funktioniert ein Kühlschrank?"}
+{"set": "dev", "skill": "general", "text": "Nenne mir die Funktion der Leber."}
+{"set": "dev", "skill": "general", "text": "Where should we go for dinner tonight?"}
+{"set": "dev", "skill": "general", "text": "Die Saison 2025/26 war spannend, schreibe einen Rückblick."}
+{"set": "dev", "skill": "general", "text": "Call me at 030-1234567, then write a short apology for being late."}
+{"set": "dev", "skill": "general", "text": "What is the role of the function keys on a piano keyboard?"}
+{"set": "dev", "skill": "general", "text": "How many planets are there in the solar system?"}
+{"set": "test", "skill": "code.python", "text": "Wie sortiere ich in Python eine Liste von Dictionaries nach einem Schlüssel?"}
+{"set": "test", "skill": "code.python", "text": "Convert this to a list comprehension: def squares(n): ..."}
+{"set": "test", "skill": "code.python", "text": "My pandas dataframe has duplicate rows, how do I drop them in Python?"}
+{"set": "test", "skill": "code.go", "text": "Schreibe in Go einen HTTP-Server mit zwei Endpunkten."}
+{"set": "test", "skill": "code.go", "text": "What does this golang error mean: all goroutines are asleep - deadlock!"}
+{"set": "test", "skill": "code.cpp", "text": "#include <vector>\nWhy does my loop read past the end?"}
+{"set": "test", "skill": "code.rust", "text": "Wie lese ich in Rust eine Datei zeilenweise ein?"}
+{"set": "test", "skill": "code", "text": "Write a function that checks whether a string is a palindrome."}
+{"set": "test", "skill": "code", "text": "Programmiere mir ein kleines Tic-Tac-Toe in JavaScript."}
+{"set": "test", "skill": "code", "text": "Mein Docker-Container startet nicht, hier ist der Stacktrace."}
+{"set": "test", "skill": "code", "text": "Debug this TypeScript compiler error: Type 'string' is not assignable to type 'number'."}
+{"set": "test", "skill": "code", "text": "Create an algorithm that merges overlapping intervals."}
+{"set": "test", "skill": "code", "text": "Schreibe einen Algorithmus, der die kürzeste Strecke in einem Graphen findet."}
+{"set": "test", "skill": "code", "text": "How do I undo the last git commit?"}
+{"set": "test", "skill": "code", "text": "Wie schreibe ich eine Unit-Test-Klasse in C#?"}
+{"set": "test", "skill": "code", "text": "Add error handling to this shell script."}
+{"set": "test", "skill": "code", "text": "SELECT name FROM users WHERE id = 5 is slow, how can I index it?"}
+{"set": "test", "skill": "reasoning.math", "text": "Wie viel sind 12 Prozent von 350?"}
+{"set": "test", "skill": "reasoning.math", "text": "Compute the determinant of the matrix [[1, 2], [3, 4]]."}
+{"set": "test", "skill": "reasoning.math", "text": "Evaluate the limit of (1 + 1/n)^n as n goes to infinity."}
+{"set": "test", "skill": "reasoning.math", "text": "Zeige durch vollständige Induktion, dass die Summe der ersten n Zahlen n(n+1)/2 ist."}
+{"set": "test", "skill": "reasoning.math", "text": "Anna hat 24 Äpfel und gibt ein Drittel davon an Ben. Wie viele Äpfel hat sie noch?"}
+{"set": "test", "skill": "reasoning.math", "text": "Tom buys 3 notebooks for $4 each and pays with a $20 bill. How much change does he get?"}
+{"set": "test", "skill": "reasoning.math", "text": "Was ist die Wurzel aus 1764?"}
+{"set": "test", "skill": "reasoning.math", "text": "Solve the system of equations x + y = 10, x - y = 2."}
+{"set": "test", "skill": "reasoning.math", "text": "What is the standard deviation of 2, 4, 4, 4, 5, 5, 7, 9?"}
+{"set": "test", "skill": "reasoning.math", "text": "Wie hoch sind die Zinsen bei 5000 Euro, 3 % und 4 Jahren Laufzeit?"}
+{"set": "test", "skill": "reasoning.math", "text": "Bestimme die Nullstellen von f(x) = x² - 4x + 3."}
+{"set": "test", "skill": "reasoning.math", "text": "What is 144 divided by 12?"}
+{"set": "test", "skill": "reasoning.math", "text": "Rechne 5 Meilen in Kilometer um."}
+{"set": "test", "skill": "general", "text": "Who wrote The Magic Mountain?"}
+{"set": "test", "skill": "general", "text": "Schreibe eine Kündigung zum 31.12.2026."}
+{"set": "test", "skill": "general", "text": "Was sind die Vor- und Nachteile von Wärmepumpen?"}
+{"set": "test", "skill": "general", "text": "Give me three ideas for a birthday party."}
+{"set": "test", "skill": "general", "text": "What is the dress code at the opera?"}
+{"set": "test", "skill": "general", "text": "Welche Rolle spielte der Codex Justinianus im Mittelalter?"}
+{"set": "test", "skill": "general", "text": "Schlage ein Sportprogramm für Anfänger vor."}
+{"set": "test", "skill": "general", "text": "The 2024-25 season was great, write a short review."}
+{"set": "test", "skill": "general", "text": "Wie löse ich einen Konflikt mit meinem Nachbarn?"}
+{"set": "test", "skill": "general", "text": "How do I solve a dispute with my neighbour?"}
+{"set": "test", "skill": "general", "text": "Can you explain the function of the kidneys?"}
+{"set": "test", "skill": "general", "text": "Erzähl mir etwas über die Insel Java."}
+{"set": "test", "skill": "general", "text": "How many people live in France?"}
+{"set": "test", "skill": "general", "text": "Das Verhältnis der beiden Länder ist angespannt, warum?"}
+{"set": "test", "skill": "general", "text": "Write a poem about the sea."}
+{"set": "test", "skill": "general", "text": "Our office is open Monday-Friday 8-16, please write a notice."}
+{"set": "test", "skill": "general", "text": "Welcher Bus fährt zum Flughafen?"}
+{"set": "test", "skill": "general", "text": "What class of animals do frogs belong to?"}
+{"set": "test", "skill": "general", "text": "Wie wahrscheinlich ist es, dass Bayern Meister wird?"}
+{"set": "test", "skill": "general", "text": "Summarise this product description: 4/5 stars, weighs 2 kg, ships in 3-5 days."}
+{"set": "model-de", "skill": "code", "text": "Erklär mir kurz, was diese SQL-Abfrage macht: SELECT name, count(*) FROM orders GROUP BY name;"}
+{"set": "model-de", "skill": "code", "text": "mein skript stürzt mit KeyError: 'email' ab, wo ist der Fehler?"}
+{"set": "model-de", "skill": "code", "text": "Kannst du mir eine JS-Funktion schreiben, die ein Datum im Format TT.MM.JJJJ prüft?"}
+{"set": "model-de", "skill": "code", "text": "wie stell ich eslint fuer react 18 ein?"}
+{"set": "model-de", "skill": "code", "text": "Warum sagt git: 'Your local changes would be overwritten by merge'?"}
+{"set": "model-de", "skill": "code", "text": "Kannst du das Regex ^\\d{3}-\\d{3}-\\d{4}$ erklären?"}
+{"set": "model-de", "skill": "code", "text": "Schreib mir ein Shell-Skript, das alle PNGs im Ordner komprimiert."}
+{"set": "model-de", "skill": "code", "text": "Bei npm install bekomme ich EACCES Permission denied, Lösung?"}
+{"set": "model-de", "skill": "code", "text": "Erklär mir Dependency Injection in NestJS."}
+{"set": "model-de", "skill": "code", "text": "Wie mache ich in TypeScript einen Type Guard für Nullable User?"}
+{"set": "model-de", "skill": "code", "text": "Diese Abfrage ist langsam, kann ich Index auf email+created_at setzen?"}
+{"set": "model-de", "skill": "code", "text": "Fehler in Docker: 'port is already allocated', wie ändere ich Ports?"}
+{"set": "model-de", "skill": "code", "text": "Schreibe eine REST API mit Flask für Todo-Items."}
+{"set": "model-de", "skill": "code", "text": "wie test ich async functions mit jest? kurz bitte"}
+{"set": "model-de", "skill": "code", "text": "Mein CSS Grid hat 3 Spalten, aber im IE bricht es um, warum?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Rechne 3/4 von 28 aus."}
+{"set": "model-de", "skill": "reasoning.math", "text": "Wie viele Prozent sind 45 von 180?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Ein Zug fährt um 8:15 und braucht 2h 45min, wann kommt er an?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Beweise: Die Summe zweier gerader Zahlen ist gerade."}
+{"set": "model-de", "skill": "reasoning.math", "text": "x^2 - 5x + 6 = 0, was sind die Lösungen?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Wenn 5 Äpfel 3,50 € kosten, was kosten 12?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Wie groß ist der Flächeninhalt eines Kreises mit Radius 7 cm?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Vereinfache (a+b)^2 - (a-b)^2."}
+{"set": "model-de", "skill": "reasoning.math", "text": "Wie alt bin ich, wenn ich 2007 geboren bin und heute 2026 ist?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "25% Rabatt auf 89 €, was kostet es nach Rabatt?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Ich spare jeden Monat 120 € drei Jahre, wie viel ist das gesamt?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Beweise mit vollständiger Induktion: 1+3+...+(2n-1)=n^2."}
+{"set": "model-de", "skill": "reasoning.math", "text": "Wie teilt man 17 Pizza-Stücke fair auf 5 Personen?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Was ist 0,75 + 4/3 als Dezimalzahl?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Ein Rechteck hat Umfang 42 cm, eine Seite 8 cm, wie lang ist die andere?"}
+{"set": "model-de", "skill": "general", "text": "Kannst du mir eine kurze Entschuldigung für heute Nachmittag schreiben? Danke."}
+{"set": "model-de", "skill": "general", "text": "Übersetze das bitte ins Englische: Ich freue mich auf Ihre Antwort."}
+{"set": "model-de", "skill": "general", "text": "Was ist der Unterschied zwischen IBS und Reizdarm?"}
+{"set": "model-de", "skill": "general", "text": "Welche Impfungen braucht man für eine Reise nach Thailand?"}
+{"set": "model-de", "skill": "general", "text": "Ab wann muss man in Deutschland die Steuererklärung für 2023 abgeben?"}
+{"set": "model-de", "skill": "general", "text": "Mein Handy mit iOS 17 stürzt ständig ab, was kann ich tun?"}
+{"set": "model-de", "skill": "general", "text": "Gib mir Tipps für einen günstigen Urlaub im September."}
+{"set": "model-de", "skill": "general", "text": "Ich brauche einen Antrag auf Elternzeit, ca. zwei Seiten, förmlich."}
+{"set": "model-de", "skill": "general", "text": "Wie lagere ich am besten Olivenöl?"}
+{"set": "model-de", "skill": "general", "text": "Was ist die beste Methode zum Abnehmen?"}
+{"set": "model-de", "skill": "general", "text": "Darf mein Nachbar über die Hecke schneiden?"}
+{"set": "model-de", "skill": "general", "text": "Erkläre mir einfach, was Cloud Computing ist."}
+{"set": "model-de", "skill": "general", "text": "Kannst du einen Geburtstagsgruß für Opa schreiben, etwas humorvoll?"}
+{"set": "model-de", "skill": "general", "text": "Ich habe nach 6 Stunden Sitzen Rückenschmerzen, Übungen?"}
+{"set": "model-de", "skill": "general", "text": "Warum sagt man umgangssprachlich 404 für etwas Nicht-Vorhandenes?"}
+{"set": "model-de", "skill": "code", "text": "Mein Python-Skript läuft lokal, gibt aber im Container nach dem Build Fehler wegen fehlender requirements.txt. Wie prüfe ich sauber, ob die Abhängigkeiten im Image wirklich installiert sind?"}
+{"set": "model-de", "skill": "code", "text": "Kannst du mir zeigen, wie ich in Git mehrere Commits auf einem Branch zu einem squash, ohne die Historie im Remote zu zerstören?"}
+{"set": "model-de", "skill": "code", "text": "In meiner React App wird useEffect zwei Mal ausgeführt, obwohl ich im StrictMode entwickle. Ich erwarte, dass der API-Aufruf nur einmal rausgeht. Hast du eine Idee?"}
+{"set": "model-de", "skill": "code", "text": "Bitte schau kurz auf meine SQL-Query; sie soll pro Kunde die letzte Bestellung anzeigen, ist aber extrem langsam auf einer Tabelle mit 12 Mio Zeilen. Brauche einen Review."}
+{"set": "model-de", "skill": "code", "text": "Ich möchte Docker Compose so konfigurieren, dass beim lokalen Testen nur Port 8080 nach außen geht und die Datenbank nur im Container-Netzwerk erreichbar ist. Wie schreib ich das am besten?"}
+{"set": "model-de", "skill": "code", "text": "Warum sagt mir VS Code 'TypeScript cannot find module' obwohl die Datei existiert? Habe node_modules gelöscht, hilft nicht. Ich bin kurz vorm Wahnsinn."}
+{"set": "model-de", "skill": "code", "text": "Kannst du dieses Bash-Skript besser machen? Es soll Logdateien älter als 7 Tage löschen, aber aktuell löscht es auch Ordner. Bitte mit saferen Checks."}
+{"set": "model-de", "skill": "code", "text": "Ich brauche eine Regex für E-Mail-Adressen in PHP, darf aber keine übertrieben komplexe Monster-Regex sein. Muss einfach typische Adressen mit Punkt, Plus und Subdomains erkennen."}
+{"set": "model-de", "skill": "code", "text": "Mein Kubernetes Pod startet nicht, CrashLoopBackOff, Logs sagen nichts. Wo fange ich mit Debugging an? Eventuell ImagePullPolicy oder Readiness Probe?"}
+{"set": "model-de", "skill": "code", "text": "Wie mache ich in Postgres einen Index auf einer JSONB Spalte, wenn ich öfter nach metadata->>tags filtere? Und welche Index-Typen sollte ich nehmen?"}
+{"set": "model-de", "skill": "code", "text": "Mein Next.js Build bricht auf CI ab mit OutOfMemory, lokal geht es. Wie kann ich das Limit erhöhen oder die Memory Usage im Build reduzieren?"}
+{"set": "model-de", "skill": "code", "text": "Bitte erkläre kurz, warum mein Promise.all manchmal hängen bleibt, wenn eine API nicht antwortet. Ich brauche ein Timeout-Muster für Fetch."}
+{"set": "model-de", "skill": "code", "text": "In Terraform will ich S3 Bucket Lifecycle Regeln hinzufügen: Standard nach 30 Tagen auf IA, nach 180 Tagen löschen. Wie sieht der Block aktuell aus?"}
+{"set": "model-de", "skill": "code", "text": "Mein Jenkins Pipeline Job schlägt fehl mit java.lang.OutOfMemoryError: Metaspace. Wie stelle ich JVM Options in der Pipeline sauber ein?"}
+{"set": "model-de", "skill": "code", "text": "Bitte schreib mir eine kurze Rust Funktion, die einen String als UTF-8 prüft und bei ungültigen Bytes eine sinnvolle Fehlermeldung liefert. Es soll für &str und String funktionieren."}
+{"set": "model-de", "skill": "reasoning.math", "text": "Ich habe 14 Urlaubstage und arbeite 5 Tage pro Woche. Wie viele ganze Wochen Urlaub kann ich machen und was ist der Rest? Bitte mit Rechnung."}
+{"set": "model-de", "skill": "reasoning.math", "text": "Ein Rechteck hat Umfang 34 cm und Breite 6 cm. Wie lang ist die Länge und wie groß ist die Fläche?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Ich zahle Rate 149 EUR monatlich für 36 Monate. Wie viel zahle ich insgesamt und wie viel Aufschlag gegenüber Barpreis 5.100 EUR ist?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Beweis kurz, dass die Summe der ersten n ungeraden Zahlen n^2 ist."}
+{"set": "model-de", "skill": "reasoning.math", "text": "Lösung bitte: 3x - 7 = 2x + 5? Ich bin mir mit Vorzeichen unsicher."}
+{"set": "model-de", "skill": "reasoning.math", "text": "Ich fahre 23 km zur Arbeit, 250 Arbeitstage im Jahr. Tank kostet 1,74 EUR pro Liter und Verbrauch 6,8 l pro 100 km. Wie hoch sind die Kraftstoffkosten pro Jahr bitte mit Zwischenschritten."}
+{"set": "model-de", "skill": "reasoning.math", "text": "Ein Rabatt beträgt 25 Prozent, danach kommen noch 10 Prozent auf den rabattierten Preis. Wie viel Prozent Rabatt sind es insgesamt?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Wie berechne ich die Standardabweichung von 4, 8, 6, 10 und 7? Bitte nicht nur Ergebnis, sondern Schritte."}
+{"set": "model-de", "skill": "reasoning.math", "text": "Ich brauche eine Formel für prozentualen Anteil von 1347 von 18250. Kannst du auflösen?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Zwei Pumpen füllen ein Becken. A braucht 6 Stunden, B braucht 9 Stunden. Wie lange brauchen sie zusammen? Bitte mit Bruchrechnung."}
+{"set": "model-de", "skill": "reasoning.math", "text": "Beweis oder Gegenbeispiel: Ist jede gerade Quadratzahl durch 4 teilbar?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Ich lege 3000 EUR für 7 Jahre mit 3,2 Prozent p.a. an. Wie hoch ist das Endkapital bei jährlicher Verzinsung?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Wenn ein Würfel zweimal geworfen wird, wie groß ist Wahrscheinlichkeit, dass die Augensumme 9 ist?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Wie viel Quadratmeter braucht man für ein Rechteck 12,4 m mal 8,7 m und für eine Treppe 1,1 m breit und 4,2 m lang?"}
+{"set": "model-de", "skill": "reasoning.math", "text": "Ich teile 175 EUR im Verhältnis 2 zu 3 zu 5. Bitte exakt und mit Rundung auf Cent."}
+{"set": "model-de", "skill": "general", "text": "Schreib mir bitte eine kurze höfliche Absage an die Einladung zum Geburtstag meiner Tante. Ich habe an dem Wochenende schon Urlaub, bitte nicht zu kalt formulieren."}
+{"set": "model-de", "skill": "general", "text": "Kannst du diesen Satz ins Englische übersetzen: Ich möchte im Hotel fragen, ob ich später ohne Aufpreis auschecken kann?"}
+{"set": "model-de", "skill": "general", "text": "Was sollte ich bei der Anmeldung an der Uni beachten, wenn ich zum ersten Mal im Ausland studiere?"}
+{"set": "model-de", "skill": "general", "text": "Ab wann muss ich als Arbeitnehmer den Betriebsrentenvertrag unterschreiben? Bitte einfach erklären, ich verstehe die Begriffe nicht."}
+{"set": "model-de", "skill": "general", "text": "Mein Kind hat seit drei Tagen 38,4 Grad Fieber und klagt über Bauchschmerzen. Bitte keine Panikmache, aber wann sollte ich zum Arzt?"}
+{"set": "model-de", "skill": "general", "text": "Ich brauche ein Rezept für einen schnellen Auflauf mit Kartoffeln und Lauch. Ich koche oft für fünf Personen und mag es nicht zu fettig."}
+{"set": "model-de", "skill": "general", "text": "Was ist der Unterschied zwischen AOK und Barmer in Deutschland? Bitte sachlich, ohne Versicherungsfachchinesisch."}
+{"set": "model-de", "skill": "general", "text": "Kannst du einen kurzen Text für einen Instagram Post schreiben über ein Wochenende in der Sächsischen Schweiz? Bitte locker, aber nicht peinlich."}
+{"set": "model-de", "skill": "general", "text": "Ich muss eine E-Mail an meinen Handwerker schreiben, dass der Termin am Dienstag den 07.05. nicht passt, weil ich einen Zahnarzttermin habe. Bitte kurz und verbindlich."}
+{"set": "model-de", "skill": "general", "text": "Wie kann ich mein WLAN daheim sicherer machen, ohne gleich alles zu resetten? Ich habe ein normales Router Interface mit IPv6 und Gastnetz."}
+{"set": "model-de", "skill": "general", "text": "Ist ein Kündigungsgrund wegen Krankheit wirksam, wenn der Arbeitnehmer sehr lange fehlte? Bitte keine Rechtsberatung, nur Überblick."}
+{"set": "model-de", "skill": "general", "text": "Ich plane eine Reise nach Rom vom 14. bis 19. Oktober und möchte die Sehenswürdigkeiten ohne Stress machen. Kannst du mir drei Vorschläge mit Puffer machen?"}
+{"set": "model-de", "skill": "general", "text": "Kannst du mir helfen eine Antwort auf eine unhöfliche Bewertung zu schreiben? Bitte sachlich bleiben und nicht nachtreten."}
+{"set": "model-de", "skill": "general", "text": "Was bedeutet das Wort Resilienz im Alltag? Erkläre es mit einem Beispiel aus dem Büro."}
+{"set": "model-de", "skill": "general", "text": "Mein Freund hat heute Geburtstag, aber ich bin sehr unpersönlich geworden. Kannst du einen kurzen warmen Glückwunschtext für WhatsApp formulieren?"}
+{"set": "model-en", "skill": "code", "text": "can u help fix this python loop it keeps returning None"}
+{"set": "model-en", "skill": "code", "text": "how do i write a css grid with 3 equal columns and 10px gap"}
+{"set": "model-en", "skill": "code", "text": "my kubernetes pod is crashloopbackoff, where should i start?"}
+{"set": "model-en", "skill": "code", "text": "rewrite this JS function to be async/await instead of promise chains"}
+{"set": "model-en", "skill": "code", "text": "review this SQL query and tell me why its slow"}
+{"set": "model-en", "skill": "code", "text": "help me write a regex to validate an email address, not too strict"}
+{"set": "model-en", "skill": "code", "text": "git pull failed saying unstaged changes even though i just committed?"}
+{"set": "model-en", "skill": "code", "text": "im new to Rust, can you explain why I keep fighting the borrow checker?"}
+{"set": "model-en", "skill": "code", "text": "set up a simple CI pipeline for node app on github actions"}
+{"set": "model-en", "skill": "code", "text": "my bash script exits after first command, why?"}
+{"set": "model-en", "skill": "code", "text": "translate this pseudocode into Java please"}
+{"set": "model-en", "skill": "code", "text": "how to configure nginx reverse proxy for a local flask app"}
+{"set": "model-en", "skill": "code", "text": "why am i getting 'module not found' with webpack alias paths?"}
+{"set": "model-en", "skill": "code", "text": "code review: please make this Django model cleaner"}
+{"set": "model-en", "skill": "code", "text": "fix this docker-compose env var issue, container doesn't read .env"}
+{"set": "model-en", "skill": "reasoning.math", "text": "If a shirt costs $18 after 20% off, what was teh original price?"}
+{"set": "model-en", "skill": "reasoning.math", "text": "what's 12% of 250"}
+{"set": "model-en", "skill": "reasoning.math", "text": "solve for x: 3x + 7 = 22"}
+{"set": "model-en", "skill": "reasoning.math", "text": "how many days from March 14 2024 to Dec 25 2024?"}
+{"set": "model-en", "skill": "reasoning.math", "text": "probability of drawing 2 aces in a row from standard deck without replacement"}
+{"set": "model-en", "skill": "reasoning.math", "text": "If 5 workers finish a job in 12 days, how long will 8 workers take?"}
+{"set": "model-en", "skill": "reasoning.math", "text": "calculate the area of a circle with diameter 9 cm"}
+{"set": "model-en", "skill": "reasoning.math", "text": "what's the compound interest on $10k at 4.5% APY for 7 years monthly compounding"}
+{"set": "model-en", "skill": "reasoning.math", "text": "find the derivative of sin(x)*x^2"}
+{"set": "model-en", "skill": "reasoning.math", "text": "prove sqrt(2) is irrational"}
+{"set": "model-en", "skill": "reasoning.math", "text": "If train leaves at 3:15 and travels 160 miles at 55 mph, what time does it arrive?"}
+{"set": "model-en", "skill": "reasoning.math", "text": "how much tip should I leave on a 62 dollar bill at 18%?"}
+{"set": "model-en", "skill": "reasoning.math", "text": "What are teh first five terms of sequence a_n=3n-2?"}
+{"set": "model-en", "skill": "reasoning.math", "text": "Convert 68 F to Celsius"}
+{"set": "model-en", "skill": "reasoning.math", "text": "If I have 37 apples and eat 8, then buy 12 more, how many?"}
+{"set": "model-en", "skill": "general", "text": "help me write a thank you email to my manager, not too cringe"}
+{"set": "model-en", "skill": "general", "text": "can you explain photosynthesis in simple terms"}
+{"set": "model-en", "skill": "general", "text": "I've had a fever of 39.4C since Tuesday and a dry cough, should I see a doctor?"}
+{"set": "model-en", "skill": "general", "text": "I signed a lease dated 15 Jan 2025; can I break it if landlord hasn't fixed plumbing for 30 days?"}
+{"set": "model-en", "skill": "general", "text": "best 10-day itinerary in Japan in early April?"}
+{"set": "model-en", "skill": "general", "text": "my laptop fan is loud after BIOS update, should I replace thermal paste?"}
+{"set": "model-en", "skill": "general", "text": "translate 'bonjour comment ca va' to English"}
+{"set": "model-en", "skill": "general", "text": "give me a short poem about rain on a tin roof"}
+{"set": "model-en", "skill": "general", "text": "how do I ask for a deadline extension professionally"}
+{"set": "model-en", "skill": "general", "text": "is it normal to feel tired after taking an antihistamine?"}
+{"set": "model-en", "skill": "general", "text": "summarize the causes of WWI in one paragraph"}
+{"set": "model-en", "skill": "general", "text": "what should I pack for a winter trip to Berlin in December?"}
+{"set": "model-en", "skill": "general", "text": "can you write a cover letter for a junior marketing job?"}
+{"set": "model-en", "skill": "general", "text": "my friend just had surgery, whats a thoughtful card message?"}
+{"set": "model-en", "skill": "general", "text": "is oat milk better than almond milk for coffee?"}

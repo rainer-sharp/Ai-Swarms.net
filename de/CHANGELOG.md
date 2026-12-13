@@ -8,10 +8,12 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ### Hinzugefügt
 
+- **Entwurf für ein Router-Modell:** Ein kleines eigenes Modell soll Anfragen einordnen, die die Regeln nicht erkennen; mit Messwerten von drei Modellen. ([Kooperation](../spec/de/cooperation.md) § 3.4)
 - **Beschreibung des öffentlichen Startknotens:** was `seed.ai-swarms.net` tut, was er sieht (weder Anfragen noch Antworten), was bei einem Ausfall passiert und wie man einen eigenen betreibt; aus der README verlinkt. ([Netzarten](../docs/de/networks.md#der-öffentliche-startknoten))
 
 ### Behoben
 
+- **Code und Mathe in englischen Anfragen erkennen:** Der Router kannte fast nur deutsche Stichwörter. „Write a program“ oder „what is the derivative“ galten deshalb als allgemeine Fragen und gingen nicht an das Code- oder Mathemodell. Daten wie `2026-12-13`, Uhrzeiten und Telefonnummern galten dagegen als Rechnung. Die Regeln decken jetzt beide Sprachen ab; von 45 englischen Beispielen, die nicht zum Anpassen dienten, ordnen sie 38 statt 20 richtig ein.
 - **`install.sh` startet auch Dienste aus der Vorlage neu:** Es erkannte nur systemd-Benutzerdienste, deren `ExecStart` das Programm mit vollem Pfad nennt, wie `swarmainet setup` es schreibt. Dienste aus der Vorlage in `deploy/linux`, die `%h/.local/bin/swarmainet` schreibt, liefen mit der alten Fassung weiter, und das Skript meldete „keine laufenden Dienste“.
 
 ## [0.19.1] – 2026-12-08
