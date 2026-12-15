@@ -49,6 +49,8 @@ type Agent struct {
 	Busy bool `json:"busy,omitempty"`
 	// Slots: zuletzt gemeldete freie Slots des Peers (nur entfernte Agenten).
 	Slots int `json:"slots,omitempty"`
+	// Embed: Identität eines Embedding-Modells (spec/retrieval.md § 1).
+	Embed *protocol.EmbedInfo `json:"embed,omitempty"`
 }
 
 func (a Agent) key() string { return a.PeerID + "/" + a.ID }
@@ -68,6 +70,8 @@ type Task struct {
 	Audio *protocol.Audio
 	// ImageGen: Bilderzeugung.
 	ImageGen *protocol.ImageRequest
+	// Embed: Texte in Vektoren verwandeln (embed.go).
+	Embed *protocol.EmbedRequest
 	// Job: asynchroner Auftrag mit Lease, zu dem der Teilauftrag gehört.
 	Job *protocol.JobRef
 	// OnDelta: nicht nil, wenn der Schritt gestreamt wird. Der Executor meldet
@@ -140,6 +144,8 @@ type Request struct {
 	// ImageGen: Bilderzeugung statt Chat. Läuft immer als single mit der
 	// Fähigkeit image.generate; reduced gilt dabei wie trusted.
 	ImageGen *protocol.ImageRequest
+	// Embed: Embedding-Teilauftrag (embed.go); nur über Orchestrator.Embed.
+	Embed *protocol.EmbedRequest
 	// PseudonymizeTerms: eigene Begriffe, die bei reduced für fremde Knoten
 	// immer ersetzt werden (tasks.pseudonymize_terms).
 	PseudonymizeTerms []string
@@ -191,7 +197,7 @@ const SkillImageGen = "image.generate"
 // (Transkription, Bilderzeugung). Solche Aufträge gehen nur an Agenten, die
 // genau diese Fähigkeit anbieten, und diese Agenten bekommen nichts anderes.
 func specialSkill(s string) bool {
-	return strings.HasPrefix(s, "audio.") || s == SkillImageGen
+	return strings.HasPrefix(s, "audio.") || s == SkillImageGen || s == SkillEmbed
 }
 
 type Step struct {
@@ -284,8 +290,14 @@ type Orchestrator struct {
 	// Suche.
 	Discover func(ctx context.Context, skill string)
 
+	// EmbedRef prüft, ob ein Embedding-Modell zum Bezug für seinen Namen
+	// passt, und legt beim ersten Mal den Bezug an (spec/retrieval.md § 1);
+	// nil: jeder Anbieter mit passendem Namen.
+	EmbedRef func(protocol.EmbedInfo) bool
+
 	load   loadTracker
 	router routerState
+	embeds embedBook
 }
 
 // loadTracker verteilt Teilaufträge auf gleich geeignete Agenten: wer gerade
@@ -898,7 +910,7 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 
 		tools, choice := toolsFor(a, r.req)
 		t := Task{TaskID: r.taskID, SubtaskID: newID(), Role: role, Skill: r.req.Skill, Limits: r.req.Limits, JSONSchema: schema,
-			Tools: tools, ToolChoice: choice, Audio: r.req.Audio, ImageGen: r.req.ImageGen, Job: r.req.Job}
+			Tools: tools, ToolChoice: choice, Audio: r.req.Audio, ImageGen: r.req.ImageGen, Embed: r.req.Embed, Job: r.req.Job}
 		// reduced: für fremde Agenten erst Minimierung und Pseudonymisierung
 		// (vor der Überschrift des Schritts, denn beides sind eigene Schritte).
 		// Sie bekommen den Teilauftrag aus dem gekürzten Gespräch.
@@ -968,7 +980,7 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 		if err == nil && res.Result.Status == protocol.StatusFailed {
 			err = fmt.Errorf("agent meldet fehler: %s", res.Result.Summary)
 		}
-		if err == nil && strings.TrimSpace(res.Result.Content) == "" && len(res.Result.ToolCalls) == 0 && len(res.Result.Images) == 0 {
+		if err == nil && strings.TrimSpace(res.Result.Content) == "" && len(res.Result.ToolCalls) == 0 && len(res.Result.Images) == 0 && len(res.Result.Vectors) == 0 {
 			err = errors.New("leere antwort")
 		}
 		if err == nil {

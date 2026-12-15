@@ -208,6 +208,25 @@ func (n *Node) handleTask(s network.Stream) {
 		reject("agent erzeugt nur bilder")
 		return
 	}
+	// Embeddings: nur an das genannte Modell und nur im vertrauten Kreis,
+	// denn es geht um ganze Dokumente (spec/retrieval.md § 3, § 4); ein
+	// Embedding-Modell bekommt umgekehrt nichts anderes.
+	embedOnly := slices.Contains(agent.Skills, orchestrator.SkillEmbed)
+	switch e := p.Embed; {
+	case e == nil && embedOnly:
+		reject("agent erzeugt nur embeddings")
+		return
+	case e == nil:
+	case p.Limits.PrivacyClass == protocol.PrivacyPublic || !trusted:
+		reject("embeddings nur im vertrauten kreis")
+		return
+	case !embedOnly || agent.Embed == nil || protocol.EmbedModelName(e.Model) != protocol.EmbedModelName(agent.Embed.Model):
+		reject("agent erzeugt keine embeddings dieses modells")
+		return
+	case len(e.Inputs) == 0 || len(e.Inputs) > protocol.MaxEmbedInputs || e.Bytes() > protocol.MaxEmbedBytes || e.Dimensions < 0:
+		reject("embedding-auftrag leer oder zu groß")
+		return
+	}
 	// Bilder: nur an Agenten, die Bilder verstehen; bei reduced nie von
 	// Fremden, weil sich ein Bild nicht pseudonymisieren lässt
 	// (spec/protocol-v0.1.md § 4.2).
@@ -286,9 +305,9 @@ func (n *Node) handleTask(s network.Stream) {
 
 	task := orchestrator.Task{TaskID: env.TaskID, SubtaskID: p.SubtaskID, Role: p.Role, Skill: p.Skill,
 		Messages: p.Messages, Limits: p.Limits, JSONSchema: p.JSONSchema, Tools: p.Tools, ToolChoice: p.ToolChoice, Audio: p.Audio,
-		ImageGen: p.ImageGen}
+		ImageGen: p.ImageGen, Embed: p.Embed}
 	var prog *progress
-	if p.Stream && p.Audio == nil && p.ImageGen == nil {
+	if p.Stream && p.Audio == nil && p.ImageGen == nil && p.Embed == nil {
 		prog = &progress{send: func(pp protocol.ProgressPayload) error {
 			return n.send(s, protocol.TaskProgress, env.TaskID, pp)
 		}, subtask: p.SubtaskID}
@@ -473,7 +492,7 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 	prop := protocol.ProposePayload{
 		SubtaskID: t.SubtaskID, Role: t.Role, Skill: t.Skill, AgentID: a.ID,
 		Messages: t.Messages, Limits: limits, JSONSchema: t.JSONSchema,
-		Tools: t.Tools, ToolChoice: t.ToolChoice, Audio: t.Audio, ImageGen: t.ImageGen, Stream: t.OnDelta != nil, Job: t.Job,
+		Tools: t.Tools, ToolChoice: t.ToolChoice, Audio: t.Audio, ImageGen: t.ImageGen, Embed: t.Embed, Stream: t.OnDelta != nil && t.Embed == nil, Job: t.Job,
 	}
 	if err := send(protocol.TaskPropose, prop); err != nil {
 		return protocol.Result{}, unavailable(ctx, err)

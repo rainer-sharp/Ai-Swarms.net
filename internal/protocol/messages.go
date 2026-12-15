@@ -71,6 +71,8 @@ type AgentInfo struct {
 	Strength int `json:"strength,omitempty"`
 	// Tools: Das Modell beherrscht Werkzeug-Aufrufe (OpenAI tools).
 	Tools bool `json:"tools,omitempty"`
+	// Embed: Identität eines Embedding-Modells (spec/retrieval.md § 1).
+	Embed *EmbedInfo `json:"embed,omitempty"`
 }
 
 type Availability struct {
@@ -181,6 +183,9 @@ type ProposePayload struct {
 	// ImageGen: Bilderzeugung statt Chat (Fähigkeit image.generate); das
 	// Ergebnis trägt die Bilder in ResultBody.Images.
 	ImageGen *ImageRequest `json:"image_gen,omitempty"`
+	// Embed: Texte in Vektoren verwandeln statt Chat (Fähigkeit
+	// retrieval.embed, spec/retrieval.md § 4); nie public.
+	Embed *EmbedRequest `json:"embed,omitempty"`
 	// Stream: Der Koordinator möchte Zwischenstände als TASK_PROGRESS mit
 	// delta/reasoning. Maßgeblich bleibt das Ergebnis (spec/protocol-v0.1.md § 4.2).
 	Stream bool `json:"stream,omitempty"`
@@ -283,6 +288,8 @@ type ResultBody struct {
 	ToolCalls []ToolCall `json:"tool_calls,omitempty"`
 	// Images: erzeugte Bilder (Teilauftrag mit image_gen).
 	Images []Image `json:"images,omitempty"`
+	// Vectors: je Eingabe ein Vektor (Teilauftrag mit embed), EncodeVector.
+	Vectors [][]byte `json:"vectors,omitempty"`
 }
 
 // ImageRequest: Auftrag zur Bilderzeugung, angelehnt an die OpenAI-API.

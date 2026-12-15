@@ -8,6 +8,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ### Hinzugefügt
 
+- **Embeddings über den Schwarm:** `POST /v1/embeddings` im OpenAI-Format, auch über den Fernzugriff. Ein Embedding-Modell auf einem Knoten bedient alle Knoten des Netzes, etwa für die Dokumentsuche in Open WebUI. Die Anwendung nennt das Modell; ein Fingerabdruck sorgt dafür, dass eine Anfrage nie an ein anderes Modell mit gleichem Namen geht, denn dessen Vektoren passten nicht zum vorhandenen Index. Große Stapel werden geteilt und nach freien Plätzen und Tempo der Anbieter verteilt; fällt ein Anbieter aus, übernehmen die anderen. Höchstens `trusted`. Mit Open WebUI getestet: dieselben Treffer wie bei direkter Anbindung, ein Stapel 5 bis 9 % langsamer als direkt. ([Retrieval](../spec/de/retrieval.md), [Nutzung](../docs/de/usage.md#embeddings))
+
+### Hinzugefügt
+
 - **Planer mit Kompetenzprofil:** Mit `cooperation.selection: bandit` gibt `decompose` nur Teile ab, die ein anderes Modell nachweislich besser kann oder die dem planenden Modell fehlen. Der Koordinator prüft den Plan am Kompetenzprofil: Er verwirft Zerlegungen ohne Nutzen und fasst die übrigen Teile zu einer Teilaufgabe zusammen. Der Planer selbst erfährt nichts aus dem Profil, ein fremder also auch nicht. `graph[]` in der Antwort nennt die Einschätzung in `fit`. ([Kooperation](../spec/de/cooperation.md) § 6.3)
 
 ### Geändert

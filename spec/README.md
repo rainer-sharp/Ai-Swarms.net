@@ -17,7 +17,7 @@ Versioned, language-independent specification of AI-Swarms.net. It is based on t
 | [benchmark-pool.md](benchmark-pool.md) | Phase 4 (draft): canary pool without a testing authority: generators that create a new task with a computed solution for every canary; no own measurement sets |
 | [sandbox.md](sandbox.md) | Phase 4 (draft): running untrusted code for code checks and canaries in a `bwrap` sandbox (WebAssembly postponed), a check that cannot be faked |
 | [remote-access.md](remote-access.md) | Phase 4 (draft): remote access to the OpenAI API of a hub from the local network, a key per client, one instance per network type, management stays on localhost |
-| [retrieval.md](retrieval.md) | Phase 4 (draft): embeddings through the swarm, always the same model with a fingerprint, at most `trusted`; reranking to follow |
+| [retrieval.md](retrieval.md) | Phase 4: embeddings through the swarm (implemented), always the same model with a fingerprint, at most `trusted`; reranking to follow |
 | [credit.md](credit.md) | Phase 4 (draft): mutual credit, accounts per peer from receipts, credit limits, unchoking for newcomers, rewards, clearing among trusting peers |
 
 The specification exists in English and German ([`de/`](de/README.md)); both versions have the same section numbers. The normative keywords are MUST, SHOULD and MAY (German: MUSS, SOLL, KANN).

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -96,6 +97,17 @@ func fakeBackend(t *testing.T, model string, calls *atomic.Int32) *httptest.Serv
 				"choices": []map[string]any{{"message": map[string]string{"role": "assistant", "content": out}}},
 				"usage":   map[string]int{"prompt_tokens": 10, "completion_tokens": 5},
 			})
+		case "/v1/embeddings":
+			calls.Add(1)
+			var req struct {
+				Input []string `json:"input"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			var data []map[string]any
+			for i, text := range req.Input {
+				data = append(data, map[string]any{"index": i, "embedding": fakeVector(model, text)})
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": data, "usage": map[string]int{"prompt_tokens": len(req.Input)}})
 		case "/v1/audio/transcriptions":
 			calls.Add(1)
 			f, _, err := r.FormFile("file")
@@ -512,4 +524,19 @@ func TestStopSurvivesNodeRestart(t *testing.T) {
 	if st := b.Status(); st.REM.Stopped || st.REM.SlotsNow == 0 || slices.ContainsFunc(st.Hints, func(h string) bool { return strings.Contains(h, "Sofort-Stopp") }) {
 		t.Fatalf("nach resume: %+v %q", st.REM, st.Hints)
 	}
+}
+
+// fakeVector: 16 Werte; die ersten 15 hängen nur vom Modell ab, der letzte
+// ist die Länge des Textes (Reihenfolge prüfbar).
+func fakeVector(model, text string) []float32 {
+	seed := 0.0
+	for _, c := range model {
+		seed += float64(c)
+	}
+	v := make([]float32, 16)
+	for i := range 15 {
+		v[i] = float32(math.Sin(seed + float64(i)*1.7))
+	}
+	v[15] = float32(len(text))
+	return v
 }

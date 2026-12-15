@@ -67,6 +67,11 @@ backends:
         context: 131072
         strength: 4
         offer: false
+      # - name: nomic-embed-text      # Embedding-Modell für /v1/embeddings, nur mit dieser Fähigkeit
+      #   family: nomic-bert
+      #   skills: [retrieval.embed]
+      #   context: 2048
+      #   offer: true
 
 resources:
   prioritize_own_use: true

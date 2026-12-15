@@ -8,10 +8,12 @@ package node
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/url"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/backend"
@@ -34,6 +36,7 @@ type localAgent struct {
 
 // Local führt Teilaufträge auf den eigenen Backends aus.
 type Local struct {
+	mu     sync.RWMutex // info.Embed wird nach dem Start gesetzt
 	agents map[string]*localAgent
 	order  []string
 	rem    *rem.Manager
@@ -130,10 +133,12 @@ func guessFamily(model string) string {
 // Agents liefert alle lokalen Agenten (für eigene Aufträge).
 func (l *Local) Agents() []orchestrator.Agent {
 	out := make([]orchestrator.Agent, 0, len(l.order))
+	l.mu.RLock()
+	defer l.mu.RUnlock()
 	for _, id := range l.order {
 		a := l.agents[id]
 		out = append(out, orchestrator.Agent{ID: id, Local: true, Trusted: true, Family: a.info.ModelFamily, Skills: a.info.Skills, ContextMax: a.info.ContextMax, Strength: a.info.Strength, Tools: a.info.Tools,
-			Vision: slices.Contains(a.info.Modalities, "image")})
+			Vision: slices.Contains(a.info.Modalities, "image"), Embed: a.info.Embed})
 	}
 	return out
 }
@@ -141,8 +146,10 @@ func (l *Local) Agents() []orchestrator.Agent {
 // Offer liefert nur die zur Bereitstellung freigegebenen Agenten.
 func (l *Local) Offer() []protocol.AgentInfo {
 	var out []protocol.AgentInfo
+	l.mu.RLock()
+	defer l.mu.RUnlock()
 	for _, id := range l.order {
-		if a := l.agents[id]; a.offer {
+		if a := l.agents[id]; a.offer && (a.info.Embed != nil || !embedModel(a.info)) {
 			out = append(out, a.info)
 		}
 	}
@@ -208,6 +215,9 @@ func (l *Local) RunLocal(ctx context.Context, id string, t orchestrator.Task) (p
 		return protocol.Result{}, fmt.Errorf("agent %q unbekannt", id)
 	}
 	start := time.Now()
+	if t.Embed != nil {
+		return l.runEmbed(ctx, id, a, t, start)
+	}
 	if t.ImageGen != nil {
 		imgs, err := a.client.GenerateImages(ctx, a.model, *t.ImageGen)
 		if err != nil {
@@ -287,4 +297,64 @@ func (l *Local) Probe(ctx context.Context) map[string]error {
 // listet die mit Tag.
 func sameModel(listed, configured string) bool {
 	return listed == configured || (!strings.Contains(configured, ":") && listed == configured+":latest")
+}
+
+// embedModel: Der Agent ist ein Embedding-Modell (spec/retrieval.md). Er
+// wird erst angeboten, wenn sein Fingerabdruck feststeht.
+func embedModel(info protocol.AgentInfo) bool {
+	return slices.Contains(info.Skills, orchestrator.SkillEmbed)
+}
+
+func (l *Local) runEmbed(ctx context.Context, id string, a *localAgent, t orchestrator.Task, start time.Time) (protocol.Result, error) {
+	l.mu.RLock()
+	info := a.info.Embed
+	l.mu.RUnlock()
+	switch {
+	case !embedModel(a.info):
+		return protocol.Result{}, fmt.Errorf("agent %s erzeugt keine embeddings", id)
+	case info == nil:
+		return protocol.Result{}, fmt.Errorf("agent %s: fingerabdruck noch nicht bestimmt", id)
+	case protocol.EmbedModelName(t.Embed.Model) != info.Model:
+		return protocol.Result{}, fmt.Errorf("agent %s ist %s, nicht %s", id, info.Model, t.Embed.Model)
+	}
+	vecs, tokens, err := a.client.Embed(ctx, a.model, t.Embed.Inputs, t.Embed.Dimensions)
+	if err != nil {
+		return protocol.Result{}, err
+	}
+	out := make([][]byte, len(vecs))
+	for i, v := range vecs {
+		out[i] = protocol.EncodeVector(v)
+	}
+	return protocol.Result{
+		TaskID: t.TaskID, SubtaskID: t.SubtaskID, AgentID: id, ModelFamily: a.info.ModelFamily, Role: t.Role,
+		Result: protocol.ResultBody{Status: protocol.StatusOK, Vectors: out, Content: fmt.Sprintf("%d vektoren", len(vecs))},
+		Usage:  protocol.Usage{PromptTokens: tokens, DurationMs: time.Since(start).Milliseconds()},
+	}, nil
+}
+
+// ProbeEmbed bestimmt den Fingerabdruck der Embedding-Modelle, die noch
+// keinen haben: den Vektor eines festen Testtextes (spec/retrieval.md § 1).
+// Zurück kommen die Agenten, bei denen es nicht gelang.
+func (l *Local) ProbeEmbed(ctx context.Context) map[string]error {
+	out := map[string]error{}
+	for _, id := range l.order {
+		a := l.agents[id]
+		l.mu.RLock()
+		done := a.info.Embed != nil
+		l.mu.RUnlock()
+		if done || !embedModel(a.info) {
+			continue
+		}
+		vecs, _, err := a.client.Embed(ctx, a.model, []string{protocol.EmbedProbeText}, 0)
+		if err != nil {
+			out[id] = err
+			continue
+		}
+		info := protocol.NewEmbedInfo(a.model, vecs[0])
+		l.mu.Lock()
+		a.info.Embed = &info
+		l.mu.Unlock()
+		slog.Info("embedding-modell bereit", "agent", id, "modell", info.Model, "länge", info.Dims)
+	}
+	return out
 }

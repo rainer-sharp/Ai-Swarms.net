@@ -8,6 +8,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ### Added
 
+- **Embeddings through the swarm:** `POST /v1/embeddings` in the OpenAI format, also through remote access. An embedding model on one node serves all nodes of your network, e.g. for document search in Open WebUI. The application names the model; a fingerprint ensures that a request never goes to another model with the same name, because its vectors would not fit the existing index. Large batches are split and distributed by free slots and speed of the providers; if a provider fails, the others take over. At most `trusted`. Tested with Open WebUI: same hits as with a direct connection, 5 to 9 % slower than directly for a batch. ([retrieval](spec/retrieval.md), [usage](docs/usage.md#embeddings))
+
+### Added
+
 - **Planner with competence profile:** with `cooperation.selection: bandit`, `decompose` hands over only parts that another model is proven to do better or that the planning model cannot do itself. The coordinator checks the plan against the competence profile: it drops decompositions that gain nothing and combines the remaining parts into one subtask. The planner itself learns nothing from the profile, so neither does a foreign one. `graph[]` in the answer names the assessment in `fit`. ([cooperation](spec/cooperation.md) § 6.3)
 
 ### Changed

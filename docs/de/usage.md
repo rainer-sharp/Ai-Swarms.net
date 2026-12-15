@@ -195,6 +195,31 @@ Ein Transkriptionsmodell wird wie jedes andere eingetragen, nur mit eigener Fäh
   offer: true
 ```
 
+## Embeddings
+
+`POST /v1/embeddings` nimmt eine Anfrage im Format der OpenAI-Embeddings-API an (`input` als Zeichenkette oder Liste von Zeichenketten, `model`, optional `encoding_format` `float` oder `base64` und `dimensions`) und lässt die Texte von einem Modell mit der Fähigkeit `retrieval.embed` in Vektoren verwandeln, etwa auf einem anderen Knoten des eigenen Netzes. Anders als bei Chat, Transkription und Bilderzeugung **entscheidet das Feld `model`**: Vektoren verschiedener Modelle passen nicht zueinander, deshalb wählt oder wechselt der Schwarm das Modell nie selbst. Die angebotenen Namen stehen in der Weboberfläche unter *Embedding-Modelle* und in `GET /api/status` (`embedding_models`); `GET /v1/models` nennt sie nicht, damit Chat-Clients sie nicht als Chat-Modelle anbieten. Dokumente gehen nur an eigene oder vertraute Geräte (`public` ergibt 400, `reduced` gilt wie `trusted`).
+
+```sh
+curl -s http://127.0.0.1:7711/v1/embeddings -H 'Content-Type: application/json' \
+  -d '{"model":"nomic-embed-text","input":["erstes Textstück","zweites Textstück"]}'
+```
+
+Damit es wirklich dasselbe Modell ist, berechnet jeder anbietende Knoten beim Start den Vektor eines festen Testtextes und nennt dessen Länge und erste Werte. Der Knoten merkt sich diesen Fingerabdruck je Name beim ersten Mal (`embed-models.json` im Datenverzeichnis) und verwendet nie ein Modell mit gleichem Namen und anderem Fingerabdruck; das Protokoll sagt es einmal. Dasselbe Modell auf einem anderen Server oder Rechner besteht die Prüfung. Nach einem bewussten Wechsel des Modells die Datei löschen und den Index in der Anwendung neu bauen.
+
+Große Anfragen werden in Teile mit höchstens 256 Texten und 1 MiB Text zerlegt. Der Knoten schickt jeden Teil an den Anbieter desselben Modells, der ihn voraussichtlich am frühesten fertig hat, höchstens so viele Teile gleichzeitig, wie der Anbieter freie Plätze hat, und führt darüber Buch über alle Anfragen hinweg. Fällt ein Anbieter aus, gehen seine Teile an die anderen; bleibt keiner übrig, scheitert die ganze Anfrage, denn ein Index mit Lücken ist schlechter als ein klarer Fehler. Ist nichts mehr zu starten und braucht ein Teil viel länger als die anderen, rechnet ihn ein freier Anbieter ein zweites Mal, und das erste Ergebnis gilt. Ein Text, der deutlich länger ist als der Kontext des Modells, ergibt 400; Dokumente zu zerlegen ist Aufgabe der Anwendung.
+
+In Open WebUI: *Admin-Einstellungen → Dokumente*, Embedding-Modell-Engine *OpenAI*, URL `http://127.0.0.1:7711/v1` (oder die [Fernadresse](#fernzugriff-aus-dem-lokalen-netz) mit Client-Schlüssel), beliebiger Schlüssel und als Embedding-Modell der Name aus der Weboberfläche, etwa `nomic-embed-text`. Wer das Modell wechselt, muss den Index in Open WebUI neu aufbauen.
+
+Ein Embedding-Modell wird nur mit dieser Fähigkeit eingetragen, damit es nie Chat-Anfragen bekommt:
+
+```yaml
+- name: nomic-embed-text
+  family: nomic-bert
+  skills: [retrieval.embed]
+  context: 2048
+  offer: true
+```
+
 ## Bilderzeugung
 
 `POST /v1/images/generations` nimmt eine Anfrage im Format der OpenAI-Bild-API an (`prompt`, optional `n` bis 4, `size` wie `1024x1024`, `response_format` `b64_json` oder `url`) und lässt die Bilder von einem Modell mit der Fähigkeit `image.generate` erzeugen, etwa Z-Image oder Stable Diffusion hinter llama-swap oder LocalAI auf einem anderen Knoten des eigenen Netzes. Der Knoten mit dem Modell ruft `/images/generations` seines Backends auf. Das Feld `model` wird ignoriert; der Schwarm wählt das Modell. Mit `url` kommen die Bilder als data-URLs. Eine Anfrage mit `reduced` bleibt bei eigenen und vertrauten Geräten, weil eine pseudonymisierte Beschreibung ein Bild mit Platzhaltern ergäbe.
