@@ -113,7 +113,19 @@ The node therefore offers **`POST /v1/rerank`** in this format:
 - A request with up to 64 documents goes undivided to **one** provider: Open WebUI usually sends far fewer, and splitting costs more time than it saves. Larger requests are split into parts of at most 64 documents and 1 MiB of text; every part carries the query. This works because a cross-encoder scores every pair on its own: the score of a document does not depend on the others.
 - The provider is chosen by the same book as for embeddings (§ 2): free slots and seconds per document across all requests; own agents first. If a provider fails, it counts as failed for this request and its part goes to another provider of the same model. There is no second copy of slow parts: requests are short, and a second copy would double the load of every question.
 - The node merges the scores, sorts them and cuts off at `top_n`. Providers always return all scores of their part; the documents are not sent back.
-- **Too long:** the query and a document together must fit into the context of the model, estimated at four characters per token. Clearly longer ones are refused with 400 and are not cut off silently, because a cut-off document gets a wrong score. llama.cpp in addition needs `--ubatch-size` at least as large as the longest pair.
+- **Too long:** the query and a document together must fit into the context of the model, estimated at four characters per token. Clearly longer ones are refused with 400 and are not cut off silently, because a cut-off document gets a wrong score. llama.cpp does not cut off either: beyond its context it answers 400 itself (`exceed_context_size_error`).
+
+Measured on 15 Dec 2026 with Qwen3-Reranker-0.6B (Q8_0) in llama.cpp on a GPU server, called directly over the LAN:
+
+| Question | Result |
+|---|---|
+| Scale of the scores | 0 to 1 (e.g. 0.9998 for the answer, 0.00002 for an unrelated text) |
+| Same request twice | identical scores |
+| Score independent of the other documents | 20 documents at once, in two halves and in reverse order: identical scores, so splitting is safe |
+| Latency, documents of 1,000 characters | 5 documents 0.09 s, 20 documents 0.35 s (about 17 ms each), 60 documents 0.80 s |
+| Several requests at the same time (`parallel = 1`) | the server queues them: 4 requests of 20 documents finish after 0.35 to 1.35 s; none is refused |
+| Pair longer than the context | 400 from the server with the number of tokens; nothing is cut off. A pair of 20,000 characters had 5,274 tokens (3.8 characters per token) |
+| `top_n`, documents as objects | supported; `return_documents` is ignored, so the node adds the texts itself |
 
 ### 8.4 Privacy and protocol
 
@@ -132,7 +144,7 @@ The node therefore offers **`POST /v1/rerank`** in this format:
 
 - `POST /v1/rerank` on the gateway and, with a client key, at the remote address; `/rerank` without `/v1` is not offered, because remote access only allows `/v1`.
 - Not listed in `GET /v1/models`; status (`rerank_models`) and web interface show name and providers, as for embeddings.
-- In the node configuration, a reranking model is a model of a backend whose server offers `<url>/rerank` next to the OpenAI API (`url` ending in `/v1`), with `skills: [retrieval.rerank]` and its `context`. llama.cpp needs `--reranking` (in a router preset `reranking = true`) and a model converted as a reranker, e.g. `ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF`. If the probe at start fails, the agent is not offered and the node tries again every minute, as for embeddings.
+- In the node configuration, a reranking model is a model of a backend whose server offers `<url>/rerank` next to the OpenAI API (`url` ending in `/v1`), with `skills: [retrieval.rerank]` and its `context`. llama.cpp needs `--reranking` (in a router preset `reranking = true`, and no speculative decoding: `spec-type = none` if the common section sets one) and a model converted as a reranker, e.g. `ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF`. If the probe at start fails, the agent is not offered and the node tries again every minute, as for embeddings.
 - In Open WebUI: *Admin Settings → Documents*, reranking engine *External*, URL `http://127.0.0.1:7711/v1/rerank` (or the remote address), any key or the client key, as model the name from the web interface.
 
 ### 8.6 Acceptance

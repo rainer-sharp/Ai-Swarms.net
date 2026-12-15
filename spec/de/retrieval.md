@@ -113,7 +113,19 @@ Der Knoten bietet deshalb **`POST /v1/rerank`** in diesem Format an:
 - Eine Anfrage mit bis zu 64 Dokumenten geht ungeteilt an **einen** Anbieter: Open WebUI schickt meist weit weniger, und Teilen kostet mehr Zeit, als es spart. Größere Anfragen werden in Teile von höchstens 64 Dokumenten und 1 MiB Text geteilt; jeder Teil trägt die Frage mit. Das geht, weil ein Cross-Encoder jedes Paar für sich bewertet: Der Wert eines Dokuments hängt nicht von den anderen ab.
 - Der Anbieter wird über dasselbe Buch gewählt wie bei Embeddings (§ 2): freie Plätze und Sekunden je Dokument über alle Anfragen; eigene Agenten zuerst. Fällt ein Anbieter aus, gilt er für diese Anfrage als ausgefallen, und sein Teil geht an einen anderen Anbieter desselben Modells. Eine zweite Kopie langsamer Teile gibt es nicht: Anfragen sind kurz, und eine zweite Kopie würde die Last jeder Frage verdoppeln.
 - Der Knoten führt die Werte zusammen, sortiert sie und schneidet bei `top_n` ab. Anbieter geben immer alle Werte ihres Teils zurück; die Dokumente werden nicht zurückgeschickt.
-- **Zu lang:** Frage und ein Dokument zusammen müssen in den Kontext des Modells passen, geschätzt mit vier Zeichen je Token. Deutlich längere werden mit 400 abgewiesen und nicht stillschweigend abgeschnitten, weil ein abgeschnittenes Dokument einen falschen Wert bekommt. llama.cpp braucht zusätzlich eine `--ubatch-size` mindestens so groß wie das längste Paar.
+- **Zu lang:** Frage und ein Dokument zusammen müssen in den Kontext des Modells passen, geschätzt mit vier Zeichen je Token. Deutlich längere werden mit 400 abgewiesen und nicht stillschweigend abgeschnitten, weil ein abgeschnittenes Dokument einen falschen Wert bekommt. Auch llama.cpp schneidet nicht ab: Jenseits seines Kontexts antwortet es selbst mit 400 (`exceed_context_size_error`).
+
+Gemessen am 15.12.2026 mit Qwen3-Reranker-0.6B (Q8_0) in llama.cpp auf einem GPU-Server, direkt über das LAN aufgerufen:
+
+| Frage | Ergebnis |
+|---|---|
+| Skala der Werte | 0 bis 1 (etwa 0,9998 für die Antwort, 0,00002 für einen fremden Text) |
+| Dieselbe Anfrage zweimal | identische Werte |
+| Wert unabhängig von den anderen Dokumenten | 20 Dokumente auf einmal, in zwei Hälften und in umgekehrter Reihenfolge: identische Werte, Teilen ist also sicher |
+| Latenz, Dokumente zu 1.000 Zeichen | 5 Dokumente 0,09 s, 20 Dokumente 0,35 s (etwa 17 ms je Dokument), 60 Dokumente 0,80 s |
+| Mehrere Anfragen gleichzeitig (`parallel = 1`) | der Server reiht sie ein: 4 Anfragen mit 20 Dokumenten sind nach 0,35 bis 1,35 s fertig; keine wird abgewiesen |
+| Paar länger als der Kontext | 400 vom Server mit der Zahl der Token; nichts wird abgeschnitten. Ein Paar mit 20.000 Zeichen hatte 5.274 Token (3,8 Zeichen je Token) |
+| `top_n`, Dokumente als Objekte | unterstützt; `return_documents` wird ignoriert, der Knoten ergänzt die Texte deshalb selbst |
 
 ### 8.4 Freigabe und Protokoll
 
@@ -132,7 +144,7 @@ Der Knoten bietet deshalb **`POST /v1/rerank`** in diesem Format an:
 
 - `POST /v1/rerank` am Gateway und mit Client-Schlüssel an der Fernadresse; `/rerank` ohne `/v1` wird nicht angeboten, weil der Fernzugriff nur `/v1` erlaubt.
 - Nicht in `GET /v1/models`; Status (`rerank_models`) und Weboberfläche zeigen Name und Anbieter, wie bei Embeddings.
-- In der Knotenkonfiguration ist ein Reranking-Modell ein Modell eines Backends, dessen Server neben der OpenAI-API `<url>/rerank` anbietet (`url` endet auf `/v1`), mit `skills: [retrieval.rerank]` und seinem `context`. llama.cpp braucht `--reranking` (in einem Router-Preset `reranking = true`) und ein als Reranker umgewandeltes Modell, etwa `ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF`. Scheitert die Probe beim Start, wird der Agent nicht angeboten, und der Knoten versucht es jede Minute neu, wie bei Embeddings.
+- In der Knotenkonfiguration ist ein Reranking-Modell ein Modell eines Backends, dessen Server neben der OpenAI-API `<url>/rerank` anbietet (`url` endet auf `/v1`), mit `skills: [retrieval.rerank]` und seinem `context`. llama.cpp braucht `--reranking` (in einem Router-Preset `reranking = true`, und kein spekulatives Dekodieren: `spec-type = none`, wenn der gemeinsame Abschnitt eines setzt) und ein als Reranker umgewandeltes Modell, etwa `ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF`. Scheitert die Probe beim Start, wird der Agent nicht angeboten, und der Knoten versucht es jede Minute neu, wie bei Embeddings.
 - In Open WebUI: *Admin-Einstellungen → Dokumente*, Reranking-Engine *External*, URL `http://127.0.0.1:7711/v1/rerank` (oder die Fernadresse), ein beliebiger Schlüssel oder der Client-Schlüssel, als Modell der Name aus der Weboberfläche.
 
 ### 8.6 Abnahme
