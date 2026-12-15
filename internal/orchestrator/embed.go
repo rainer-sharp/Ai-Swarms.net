@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
@@ -52,17 +51,18 @@ type EmbedAnswer struct {
 	Steps        []Step      `json:"steps"`
 }
 
-// embedPrivacy: höchstens trusted (§ 3). reduced gilt wie trusted, denn ein
-// pseudonymisierter Text ergäbe einen anderen Vektor.
-func embedPrivacy(p protocol.PrivacyClass) (protocol.PrivacyClass, error) {
+// retrievalPrivacy: höchstens trusted (§ 3, § 8.4). reduced gilt wie
+// trusted, denn ein pseudonymisierter Text ergäbe einen anderen Vektor oder
+// Wert. what nennt die Art („embeddings“), inputErr den Fehler für 400.
+func retrievalPrivacy(p protocol.PrivacyClass, what string, inputErr error) (protocol.PrivacyClass, error) {
 	switch p {
 	case "", protocol.PrivacyReduced:
 		return protocol.PrivacyTrusted, nil
 	case protocol.PrivacyPublic:
-		return "", privacyError{"dokumente gehen nicht an fremde knoten (freigabeklasse public); embeddings höchstens trusted"}
+		return "", privacyError{"dokumente gehen nicht an fremde knoten (freigabeklasse public); " + what + " höchstens trusted"}
 	}
 	if !p.Valid() {
-		return "", fmt.Errorf("%w: privacy_class %q unbekannt", ErrEmbedInput, p)
+		return "", fmt.Errorf("%w: privacy_class %q unbekannt", inputErr, p)
 	}
 	return p, nil
 }
@@ -118,7 +118,7 @@ func (o *Orchestrator) Embed(ctx context.Context, req EmbedRequest) (*EmbedAnswe
 			return nil, fmt.Errorf("%w: text %d größer als %d bytes", ErrEmbedInput, i, protocol.MaxEmbedBytes)
 		}
 	}
-	privacy, err := embedPrivacy(req.Privacy)
+	privacy, err := retrievalPrivacy(req.Privacy, "embeddings", ErrEmbedInput)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +169,18 @@ func (o *Orchestrator) Embed(ctx context.Context, req EmbedRequest) (*EmbedAnswe
 		cctx, cancel = context.WithDeadline(cctx, req.Deadline)
 		defer cancel()
 	}
-	steps, first := o.embedDispatch(cctx, ans, privacy, req, parts, cands, want)
+	sizes := make([]int, len(parts))
+	for i, p := range parts {
+		sizes[i] = p[1] - p[0]
+	}
+	steps, first := o.dispatchParts(cctx, &o.embeds, cands, sizes, true,
+		func(ctx context.Context, i int, a Agent) (func(), []Step, error) {
+			vecs, tokens, st, err := o.embedPart(ctx, ans.TaskID, privacy, req, parts[i], []Agent{a}, want)
+			return func() {
+				copy(ans.Vectors[parts[i][0]:parts[i][1]], vecs)
+				ans.PromptTokens += tokens
+			}, st, err
+		})
 	for _, st := range steps {
 		ans.Steps = append(ans.Steps, st...)
 	}
@@ -178,7 +189,7 @@ func (o *Orchestrator) Embed(ctx context.Context, req EmbedRequest) (*EmbedAnswe
 
 func (o *Orchestrator) embedPart(ctx context.Context, taskID string, privacy protocol.PrivacyClass, req EmbedRequest, p [2]int, cands []Agent, want int) ([][]float32, int, []Step, error) {
 	inputs := req.Inputs[p[0]:p[1]]
-	r := &run{o: o, taskID: taskID, budget: &budget{}, req: Request{Privacy: privacy, Skill: SkillEmbed,
+	r := &run{o: o, taskID: taskID, budget: &budget{}, part: true, req: Request{Privacy: privacy, Skill: SkillEmbed,
 		Embed:  &protocol.EmbedRequest{Model: cands[0].Embed.Model, Inputs: inputs, Dimensions: req.Dimensions},
 		Limits: protocol.Limits{PrivacyClass: privacy, Deadline: req.Deadline}}}
 	r.ans = &Answer{TaskID: taskID, Skill: SkillEmbed, Pattern: PatternSingle}
@@ -221,246 +232,6 @@ func embedChunks(inputs []string, dims int) [][2]int {
 		size += len(s)
 	}
 	return append(out, [2]int{start, len(inputs)})
-}
-
-// embedWorkers: gleichzeitige Teilaufträge an einen Anbieter: seine freien
-// Plätze, mindestens einer, höchstens vier; eigene Modelle zwei.
-// Verteilung der Teile (spec/retrieval.md § 2). Der Knoten führt über alle
-// Anfragen hinweg Buch, wie viele Teile bei jedem Anbieter laufen und wie
-// schnell er ist, und schickt jeden Teil dorthin, wo er voraussichtlich am
-// schnellsten fertig wird. Mehr Teile, als ein Anbieter Plätze hat, schickt
-// er ihm nicht: Abgewiesene Teile warteten mit wachsenden Pausen. Scheitert
-// ein Anbieter, gilt er für diese Anfrage als ausgefallen, und sein Teil geht
-// an einen anderen. Ist nichts mehr offen und läuft ein Teil doppelt so lange
-// wie fertige im Mittel, rechnet ein anderer freier Anbieter ihn ein zweites
-// Mal; das erste Ergebnis gilt.
-
-type embedProvider struct {
-	inflight int
-	perText  float64 // gleitender Mittelwert, Sekunden je Text; 0: unbekannt
-}
-
-type embedBook struct {
-	mu    sync.Mutex
-	prov  map[string]*embedProvider
-	freed chan struct{} // wird bei jeder Freigabe geschlossen und ersetzt
-}
-
-func (b *embedBook) get(key string) *embedProvider {
-	if b.prov == nil {
-		b.prov = map[string]*embedProvider{}
-	}
-	p := b.prov[key]
-	if p == nil {
-		p = &embedProvider{}
-		b.prov[key] = p
-	}
-	return p
-}
-
-// waitFree liefert einen Kanal, der bei der nächsten Freigabe schließt.
-func (b *embedBook) waitFree() <-chan struct{} {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.freed == nil {
-		b.freed = make(chan struct{})
-	}
-	return b.freed
-}
-
-// pick belegt einen Platz beim Anbieter, bei dem ein weiterer Teil
-// voraussichtlich am frühesten fertig ist; false: keiner frei.
-func (b *embedBook) pick(cands []Agent, skip func(Agent) bool) (Agent, bool) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	known := 0.0 // für unbekannte Anbieter: der schnellste bekannte, damit sie drankommen
-	for _, a := range cands {
-		if t := b.get(a.key()).perText; t > 0 && (known == 0 || t < known) {
-			known = t
-		}
-	}
-	// Auch belegte Anbieter zählen mit: Ist der schnellste belegt, aber
-	// trotzdem früher fertig als ein freier langsamer, wird gewartet.
-	best, score := -1, 0.0
-	for i, a := range cands {
-		if skip(a) {
-			continue
-		}
-		p := b.get(a.key())
-		t := p.perText
-		if t == 0 {
-			t = known
-		}
-		queue := float64(p.inflight/embedWorkers(a) + 1)
-		if sc := queue * t; best < 0 || sc < score || sc == score && b.get(cands[best].key()).inflight >= embedWorkers(cands[best]) {
-			best, score = i, sc
-		}
-	}
-	if best < 0 || b.get(cands[best].key()).inflight >= embedWorkers(cands[best]) {
-		return Agent{}, false
-	}
-	b.get(cands[best].key()).inflight++
-	return cands[best], true
-}
-
-// release gibt den Platz frei und lernt das Tempo aus einem gelungenen Teil.
-func (b *embedBook) release(a Agent, texts int, took time.Duration, ok bool) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	p := b.get(a.key())
-	p.inflight--
-	if ok && texts > 0 {
-		t := took.Seconds() / float64(texts)
-		if p.perText == 0 {
-			p.perText = t
-		} else {
-			p.perText = 0.7*p.perText + 0.3*t
-		}
-	}
-	if b.freed != nil {
-		close(b.freed)
-		b.freed = nil
-	}
-}
-
-type embedResult struct {
-	i      int
-	agent  Agent
-	vecs   [][]float32
-	tokens int
-	steps  []Step
-	err    error
-}
-
-func (o *Orchestrator) embedDispatch(ctx context.Context, ans *EmbedAnswer, privacy protocol.PrivacyClass, req EmbedRequest,
-	parts [][2]int, cands []Agent, want int) ([][]Step, error) {
-	n := len(parts)
-	pending := make([]int, n)
-	for i := range pending {
-		pending[i] = i
-	}
-	running := make([]int, n)
-	owner := make([]string, n)
-	started := make([]time.Time, n)
-	done := make([]bool, n)
-	steps := make([][]Step, n)
-	pctx := make([]context.Context, n)
-	pcancel := make([]context.CancelFunc, n)
-	for i := range n {
-		pctx[i], pcancel[i] = context.WithCancel(ctx)
-	}
-	defer func() {
-		for _, c := range pcancel {
-			c()
-		}
-	}()
-	dead := map[string]bool{}
-	var took []time.Duration
-	results := make(chan embedResult)
-	quit := make(chan struct{}) // nach dem Ende meldet sich niemand mehr
-	defer close(quit)
-	active, finished := 0, 0
-	var lastErr error
-
-	launch := func(i int, a Agent) {
-		running[i]++
-		active++
-		owner[i], started[i] = a.key(), time.Now()
-		go func() {
-			start := time.Now()
-			vecs, tokens, st, err := o.embedPart(pctx[i], ans.TaskID, privacy, req, parts[i], []Agent{a}, want)
-			o.embeds.release(a, parts[i][1]-parts[i][0], time.Since(start), err == nil)
-			select {
-			case results <- embedResult{i: i, agent: a, vecs: vecs, tokens: tokens, steps: st, err: err}:
-			case <-quit:
-			}
-		}()
-	}
-	slow := func(i int) bool {
-		if len(took) == 0 {
-			return false
-		}
-		t := slices.Clone(took)
-		slices.Sort(t)
-		return time.Since(started[i]) > 2*t[len(t)/2]
-	}
-	for finished < n {
-		if ctx.Err() != nil && active == 0 {
-			return steps, ctx.Err()
-		}
-		free := o.embeds.waitFree()
-		for len(pending) > 0 && ctx.Err() == nil {
-			a, ok := o.embeds.pick(cands, func(a Agent) bool { return dead[a.key()] })
-			if !ok {
-				break
-			}
-			launch(pending[0], a)
-			pending = pending[1:]
-		}
-		if len(pending) == 0 && ctx.Err() == nil {
-			for i := range n {
-				if done[i] || running[i] != 1 || !slow(i) {
-					continue
-				}
-				own := owner[i]
-				if a, ok := o.embeds.pick(cands, func(a Agent) bool { return dead[a.key()] || a.key() == own }); ok {
-					launch(i, a) // zweite Kopie
-				}
-			}
-		}
-		alive := slices.ContainsFunc(cands, func(a Agent) bool { return !dead[a.key()] })
-		if active == 0 && (!alive || ctx.Err() != nil) {
-			if ctx.Err() != nil {
-				return steps, ctx.Err()
-			}
-			return steps, fmt.Errorf("teil %d von %d: %w", pending[0]+1, n, lastErr)
-		}
-		var r embedResult
-		select {
-		case r = <-results:
-		case <-free:
-			continue
-		case <-time.After(100 * time.Millisecond): // Takt für langsame Teile
-			continue
-		case <-ctx.Done():
-			if active == 0 {
-				return steps, ctx.Err()
-			}
-			// laufende Teile brechen über ihren Kontext ab und melden sich noch
-			r = <-results
-		}
-		active--
-		running[r.i]--
-		switch {
-		case done[r.i]:
-			// die andere Kopie war schneller; ihr Abbruch ist kein Fehler
-		case r.err == nil:
-			done[r.i] = true
-			finished++
-			took = append(took, time.Since(started[r.i]))
-			steps[r.i] = append(steps[r.i], r.steps...)
-			pcancel[r.i]()
-			copy(ans.Vectors[parts[r.i][0]:parts[r.i][1]], r.vecs)
-			ans.PromptTokens += r.tokens
-		default:
-			steps[r.i] = append(steps[r.i], r.steps...)
-			lastErr = r.err
-			if ctx.Err() == nil {
-				dead[r.agent.key()] = true
-			}
-			if running[r.i] == 0 {
-				pending = append(pending, r.i)
-			}
-		}
-	}
-	return steps, nil
-}
-
-func embedWorkers(a Agent) int {
-	if a.Local {
-		return 2
-	}
-	return max(1, min(a.Slots, 4))
 }
 
 func minContext(as []Agent) int {

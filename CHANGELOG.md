@@ -9,6 +9,7 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 ### Added
 
 - **Embeddings through the swarm:** `POST /v1/embeddings` in the OpenAI format, also through remote access. An embedding model on one node serves all nodes of your network, e.g. for document search in Open WebUI. The application names the model; a fingerprint ensures that a request never goes to another model with the same name, because its vectors would not fit the existing index. Large batches are split and distributed by free slots and speed of the providers; if a provider fails, the others take over. At most `trusted`. Tested with Open WebUI: same hits as with a direct connection, 5 to 9 % slower than directly for a batch. ([retrieval](spec/retrieval.md), [usage](docs/usage.md#embeddings))
+- **Reranking through the swarm:** `POST /v1/rerank` in the format of llama.cpp, vLLM and the external reranker of Open WebUI, also through remote access. A reranking model on one node sorts the search hits of document search for all nodes of your network. As for embeddings, the application names the model and a fingerprint ensures that a request never goes to another model with the same name. Up to 64 documents go undivided to one provider; if a provider fails, another one takes over at once. At most `trusted`. Tested with Qwen3-Reranker in llama.cpp and Open WebUI: same hits as with a direct connection, 5 ms more. ([retrieval](spec/retrieval.md) § 8, [usage](docs/usage.md#reranking))
 
 ### Added
 

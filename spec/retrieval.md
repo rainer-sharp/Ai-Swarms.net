@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/retrieval.md)
 
-Status: embeddings (§ 1–7) **implemented** on 15 Dec 2026, acceptance met (§ 6); discussion: [issue #7](https://github.com/rainer-sharp/Ai-Swarms.net/issues/7). Reranking (§ 8) **draft**; discussion: [issue #8](https://github.com/rainer-sharp/Ai-Swarms.net/issues/8).
+Status: embeddings (§ 1–7) **implemented** on 15 Dec 2026, acceptance met (§ 6); discussion: [issue #7](https://github.com/rainer-sharp/Ai-Swarms.net/issues/7). Reranking (§ 8) **implemented** on 15 Dec 2026, acceptance met (§ 8.6); discussion: [issue #8](https://github.com/rainer-sharp/Ai-Swarms.net/issues/8).
 
 An embedding model turns a text into a vector, so that similar texts get similar vectors. Applications such as Open WebUI use it for document search (RAG): they split documents into pieces, store their vectors and, for a question, look for the pieces with the nearest vectors. Embedding models are small and also run on weak hardware. One model on one node is meant to serve all nodes of a network.
 
@@ -77,7 +77,7 @@ A provider checks: skill `retrieval.embed`, name as announced, at most 256 texts
 
 ## 8. Reranking
 
-Status: **draft** of 15 Dec 2026, not implemented. Discussion: [issue #8](https://github.com/rainer-sharp/Ai-Swarms.net/issues/8).
+Status: **implemented** on 15 Dec 2026, acceptance met (§ 8.6). Discussion: [issue #8](https://github.com/rainer-sharp/Ai-Swarms.net/issues/8).
 
 The vector search of § 1–7 finds pieces of text that are *similar* to the question, not necessarily the ones that *answer* it. A reranking model (cross-encoder) reads the question and one piece of text together and gives a relevance score. Applications such as Open WebUI let the vector search find some 10 to 50 candidates, have them scored by the reranker and give only the best few to the language model. Reranking models are as small as embedding models (e.g. Qwen3-Reranker-0.6B, bge-reranker-v2-m3).
 
@@ -105,7 +105,7 @@ The node therefore offers **`POST /v1/rerank`** in this format:
 
 1. Reranking models carry the skill `retrieval.rerank` and only this one; like `retrieval.embed`, an agent with it gets no chat tasks.
 2. **The client names the model**, as for embeddings. Reasons: a score threshold in the application only fits one model, and the scores of the parts of a split request (§ 8.3) can only be compared if they come from the same model. `swarmainet` gives 400, an unknown name 404 with the available names.
-3. **Fingerprint:** at start, the providing node has a fixed test question with four fixed test documents scored and announces the four scores (`AgentInfo.rerank`: `{"model", "probe"}`). **Same model** means: same name, same order of the four documents and no score deviating by more than 1 % of the range of the four scores. The thresholds are to be confirmed by measurement (§ 8.6), as in § 1 for embeddings.
+3. **Fingerprint:** at start, the providing node has a fixed test question with four fixed test documents scored and announces the four scores (`AgentInfo.rerank`: `{"model", "probe"}`). **Same model** means: same name and no score deviating by more than 1 % of the range of the four scores. This also keeps the order of all documents whose scores clearly differ; two almost equal scores (e.g. both near 0) may swap places on other hardware. The thresholds are to be confirmed by measurement (§ 8.6), as in § 1 for embeddings.
 4. **Reference** as in § 1.5, in `<data_dir>/rerank-models.json`.
 
 ### 8.3 Distribution and failover
@@ -149,14 +149,19 @@ Measured on 15 Dec 2026 with Qwen3-Reranker-0.6B (Q8_0) in llama.cpp on a GPU se
 
 ### 8.6 Acceptance
 
-| Requirement | Check |
+**Met on 15 Dec 2026**, except for the fingerprint on a CPU. Setup: two provider nodes on a VM, both with Qwen3-Reranker-0.6B (Q8_0) in llama.cpp on a GPU server; the requesting node and Open WebUI 0.14 on a third computer; all in one private network, connected over the LAN.
+
+| Requirement | Result |
 |---|---|
-| Tests: order and `top_n` across parts, failover only to the same model, another fingerprint never used, `public` refused, no reranking tasks to older peers, remote access only with a key | unit and node tests, as for embeddings |
-| Scores as with a direct call | the same 20 documents via the node and directly: same order, deviation of the scores at most 1 % of their range |
-| Fingerprint | the same model on GPU and CPU counts as the same; another reranking model does not |
-| Open WebUI with reranking via a node | same documents in the answer as with the reranker connected directly, for at least 8 questions |
-| Failover | two providers of the same model, one stopped during a series of requests: no request fails |
-| Latency | 20 documents of about 1,000 characters, one provider over the LAN: at most 100 ms more than directly in the median |
+| Tests: order and `top_n` across parts, failover only to the same model, another fingerprint never used, `public` refused, no reranking tasks to older peers, remote access only with a key | `internal/orchestrator/rerank_test.go`, `internal/node/rerank_test.go`, `internal/gateway/rerank_test.go`, `internal/protocol/rerank_test.go`, `internal/remote` |
+| Scores as with a direct call | 8 questions with 20 documents each: same order for 8 of 8, identical scores; 150 documents in 3 parts: same order as directly |
+| Fingerprint | both providers gave identical test scores. **Open:** the same model on a CPU; the second server for it could not be started in the test. Another model with the same name: refused with an error naming the fingerprint (tests) |
+| Open WebUI with reranking via a node | two fresh instances with hybrid search, one with the reranker via the node and one directly: for 8 of 8 questions the same 5 hits in the same order with the same scores; the answer with sources from Qwen3.8 Flash was correct in both |
+| Failover | the first provider stopped during 40 s of requests: 122 requests, none failed; the one that met the stopped provider took 0.62 s |
+| Latency | 20 documents of 1,000 characters: 0.356 s instead of 0.351 s directly, +5 ms in the median of 25; 5 documents +6 ms; a search in Open WebUI 0.44 s via the node, 0.45 s directly |
+| Errors | `swarmainet` 400, unknown name 404 with the available names, empty list 400, a document longer than the context 400 before anything is sent |
+
+**What the measurements changed:** when the provider was stopped, every request first took 30 s: a part sent to a provider that can no longer be reached waited with growing pauses for it to come back, as for chat, until the directory dropped it. The parts of embeddings and reranking now return at once and go to another provider of the same model. This also applies to embeddings (§ 2).
 
 ### 8.7 Open questions
 

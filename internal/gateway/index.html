@@ -41,6 +41,10 @@
   <p class="muted">Für <code>POST /v1/embeddings</code>; der Name gehört in das Feld <code>model</code>.</p>
   <div class="wrap"><table id="embeds"></table></div>
 
+  <h2>Reranking-Modelle</h2>
+  <p class="muted">Für <code>POST /v1/rerank</code>; der Name gehört in das Feld <code>model</code>.</p>
+  <div class="wrap"><table id="reranks"></table></div>
+
   <h2>Verbundene Knoten</h2>
   <div class="wrap"><table id="peers"></table></div>
   <p><input id="addr" placeholder="/ip4/192.168.1.20/tcp/4711/p2p/12D3Koo…"> <button onclick="connectPeer()">Verbinden</button></p>
@@ -78,6 +82,8 @@ async function refresh() {
     (s.local_agents || []).map(a => `<tr><td>${esc(a.agent_id)}</td><td>${esc(a.model_family)}</td><td>${esc(a.skills.join(', '))}</td><td>${offered.has(a.agent_id) ? 'ja' : 'nein'}</td></tr>`).join('');
   document.getElementById('embeds').innerHTML = '<tr><th>Modell</th><th>Länge</th><th>Anbieter</th></tr>' +
     ((s.embedding_models || []).map(m => `<tr><td><code>${esc(m.model)}</code></td><td>${m.dims}</td><td>${m.providers}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">keine</td></tr>');
+  document.getElementById('reranks').innerHTML = '<tr><th>Modell</th><th>Anbieter</th></tr>' +
+    ((s.rerank_models || []).map(m => `<tr><td><code>${esc(m.model)}</code></td><td>${m.providers}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">keine</td></tr>');
   document.getElementById('peers').innerHTML = '<tr><th>Peer</th><th>Netz</th><th>vertraut</th><th>Agenten</th><th>Slots</th></tr>' +
     ((s.peers || []).map(p => `<tr><td><code>${esc(shortId(p.peer_id))}</code></td><td>${esc(p.network || '')}${p.via === 'relay' ? ' (Relay)' : ''}</td><td>${p.trusted ? 'ja' : 'nein'}</td><td>${esc((p.agents || []).map(a => a.agent_id + ' (' + a.model_family + ')').join(', ')) || '–'}</td><td>${p.slots_now}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">keine</td></tr>');
   document.getElementById('addrs').innerHTML = (s.networks || []).map(n => (n.addrs || []).map(a => `<div>${esc(n.network_id)}: <code>${esc(a)}</code></div>`).join('')).join('');

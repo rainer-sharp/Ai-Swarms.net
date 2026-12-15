@@ -227,6 +227,27 @@ func (n *Node) handleTask(s network.Stream) {
 		reject("embedding-auftrag leer oder zu groß")
 		return
 	}
+	// Reranking: wie Embeddings nur an das genannte Modell und nur im
+	// vertrauten Kreis (spec/retrieval.md § 8.4).
+	rerankOnly := slices.Contains(agent.Skills, orchestrator.SkillRerank)
+	switch rr := p.Rerank; {
+	case rr == nil && rerankOnly:
+		reject("agent bewertet nur dokumente (reranking)")
+		return
+	case rr == nil:
+	case p.Embed != nil:
+		reject("auftrag mit embed und rerank zugleich")
+		return
+	case p.Limits.PrivacyClass == protocol.PrivacyPublic || !trusted:
+		reject("reranking nur im vertrauten kreis")
+		return
+	case !rerankOnly || agent.Rerank == nil || protocol.EmbedModelName(rr.Model) != protocol.EmbedModelName(agent.Rerank.Model):
+		reject("agent bewertet keine dokumente mit diesem modell")
+		return
+	case strings.TrimSpace(rr.Query) == "" || len(rr.Documents) == 0 || len(rr.Documents) > protocol.MaxRerankDocs || rr.Bytes() > protocol.MaxRerankBytes:
+		reject("reranking-auftrag leer oder zu groß")
+		return
+	}
 	// Bilder: nur an Agenten, die Bilder verstehen; bei reduced nie von
 	// Fremden, weil sich ein Bild nicht pseudonymisieren lässt
 	// (spec/protocol-v0.1.md § 4.2).
@@ -305,9 +326,9 @@ func (n *Node) handleTask(s network.Stream) {
 
 	task := orchestrator.Task{TaskID: env.TaskID, SubtaskID: p.SubtaskID, Role: p.Role, Skill: p.Skill,
 		Messages: p.Messages, Limits: p.Limits, JSONSchema: p.JSONSchema, Tools: p.Tools, ToolChoice: p.ToolChoice, Audio: p.Audio,
-		ImageGen: p.ImageGen, Embed: p.Embed}
+		ImageGen: p.ImageGen, Embed: p.Embed, Rerank: p.Rerank}
 	var prog *progress
-	if p.Stream && p.Audio == nil && p.ImageGen == nil && p.Embed == nil {
+	if p.Stream && p.Audio == nil && p.ImageGen == nil && p.Embed == nil && p.Rerank == nil {
 		prog = &progress{send: func(pp protocol.ProgressPayload) error {
 			return n.send(s, protocol.TaskProgress, env.TaskID, pp)
 		}, subtask: p.SubtaskID}
@@ -492,7 +513,7 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 	prop := protocol.ProposePayload{
 		SubtaskID: t.SubtaskID, Role: t.Role, Skill: t.Skill, AgentID: a.ID,
 		Messages: t.Messages, Limits: limits, JSONSchema: t.JSONSchema,
-		Tools: t.Tools, ToolChoice: t.ToolChoice, Audio: t.Audio, ImageGen: t.ImageGen, Embed: t.Embed, Stream: t.OnDelta != nil && t.Embed == nil, Job: t.Job,
+		Tools: t.Tools, ToolChoice: t.ToolChoice, Audio: t.Audio, ImageGen: t.ImageGen, Embed: t.Embed, Rerank: t.Rerank, Stream: t.OnDelta != nil && t.Embed == nil && t.Rerank == nil, Job: t.Job,
 	}
 	if err := send(protocol.TaskPropose, prop); err != nil {
 		return protocol.Result{}, unavailable(ctx, err)

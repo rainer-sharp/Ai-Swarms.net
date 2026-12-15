@@ -72,6 +72,11 @@ backends:
       #   skills: [retrieval.embed]
       #   context: 2048
       #   offer: true
+      # - name: qwen3-reranker        # Reranking-Modell für /v1/rerank, nur mit dieser Fähigkeit;
+      #   family: qwen3-reranker      # Server mit <url>/rerank, etwa llama.cpp mit --reranking
+      #   skills: [retrieval.rerank]
+      #   context: 8192
+      #   offer: true
 
 resources:
   prioritize_own_use: true

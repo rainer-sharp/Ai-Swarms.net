@@ -51,6 +51,8 @@ type Agent struct {
 	Slots int `json:"slots,omitempty"`
 	// Embed: Identität eines Embedding-Modells (spec/retrieval.md § 1).
 	Embed *protocol.EmbedInfo `json:"embed,omitempty"`
+	// Rerank: Identität eines Reranking-Modells (spec/retrieval.md § 8.2).
+	Rerank *protocol.RerankInfo `json:"rerank,omitempty"`
 }
 
 func (a Agent) key() string { return a.PeerID + "/" + a.ID }
@@ -72,6 +74,8 @@ type Task struct {
 	ImageGen *protocol.ImageRequest
 	// Embed: Texte in Vektoren verwandeln (embed.go).
 	Embed *protocol.EmbedRequest
+	// Rerank: Dokumente zu einer Frage bewerten (rerank.go).
+	Rerank *protocol.RerankRequest
 	// Job: asynchroner Auftrag mit Lease, zu dem der Teilauftrag gehört.
 	Job *protocol.JobRef
 	// OnDelta: nicht nil, wenn der Schritt gestreamt wird. Der Executor meldet
@@ -146,6 +150,8 @@ type Request struct {
 	ImageGen *protocol.ImageRequest
 	// Embed: Embedding-Teilauftrag (embed.go); nur über Orchestrator.Embed.
 	Embed *protocol.EmbedRequest
+	// Rerank: Reranking-Teilauftrag (rerank.go); nur über Orchestrator.Rerank.
+	Rerank *protocol.RerankRequest
 	// PseudonymizeTerms: eigene Begriffe, die bei reduced für fremde Knoten
 	// immer ersetzt werden (tasks.pseudonymize_terms).
 	PseudonymizeTerms []string
@@ -197,7 +203,7 @@ const SkillImageGen = "image.generate"
 // (Transkription, Bilderzeugung). Solche Aufträge gehen nur an Agenten, die
 // genau diese Fähigkeit anbieten, und diese Agenten bekommen nichts anderes.
 func specialSkill(s string) bool {
-	return strings.HasPrefix(s, "audio.") || s == SkillImageGen || s == SkillEmbed
+	return strings.HasPrefix(s, "audio.") || s == SkillImageGen || s == SkillEmbed || s == SkillRerank
 }
 
 type Step struct {
@@ -294,10 +300,13 @@ type Orchestrator struct {
 	// passt, und legt beim ersten Mal den Bezug an (spec/retrieval.md § 1);
 	// nil: jeder Anbieter mit passendem Namen.
 	EmbedRef func(protocol.EmbedInfo) bool
+	// RerankRef: dasselbe für Reranking-Modelle (spec/retrieval.md § 8.2).
+	RerankRef func(protocol.RerankInfo) bool
 
-	load   loadTracker
-	router routerState
-	embeds embedBook
+	load    loadTracker
+	router  routerState
+	embeds  partBook
+	reranks partBook
 }
 
 // loadTracker verteilt Teilaufträge auf gleich geeignete Agenten: wer gerade
@@ -425,6 +434,10 @@ type run struct {
 	mu     sync.Mutex
 	images bool              // Anfrage mit Bildern: nur Agenten mit Vision
 	levels map[string]string // decompose: Stufe je Fähigkeit (fit.go)
+	// part: Teilauftrag von dispatchParts (parts.go). Ist der Anbieter nicht
+	// erreichbar, kehrt exec sofort zurück: Die Verteilung weicht selbst auf
+	// einen anderen aus, statt bis zu unavailMaxWait auf diesen zu warten.
+	part bool
 
 	// Pseudonymisierung bei reduced, angelegt beim ersten fremden Agenten.
 	pzMu   sync.Mutex
@@ -876,6 +889,9 @@ func (r *run) exec(ctx context.Context, role protocol.Role, cands []Agent, msgs 
 		}
 		limit := busyMaxWait
 		if !busy {
+			if r.part {
+				return res, a, err
+			}
 			limit = unavailMaxWait
 		}
 		pause := wait + time.Duration(mrand.Int64N(int64(wait/2)+1))
@@ -910,7 +926,7 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 
 		tools, choice := toolsFor(a, r.req)
 		t := Task{TaskID: r.taskID, SubtaskID: newID(), Role: role, Skill: r.req.Skill, Limits: r.req.Limits, JSONSchema: schema,
-			Tools: tools, ToolChoice: choice, Audio: r.req.Audio, ImageGen: r.req.ImageGen, Embed: r.req.Embed, Job: r.req.Job}
+			Tools: tools, ToolChoice: choice, Audio: r.req.Audio, ImageGen: r.req.ImageGen, Embed: r.req.Embed, Rerank: r.req.Rerank, Job: r.req.Job}
 		// reduced: für fremde Agenten erst Minimierung und Pseudonymisierung
 		// (vor der Überschrift des Schritts, denn beides sind eigene Schritte).
 		// Sie bekommen den Teilauftrag aus dem gekürzten Gespräch.
@@ -980,7 +996,7 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 		if err == nil && res.Result.Status == protocol.StatusFailed {
 			err = fmt.Errorf("agent meldet fehler: %s", res.Result.Summary)
 		}
-		if err == nil && strings.TrimSpace(res.Result.Content) == "" && len(res.Result.ToolCalls) == 0 && len(res.Result.Images) == 0 && len(res.Result.Vectors) == 0 {
+		if err == nil && strings.TrimSpace(res.Result.Content) == "" && len(res.Result.ToolCalls) == 0 && len(res.Result.Images) == 0 && len(res.Result.Vectors) == 0 && len(res.Result.Scores) == 0 {
 			err = errors.New("leere antwort")
 		}
 		if err == nil {

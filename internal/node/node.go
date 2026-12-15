@@ -63,8 +63,9 @@ type Node struct {
 	// Kanarienaufgaben (canary.go).
 	canaryOnce sync.Once
 	canaries   *canaryState
-	// Bezug der Embedding-Modelle (embed.go).
-	embeds *embedRefs
+	// Bezug der Embedding- und Reranking-Modelle (refs.go).
+	embeds  *modelRefs[protocol.EmbedInfo]
+	reranks *modelRefs[protocol.RerankInfo]
 }
 
 // Options erlaubt Tests, Sensoren und Energiequelle zu ersetzen.
@@ -197,6 +198,8 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 		RouterAgent: cfg.Cooperation.RouterAgent, Discover: n.discover}
 	n.embeds = openEmbedRefs(cfg.Node.DataDir)
 	n.Orch.EmbedRef = n.embeds.accept
+	n.reranks = openRerankRefs(cfg.Node.DataDir)
+	n.Orch.RerankRef = n.reranks.accept
 	if n.Profile != nil {
 		n.Profile.SetSelection(n.selection())
 	}
@@ -352,6 +355,8 @@ type Status struct {
 	Ledger    map[string]receipt.Summary `json:"ledger"`
 	// Embeddings: Embedding-Modelle eigener und vertrauter Knoten.
 	Embeddings []EmbedModel `json:"embedding_models,omitempty"`
+	// Rerankers: Reranking-Modelle eigener und vertrauter Knoten.
+	Rerankers []RerankModel `json:"rerank_models,omitempty"`
 }
 
 // NetStatus beschreibt ein Netz; die Felder oben in Status sind die des
@@ -395,6 +400,7 @@ func (n *Node) Status() Status {
 		REM:      n.REM.Status(),
 		Receipts: n.Receipts.Count(), Ledger: map[string]receipt.Summary{},
 		Embeddings: n.embedStatus(),
+		Rerankers:  n.rerankStatus(),
 	}
 	if h := controlHint(st.REM); h != "" {
 		st.Hints = append([]string{h}, st.Hints...)
@@ -432,7 +438,8 @@ func (n *Node) ProbeBackends(ctx context.Context) {
 			slog.Info("lokaler agent bereit", "agent", id)
 		}
 	}
-	go n.probeEmbedLoop(n.jobCtx)
+	go probeLoop(n.jobCtx, "embedding", n.Local.ProbeEmbed)
+	go probeLoop(n.jobCtx, "reranking", n.Local.ProbeRerank)
 	if len(n.Local.order) == 0 && !n.Cfg.Node.Helper {
 		slog.Warn(fmt.Sprintf("keine modelle konfiguriert; bitte backends[].models in der konfiguration ergänzen"))
 	}

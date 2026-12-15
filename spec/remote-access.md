@@ -81,7 +81,7 @@ swarmainet client revoke NAME
 
 | Reachable at the remote address | Only at the management address |
 |---|---|
-| `GET /v1/models`, `POST /v1/chat/completions`, `POST /v1/audio/transcriptions`, `POST /v1/images/generations`, `/v1/jobs` (§ 5.5), `POST /v1/feedback` | `/` (web UI), `/api/*` (status, pause, resume, stop, connect, ping, profile, credit) |
+| `GET /v1/models`, `POST /v1/chat/completions`, `POST /v1/audio/transcriptions`, `POST /v1/embeddings`, `POST /v1/rerank`, `POST /v1/images/generations`, `/v1/jobs` (§ 5.5), `POST /v1/feedback` | `/` (web UI), `/api/*` (status, pause, resume, stop, connect, ping, profile, credit) |
 
 1. Every path that is not in the left column MUST answer `404` at the remote address, also with a valid key.
 2. The headers of the [usage](../docs/usage.md#optional-headers) apply unchanged; `X-SwarmAiNet-Privacy` is limited by § 5.3.

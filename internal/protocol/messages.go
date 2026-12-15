@@ -73,6 +73,8 @@ type AgentInfo struct {
 	Tools bool `json:"tools,omitempty"`
 	// Embed: Identität eines Embedding-Modells (spec/retrieval.md § 1).
 	Embed *EmbedInfo `json:"embed,omitempty"`
+	// Rerank: Identität eines Reranking-Modells (spec/retrieval.md § 8.2).
+	Rerank *RerankInfo `json:"rerank,omitempty"`
 }
 
 type Availability struct {
@@ -186,6 +188,9 @@ type ProposePayload struct {
 	// Embed: Texte in Vektoren verwandeln statt Chat (Fähigkeit
 	// retrieval.embed, spec/retrieval.md § 4); nie public.
 	Embed *EmbedRequest `json:"embed,omitempty"`
+	// Rerank: Dokumente zu einer Frage bewerten statt Chat (Fähigkeit
+	// retrieval.rerank, spec/retrieval.md § 8.4); nie public.
+	Rerank *RerankRequest `json:"rerank,omitempty"`
 	// Stream: Der Koordinator möchte Zwischenstände als TASK_PROGRESS mit
 	// delta/reasoning. Maßgeblich bleibt das Ergebnis (spec/protocol-v0.1.md § 4.2).
 	Stream bool `json:"stream,omitempty"`
@@ -290,6 +295,8 @@ type ResultBody struct {
 	Images []Image `json:"images,omitempty"`
 	// Vectors: je Eingabe ein Vektor (Teilauftrag mit embed), EncodeVector.
 	Vectors [][]byte `json:"vectors,omitempty"`
+	// Scores: je Dokument ein Wert (Teilauftrag mit rerank), in dessen Reihenfolge.
+	Scores []float64 `json:"scores,omitempty"`
 }
 
 // ImageRequest: Auftrag zur Bilderzeugung, angelehnt an die OpenAI-API.

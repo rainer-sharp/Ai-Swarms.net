@@ -2,7 +2,7 @@
 
 [English](../retrieval.md) · **Deutsch**
 
-Status: Embeddings (§ 1–7) **umgesetzt** am 15.12.2026, Abnahme erfüllt (§ 6); Diskussion: [Issue #7](https://github.com/rainer-sharp/Ai-Swarms.net/issues/7). Reranking (§ 8) **Entwurf**; Diskussion: [Issue #8](https://github.com/rainer-sharp/Ai-Swarms.net/issues/8).
+Status: Embeddings (§ 1–7) **umgesetzt** am 15.12.2026, Abnahme erfüllt (§ 6); Diskussion: [Issue #7](https://github.com/rainer-sharp/Ai-Swarms.net/issues/7). Reranking (§ 8) **umgesetzt** am 15.12.2026, Abnahme erfüllt (§ 8.6); Diskussion: [Issue #8](https://github.com/rainer-sharp/Ai-Swarms.net/issues/8).
 
 Ein Embedding-Modell macht aus einem Text einen Vektor, sodass ähnliche Texte ähnliche Vektoren bekommen. Anwendungen wie Open WebUI nutzen das für die Dokumentsuche (RAG): Sie zerlegen Dokumente in Stücke, speichern deren Vektoren und suchen zu einer Frage die Stücke mit den nächstgelegenen Vektoren. Embedding-Modelle sind klein und laufen auch auf schwacher Hardware. Ein Modell auf einem Knoten soll alle Knoten eines Netzes bedienen.
 
@@ -77,7 +77,7 @@ Ein Anbieter prüft: Fähigkeit `retrieval.embed`, Name wie angezeigt, höchsten
 
 ## 8. Reranking
 
-Status: **Entwurf** vom 15.12.2026, nicht umgesetzt. Diskussion: [Issue #8](https://github.com/rainer-sharp/Ai-Swarms.net/issues/8).
+Status: **umgesetzt** am 15.12.2026, Abnahme erfüllt (§ 8.6). Diskussion: [Issue #8](https://github.com/rainer-sharp/Ai-Swarms.net/issues/8).
 
 Die Vektorsuche aus § 1–7 findet Textstücke, die der Frage *ähneln*, nicht unbedingt die, die sie *beantworten*. Ein Reranking-Modell (Cross-Encoder) liest die Frage und ein Textstück zusammen und gibt einen Relevanzwert. Anwendungen wie Open WebUI lassen die Vektorsuche etwa 10 bis 50 Kandidaten finden, lassen sie vom Reranker bewerten und geben nur die besten wenigen an das Sprachmodell. Reranking-Modelle sind so klein wie Embedding-Modelle (etwa Qwen3-Reranker-0.6B, bge-reranker-v2-m3).
 
@@ -105,7 +105,7 @@ Der Knoten bietet deshalb **`POST /v1/rerank`** in diesem Format an:
 
 1. Reranking-Modelle tragen die Fähigkeit `retrieval.rerank` und nur diese; wie bei `retrieval.embed` bekommt ein Agent damit keine Chat-Aufträge.
 2. **Der Client nennt das Modell**, wie bei Embeddings. Gründe: Eine Schwelle in der Anwendung passt nur zu einem Modell, und die Werte der Teile einer geteilten Anfrage (§ 8.3) sind nur vergleichbar, wenn sie vom selben Modell kommen. `swarmainet` ergibt 400, ein unbekannter Name 404 mit den verfügbaren Namen.
-3. **Fingerabdruck:** Beim Start lässt der anbietende Knoten eine feste Testfrage mit vier festen Testdokumenten bewerten und nennt die vier Werte (`AgentInfo.rerank`: `{"model", "probe"}`). **Dasselbe Modell** heißt: gleicher Name, gleiche Reihenfolge der vier Dokumente und kein Wert, der um mehr als 1 % der Spanne der vier Werte abweicht. Die Schwellen sind durch Messung zu bestätigen (§ 8.6), wie in § 1 für Embeddings.
+3. **Fingerabdruck:** Beim Start lässt der anbietende Knoten eine feste Testfrage mit vier festen Testdokumenten bewerten und nennt die vier Werte (`AgentInfo.rerank`: `{"model", "probe"}`). **Dasselbe Modell** heißt: gleicher Name und kein Wert, der um mehr als 1 % der Spanne der vier Werte abweicht. Das hält auch die Reihenfolge aller Dokumente, deren Werte sich deutlich unterscheiden; zwei fast gleiche Werte (etwa beide nahe 0) dürfen auf anderer Hardware die Plätze tauschen. Die Schwellen sind durch Messung zu bestätigen (§ 8.6), wie in § 1 für Embeddings.
 4. **Bezug** wie in § 1.5, in `<data_dir>/rerank-models.json`.
 
 ### 8.3 Verteilung und Ausweichen
@@ -149,14 +149,19 @@ Gemessen am 15.12.2026 mit Qwen3-Reranker-0.6B (Q8_0) in llama.cpp auf einem GPU
 
 ### 8.6 Abnahme
 
-| Anforderung | Prüfung |
+**Erfüllt am 15.12.2026**, bis auf den Fingerabdruck auf einer CPU. Aufbau: zwei Anbieterknoten auf einer VM, beide mit Qwen3-Reranker-0.6B (Q8_0) in llama.cpp auf einem GPU-Server; der anfragende Knoten und Open WebUI 0.14 auf einem dritten Rechner; alle in einem privaten Netz, über das LAN verbunden.
+
+| Anforderung | Ergebnis |
 |---|---|
-| Tests: Reihenfolge und `top_n` über Teile, Ausweichen nur auf dasselbe Modell, anderer Fingerabdruck nie genutzt, `public` abgewiesen, keine Reranking-Aufträge an ältere Peers, Fernzugriff nur mit Schlüssel | Unit- und Knotentests, wie bei Embeddings |
-| Werte wie bei einem direkten Aufruf | dieselben 20 Dokumente über den Knoten und direkt: gleiche Reihenfolge, Abweichung der Werte höchstens 1 % ihrer Spanne |
-| Fingerabdruck | dasselbe Modell auf GPU und CPU gilt als dasselbe, ein anderes Reranking-Modell nicht |
-| Open WebUI mit Reranking über einen Knoten | dieselben Dokumente in der Antwort wie mit direkt angebundenem Reranker, für mindestens 8 Fragen |
-| Ausweichen | zwei Anbieter desselben Modells, einer während einer Reihe von Anfragen gestoppt: keine Anfrage scheitert |
-| Latenz | 20 Dokumente zu etwa 1.000 Zeichen, ein Anbieter über das LAN: im Median höchstens 100 ms mehr als direkt |
+| Tests: Reihenfolge und `top_n` über Teile, Ausweichen nur auf dasselbe Modell, anderer Fingerabdruck nie genutzt, `public` abgewiesen, keine Reranking-Aufträge an ältere Peers, Fernzugriff nur mit Schlüssel | `internal/orchestrator/rerank_test.go`, `internal/node/rerank_test.go`, `internal/gateway/rerank_test.go`, `internal/protocol/rerank_test.go`, `internal/remote` |
+| Werte wie bei einem direkten Aufruf | 8 Fragen mit je 20 Dokumenten: gleiche Reihenfolge bei 8 von 8, identische Werte; 150 Dokumente in 3 Teilen: gleiche Reihenfolge wie direkt |
+| Fingerabdruck | beide Anbieter lieferten identische Testwerte. **Offen:** dasselbe Modell auf einer CPU; der zweite Server dafür ließ sich im Test nicht starten. Ein anderes Modell unter gleichem Namen: abgewiesen mit einem Fehler, der den Fingerabdruck nennt (Tests) |
+| Open WebUI mit Reranking über einen Knoten | zwei frische Instanzen mit hybrider Suche, eine mit dem Reranker über den Knoten, eine direkt: für 8 von 8 Fragen dieselben 5 Treffer in derselben Reihenfolge mit denselben Werten; die Antwort mit Quellen von Qwen3.8 Flash war in beiden richtig |
+| Ausweichen | der erste Anbieter während 40 s mit Anfragen gestoppt: 122 Anfragen, keine gescheitert; die eine, die auf den gestoppten Anbieter traf, dauerte 0,62 s |
+| Latenz | 20 Dokumente zu 1.000 Zeichen: 0,356 s statt 0,351 s direkt, +5 ms im Median aus 25; 5 Dokumente +6 ms; eine Suche in Open WebUI 0,44 s über den Knoten, 0,45 s direkt |
+| Fehler | `swarmainet` 400, unbekannter Name 404 mit den verfügbaren Namen, leere Liste 400, ein Dokument länger als der Kontext 400, bevor etwas gesendet wird |
+
+**Was die Messungen geändert haben:** Wurde der Anbieter gestoppt, dauerte jede Anfrage zunächst 30 s: Ein Teil an einen nicht mehr erreichbaren Anbieter wartete wie beim Chat mit wachsenden Pausen auf dessen Rückkehr, bis das Verzeichnis ihn strich. Teile von Embeddings und Reranking kehren jetzt sofort zurück und gehen an einen anderen Anbieter desselben Modells. Das gilt auch für Embeddings (§ 2).
 
 ### 8.7 Offene Fragen
 

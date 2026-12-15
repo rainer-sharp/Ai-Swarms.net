@@ -220,6 +220,29 @@ Ein Embedding-Modell wird nur mit dieser Fähigkeit eingetragen, damit es nie Ch
   offer: true
 ```
 
+## Reranking
+
+`POST /v1/rerank` bewertet Dokumente zu einer Frage mit einem Reranking-Modell (Fähigkeit `retrieval.rerank`), im Format von llama.cpp, vLLM, Infinity und dem externen Reranker von Open WebUI: `model`, `query`, `documents` (Zeichenketten oder Objekte mit `text`), optional `top_n` und `return_documents`. Die Antwort nennt `results[]` mit `index` und `relevance_score`, höchster Wert zuerst. Wie bei Embeddings **entscheidet das Feld `model`**, die Namen stehen in der Weboberfläche unter *Reranking-Modelle* und in `GET /api/status` (`rerank_models`), und Dokumente gehen nur an eigene oder vertraute Geräte.
+
+```sh
+curl -s http://127.0.0.1:7711/v1/rerank -H 'Content-Type: application/json' \
+  -d '{"model":"qwen3-reranker","query":"Wie hoch ist der Eiffelturm?","documents":["Paris ist die Hauptstadt Frankreichs.","Der Eiffelturm ist 330 Meter hoch."]}'
+```
+
+Jeder anbietende Knoten bewertet beim Start eine feste Testfrage mit vier festen Testdokumenten; der Knoten merkt sich diese Werte je Name (`rerank-models.json` im Datenverzeichnis) und verwendet nie ein Modell mit gleichem Namen, aber anderen Werten. Bis zu 64 Dokumente gehen ungeteilt an einen Anbieter, weil Reranking auf dem Weg jeder Frage liegt; größere Anfragen werden geteilt und die Werte zusammengeführt. Fällt ein Anbieter aus, übernimmt ein anderer Anbieter desselben Modells. Ein Dokument, das mit der Frage nicht in den Kontext des Modells passt, ergibt 400 und wird nie abgeschnitten, weil ein abgeschnittenes Dokument einen falschen Wert bekäme.
+
+In Open WebUI: *Admin-Einstellungen → Dokumente*, hybride Suche einschalten, Reranking-Engine *External*, URL `http://127.0.0.1:7711/v1/rerank` (oder die Fernadresse mit Client-Schlüssel) und als Reranking-Modell der Name aus der Weboberfläche. Die Skala der Werte hängt vom Modell ab; die *Relevanzschwelle* dafür einstellen (Qwen3-Reranker: 0 bis 1).
+
+Ein Reranking-Modell wird nur mit dieser Fähigkeit eingetragen. llama.cpp braucht `--reranking` und kein spekulatives Dekodieren:
+
+```yaml
+- name: qwen3-reranker
+  family: qwen3-reranker
+  skills: [retrieval.rerank]
+  context: 8192
+  offer: true
+```
+
 ## Bilderzeugung
 
 `POST /v1/images/generations` nimmt eine Anfrage im Format der OpenAI-Bild-API an (`prompt`, optional `n` bis 4, `size` wie `1024x1024`, `response_format` `b64_json` oder `url`) und lässt die Bilder von einem Modell mit der Fähigkeit `image.generate` erzeugen, etwa Z-Image oder Stable Diffusion hinter llama-swap oder LocalAI auf einem anderen Knoten des eigenen Netzes. Der Knoten mit dem Modell ruft `/images/generations` seines Backends auf. Das Feld `model` wird ignoriert; der Schwarm wählt das Modell. Mit `url` kommen die Bilder als data-URLs. Eine Anfrage mit `reduced` bleibt bei eigenen und vertrauten Geräten, weil eine pseudonymisierte Beschreibung ein Bild mit Platzhaltern ergäbe.

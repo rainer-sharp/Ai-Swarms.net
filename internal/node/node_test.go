@@ -4,6 +4,7 @@
 package node
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -108,6 +109,21 @@ func fakeBackend(t *testing.T, model string, calls *atomic.Int32) *httptest.Serv
 				data = append(data, map[string]any{"index": i, "embedding": fakeVector(model, text)})
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": data, "usage": map[string]int{"prompt_tokens": len(req.Input)}})
+		case "/v1/rerank":
+			// Wert = Länge des Dokuments in Tausendsteln, sortiert wie llama.cpp
+			calls.Add(1)
+			var req struct {
+				Documents []string `json:"documents"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			var results []map[string]any
+			for i, d := range req.Documents {
+				results = append(results, map[string]any{"index": i, "relevance_score": float64(len(d)) / 1000})
+			}
+			slices.SortStableFunc(results, func(x, y map[string]any) int {
+				return cmp.Compare(y["relevance_score"].(float64), x["relevance_score"].(float64))
+			})
+			_ = json.NewEncoder(w).Encode(map[string]any{"results": results, "usage": map[string]int{"prompt_tokens": len(req.Documents)}})
 		case "/v1/audio/transcriptions":
 			calls.Add(1)
 			f, _, err := r.FormFile("file")

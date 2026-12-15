@@ -81,7 +81,7 @@ swarmainet client revoke NAME
 
 | An der Fernadresse erreichbar | Nur an der Verwaltungsadresse |
 |---|---|
-| `GET /v1/models`, `POST /v1/chat/completions`, `POST /v1/audio/transcriptions`, `POST /v1/images/generations`, `/v1/jobs` (§ 5.5), `POST /v1/feedback` | `/` (Weboberfläche), `/api/*` (Status, Pause, Fortsetzen, Stopp, Verbinden, Ping, Profil, Kredit) |
+| `GET /v1/models`, `POST /v1/chat/completions`, `POST /v1/audio/transcriptions`, `POST /v1/embeddings`, `POST /v1/rerank`, `POST /v1/images/generations`, `/v1/jobs` (§ 5.5), `POST /v1/feedback` | `/` (Weboberfläche), `/api/*` (Status, Pause, Fortsetzen, Stopp, Verbinden, Ping, Profil, Kredit) |
 
 1. Jeder Pfad, der nicht in der linken Spalte steht, MUSS an der Fernadresse mit `404` antworten, auch mit gültigem Schlüssel.
 2. Die Header aus der [Nutzung](../../docs/de/usage.md#optionale-header) gelten unverändert; `X-SwarmAiNet-Privacy` ist durch § 5.3 begrenzt.
