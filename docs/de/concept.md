@@ -406,7 +406,7 @@ Die P2P-Schicht wurde in Phase 2 robust gemacht, bevor in Phase 3 die Schwarmint
 |---|---|---|
 | 1 · Router | Aufgabenart in Deutsch und Englisch erkennen, auf Wunsch mit einem kleinen eigenen Modell | umgesetzt ([Kooperation](../../spec/de/cooperation.md) § 3.4) |
 | 2 · Planer mit Kompetenzprofil | `decompose` gibt nur ab, was ein anderes Modell nachweislich besser kann oder was dem planenden Modell fehlt | umgesetzt mit `cooperation.selection: bandit` ([Kooperation](../../spec/de/cooperation.md) § 6.3) |
-| 3 · Weitere Spezialisten | Embeddings, Reranking, OCR | als Nächstes |
+| 3 · Weitere Spezialisten | Embeddings, Reranking, OCR | Embeddings als Entwurf ([Retrieval](../../spec/de/retrieval.md)) |
 | 4 · Latenzregler | Antwortzeit je Aufgabenart auf einem Sollwert halten | geplant ([Kooperation](../../spec/de/cooperation.md) § 4) |
 | 5 · Gelernte Auswahl als Standard | Kaskade und Bandit ohne Opt-in | erst, wenn Messungen den Nutzen zeigen |
 | 6 · Mixture of Agents, Debatte | Antworten schichtweise verbessern, Gegenpositionen abwägen | Idee, nur auf Wunsch |
