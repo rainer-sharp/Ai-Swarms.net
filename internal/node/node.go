@@ -206,6 +206,8 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 	if cfg.Cooperation.Selection == "bandit" {
 		// Regler wirken nur mit dem Bandit (spec/cooperation.md § 4).
 		n.Orch.Choose, n.Orch.Theta = n.choose, n.Profile.Theta
+		// Tempostufe des Latenz-Reglers (spec/cooperation.md § 4.3).
+		n.Orch.Speed = n.Profile.Speed
 		// Rollen nach Kompetenzprofil besetzen (spec/cooperation.md § 3.1).
 		n.Orch.Cast = n.cast
 		// Messwerte bei Planung und Besetzung (spec/cooperation.md § 6.3).
@@ -318,12 +320,16 @@ func (n *Node) Ask(ctx context.Context, req orchestrator.Request) (*orchestrator
 	if req.PseudonymizeTerms == nil {
 		req.PseudonymizeTerms = a.PseudonymizeTerms
 	}
+	start := time.Now()
 	ans, err := n.Orch.Run(ctx, req)
 	if errors.Is(err, orchestrator.ErrNoAgent) || errors.Is(err, orchestrator.ErrToolsNotAllowed) {
 		slog.Warn("kein agent wählbar", "bekannt", len(n.Agents()), "freigabe", req.Privacy, "werkzeuge", len(req.Tools) > 0, "beschränkt_auf", req.Agents)
 	}
 	if err == nil {
-		n.recordProfile(ans)
+		// Für den Latenz-Regler zählen nur Aufträge, deren Dauer das Muster
+		// bestimmt: nicht mit Werkzeugen, asynchron, Audio oder Bilderzeugung.
+		latency := len(req.Tools) == 0 && req.Job == nil && req.Audio == nil && req.ImageGen == nil
+		n.recordProfile(ans, time.Since(start), latency)
 		n.recordChecks(ans)
 		n.canaryAfter(ans)
 	}

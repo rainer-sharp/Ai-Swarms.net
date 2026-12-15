@@ -16,6 +16,7 @@ import (
 var english = map[string]string{
 	"Entwurf":           "Draft",
 	"Prüfung":           "Review",
+	"ohne Nachdenken":   "without thinking",
 	"Überarbeitung":     "Revision",
 	"Synthese":          "Synthesis",
 	"Eskalation":        "Escalation",

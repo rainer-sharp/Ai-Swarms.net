@@ -119,6 +119,9 @@ func fakeBackend(t *testing.T, model string, calls *atomic.Int32) *httptest.Serv
 			default:
 				out = "ENTWURF von " + model
 			}
+			if bytes.Contains(body, []byte(`"enable_thinking":false`)) {
+				out = "OHNE NACHDENKEN: " + out // Latenz-Regler (spec/cooperation.md § 4.3)
+			}
 			if req.Stream {
 				// Wort für Wort, mit Pausen, damit der Anbieter mehrere
 				// Zwischenstände schickt.

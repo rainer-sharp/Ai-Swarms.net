@@ -152,8 +152,10 @@ type Cooperation struct {
 
 // Target: Sollwerte einer Aufgabenkategorie (spec/cooperation.md § 4.1).
 type Target struct {
-	Quality float64 `yaml:"quality"` // angestrebte Erfolgsquote, z. B. 0.9
-	// LatencyP90S: p90-Antwortzeit; erst mit dem Latenz-Regler wirksam.
+	// Quality: angestrebte Erfolgsquote, z. B. 0.9; 0: Vorgabe der Kategorie.
+	Quality float64 `yaml:"quality,omitempty"`
+	// LatencyP90S: p90-Antwortzeit in Sekunden für den Latenz-Regler
+	// (spec/cooperation.md § 4.3); 0: Regler aus.
 	LatencyP90S int `yaml:"latency_p90_s,omitempty"`
 	// CascadeError: zulässige Fehlerquote der günstigen Stufe der Kaskade
 	// (Regler für θ); 0: Standard 0,05.
@@ -738,8 +740,8 @@ func (c Config) Validate() error {
 		return fmt.Errorf("cooperation.canary_newcomer_rate %v: erlaubt ist 0 bis 1", r)
 	}
 	for cat, tg := range c.Cooperation.Targets {
-		if tg.Quality <= 0 || tg.Quality > 1 {
-			return fmt.Errorf("cooperation.targets.%s.quality %v: erlaubt ist ein Wert über 0 bis 1", cat, tg.Quality)
+		if tg.Quality < 0 || tg.Quality > 1 {
+			return fmt.Errorf("cooperation.targets.%s.quality %v: erlaubt ist 0 (Vorgabe) bis 1", cat, tg.Quality)
 		}
 		if tg.LatencyP90S < 0 {
 			return fmt.Errorf("cooperation.targets.%s.latency_p90_s: keine negativen Werte", cat)

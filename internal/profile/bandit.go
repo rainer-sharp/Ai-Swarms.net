@@ -6,7 +6,9 @@ package profile
 import (
 	"math"
 	"math/rand/v2"
+	"slices"
 	"strings"
+	"time"
 )
 
 // Bandit über Rezepte (spec/cooperation.md § 3): je Aufgabenkategorie und
@@ -21,6 +23,9 @@ type RecipeStats struct {
 	Beta   float64 `json:"beta"`
 	Tasks  int     `json:"tasks"`  // Aufträge mit diesem Muster
 	Tokens float64 `json:"tokens"` // mittlerer Verbrauch je Auftrag
+	// Seconds: Antwortzeiten der letzten Aufträge mit diesem Muster
+	// (Fristregel des Latenz-Reglers, latency.go).
+	Seconds []float64 `json:"seconds,omitempty"`
 }
 
 // DefaultTargets: Qualitäts-Sollwerte je Kategorie, bis die Konfiguration
@@ -38,7 +43,8 @@ const minTasksForCost = 3
 // Category leitet die Aufgabenkategorie aus der Fähigkeit ab.
 func Category(skill string) string {
 	switch {
-	case strings.HasPrefix(skill, "code."):
+	case skill == "code" || strings.HasPrefix(skill, "code."):
+		// "code" allein: Der Router erkannte Code, aber keine Sprache.
 		return "code"
 	case strings.HasPrefix(skill, "reasoning.math"):
 		return "math"
@@ -57,6 +63,13 @@ type Selection struct {
 	// CascadeErrors: zulässige Fehlerquote der günstigen Stufe der Kaskade je
 	// Kategorie; fehlt sie, gilt DefaultCascadeError.
 	CascadeErrors map[string]float64
+	// LatencyTargets: p90-Antwortzeit in Sekunden je Kategorie; fehlt sie,
+	// ist der Latenz-Regler für die Kategorie aus.
+	LatencyTargets map[string]float64
+}
+
+func (s Selection) latencyTarget(cat string) float64 {
+	return s.LatencyTargets[cat]
 }
 
 func (s Selection) cascadeError(cat string) float64 {
@@ -79,22 +92,40 @@ func (s Selection) target(cat string) float64 {
 // Choose wählt unter feasible ein Muster für eine Aufgabe der Fähigkeit skill.
 // def (das Muster nach Regel) bekommt einen Erfolg Vorsprung als Vorwissen.
 func (p *Profile) Choose(skill string, feasible []string, def string, sel Selection, rng *rand.Rand) string {
+	return p.ChooseWithin(skill, feasible, def, sel, 0, rng)
+}
+
+// ChooseWithin wie Choose, mit der Zeit bis zur Frist der Anfrage
+// (remaining, 0: keine): Muster, deren gemessener p90 länger ist, fallen
+// weg, solange ein anderes bleibt (spec/cooperation.md § 4.3).
+func (p *Profile) ChooseWithin(skill string, feasible []string, def string, sel Selection, remaining time.Duration, rng *rand.Rand) string {
 	if len(feasible) == 0 {
 		return ""
 	}
 	if rng == nil {
 		rng = rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))
 	}
-	// Mindestaufwand des Qualitätsreglers (control.go) gilt auch für die
-	// Exploration.
-	feasible = withEffort(feasible, p.MinEffort(skill))
+	cat := Category(skill)
+	// Mindestaufwand des Qualitätsreglers (control.go) und Höchstaufwand der
+	// Tempostufe (latency.go) gelten auch für die Exploration; verlangt der
+	// Qualitätsregler mehr, als die Tempostufe erlaubt, geht die Qualität vor.
+	minE := p.MinEffort(skill)
+	feasible = withEffort(feasible, minE)
+	if maxE := maxEffortAt(p.Speed(skill)); maxE >= minE {
+		if capped := slices.DeleteFunc(slices.Clone(feasible), func(x string) bool { return effort[x] > maxE }); len(capped) > 0 {
+			feasible = capped
+		}
+	}
+	p.mu.Lock()
+	slow := p.tooSlow(cat, remaining)
+	stats := p.recipes[cat]
+	p.mu.Unlock()
+	if fast := slices.DeleteFunc(slices.Clone(feasible), func(x string) bool { return slow[x] }); len(fast) > 0 {
+		feasible = fast
+	}
 	if rng.Float64() < sel.Exploration {
 		return feasible[rng.IntN(len(feasible))]
 	}
-	cat := Category(skill)
-	p.mu.Lock()
-	stats := p.recipes[cat]
-	p.mu.Unlock()
 	target := sel.target(cat)
 	best, bestSample := "", -1.0
 	cheap, cheapCost := "", math.Inf(1)

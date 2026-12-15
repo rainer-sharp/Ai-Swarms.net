@@ -86,7 +86,9 @@ func TestBanditPriorAndExploration(t *testing.T) {
 }
 
 func TestCategoryRatingAndPersistence(t *testing.T) {
-	for skill, want := range map[string]string{"code.python": "code", "code.review": "code", "reasoning.math": "math", "vision.ocr": "vision", "general": "general"} {
+	// "code" allein: Der Router erkannte Code, aber keine Sprache (§ 3.4).
+	for skill, want := range map[string]string{"code.python": "code", "code": "code", "codex": "general", "code.review": "code",
+		"reasoning.math": "math", "vision.ocr": "vision", "general": "general"} {
 		if Category(skill) != want {
 			t.Fatalf("%s → %s", skill, Category(skill))
 		}

@@ -63,6 +63,7 @@ type LevelStat struct {
 type Controls struct {
 	Quality ControlState `json:"quality"`
 	Cascade ControlState `json:"cascade"`
+	Latency LatencyState `json:"latency"`
 }
 
 type piParams struct {
@@ -193,6 +194,7 @@ func (p *Profile) controlFeedback(t *task, score, weight float64) {
 	c.Quality.observeLevel(score, weight)
 	c.Quality.update(qp, score, weight)
 	c.Quality.applyLevel(qp)
+	c.Latency.observeQuality(score, weight, t.speed)
 	if t.pattern == "cascade" && !t.escalated {
 		cp := cascadeParams
 		cp.target = p.sel.cascadeError(cat)

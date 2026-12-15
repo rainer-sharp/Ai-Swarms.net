@@ -141,6 +141,8 @@ type task struct {
 	// escalated: Die Kaskade hat eskaliert; das Endergebnis stammt nicht
 	// von der günstigen Stufe.
 	escalated bool
+	// speed: Tempostufe des Latenz-Reglers, auf der der Auftrag lief.
+	speed int
 }
 
 // Profile ist sicher für gleichzeitige Nutzung.
@@ -283,6 +285,12 @@ type TaskInfo struct {
 	Steps   []Step
 	// Escalated: Die Kaskade hat eskaliert (Regler für θ, control.go).
 	Escalated bool
+	// Seconds: Zeit von der Anfrage bis zur Endantwort; Latency: der Auftrag
+	// zählt für den Latenz-Regler (nicht mit Werkzeugen, decompose,
+	// asynchron, Kanarien). Speed: seine Tempostufe (latency.go).
+	Seconds float64
+	Latency bool
+	Speed   int
 }
 
 // Record merkt sich einen abgeschlossenen Auftrag, wertet die Urteile
@@ -299,6 +307,9 @@ func (p *Profile) Record(ti TaskInfo) {
 		st := p.recipe(Category(skill), ti.Pattern)
 		st.Tasks++
 		st.Tokens += (float64(ti.Tokens) - st.Tokens) / float64(st.Tasks)
+	}
+	if ti.Latency && ti.Seconds > 0 {
+		p.recordSeconds(Category(skill), ti.Pattern, ti.Seconds, ti.Speed)
 	}
 	for i, s := range steps {
 		if s.Role != RoleVerifier || s.Verdict == "" {
@@ -319,7 +330,7 @@ func (p *Profile) Record(ti TaskInfo) {
 		}
 		p.play(steps[j], sk, score, WeightVerifier)
 	}
-	p.tasks = append(p.tasks, &task{id: taskID, skill: skill, pattern: ti.Pattern, steps: slices.Clone(steps), given: map[int]bool{}, escalated: ti.Escalated})
+	p.tasks = append(p.tasks, &task{id: taskID, skill: skill, pattern: ti.Pattern, steps: slices.Clone(steps), given: map[int]bool{}, escalated: ti.Escalated, speed: ti.Speed})
 	if len(p.tasks) > taskMemory {
 		p.tasks = p.tasks[len(p.tasks)-taskMemory:]
 	}

@@ -65,6 +65,20 @@ type ChatRequest struct {
 	// ResponseFormat erzwingt eine strukturierte Antwort (JSON-Schema, siehe
 	// SchemaFormat); Backends ohne Unterstützung bekommen es nicht (Chat).
 	ResponseFormat json.RawMessage `json:"response_format,omitempty"`
+	// ChatTemplateKwargs und ReasoningEffort schalten das Nachdenken ab
+	// (WithoutThinking); Server, die sie nicht kennen, übergehen sie.
+	ChatTemplateKwargs map[string]bool `json:"chat_template_kwargs,omitempty"`
+	ReasoningEffort    string          `json:"reasoning_effort,omitempty"`
+}
+
+// WithoutThinking bittet den Server, ohne Nachdenken zu antworten
+// (spec/cooperation.md § 4.3): vLLM und llama.cpp über das Chat-Template
+// (enable_thinking), gpt-oss kennt nur eine geringe Denkstufe.
+func (r *ChatRequest) WithoutThinking(family string) {
+	r.ChatTemplateKwargs = map[string]bool{"enable_thinking": false}
+	if strings.Contains(strings.ToLower(family), "gpt") {
+		r.ReasoningEffort = "low"
+	}
 }
 
 // SchemaFormat: response_format im OpenAI-Format für ein JSON-Schema; nil,

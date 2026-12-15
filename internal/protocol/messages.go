@@ -169,7 +169,14 @@ type Limits struct {
 	MaxBytes     int          `json:"max_bytes"`
 	PrivacyClass PrivacyClass `json:"privacy_class"`
 	Depth        int          `json:"depth"`
+	// Thinking: ThinkingOff bittet den Anbieter, ohne Nachdenken zu
+	// antworten (Latenz-Regler, spec/cooperation.md § 4.3). Ältere Anbieter
+	// übergehen das Feld.
+	Thinking string `json:"thinking,omitempty"`
 }
+
+// ThinkingOff: Antwort ohne Nachdenken (Limits.Thinking).
+const ThinkingOff = "off"
 
 type ProposePayload struct {
 	SubtaskID string        `json:"subtask_id"`

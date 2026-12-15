@@ -2,7 +2,7 @@
 
 [English](../cooperation.md) · **Deutsch**
 
-Status: **Entwurf**; Stufen 1 und 2 (Kompetenzprofil, Bandit, Kaskade; § 2, § 3, § 5, § 11) am 21.11.2026 umgesetzt. Der Bandit ist Opt-in (`cooperation.selection: bandit`); standardmäßig gilt die bisherige Regel. Latenz-Regler als Entwurf in § 4.3 (15.12.2026).
+Status: **Entwurf**; Stufen 1 und 2 (Kompetenzprofil, Bandit, Kaskade; § 2, § 3, § 5, § 11) am 21.11.2026 umgesetzt. Der Bandit ist Opt-in (`cooperation.selection: bandit`); standardmäßig gilt die bisherige Regel. Latenz-Regler am 15.12.2026 umgesetzt (§ 4.3).
 
 Bisher entscheidet der Orchestrator nach festen Regeln: Er nimmt das Muster aus der Konfiguration oder der Anfrage und den Prüfer nach Familie und `strength` (eine Selbstauskunft). Phase 3 ersetzt das durch **gemessene Erfahrung**:
 
@@ -147,7 +147,7 @@ Erst beim Ausführen werden die Rollen mit konkreten Agenten besetzt: der Erstel
 
 Die bisherige regelbasierte Auswahl wird zum **Vorwissen** (Prior) des Bandits und zum Rückfall, solange zu wenig Daten vorliegen.
 
-**Umsetzung (Stufe 2):** Rezepte sind die Muster `single`, `cascade`, `draft_verify_synthesize`, `parallel`, `parallel_verify`; besetzt werden sie nach Profil (Thompson Sampling): Unter Agenten, die für die Fähigkeit gleich geeignet und nicht ausgelastet sind, wird Ersteller, wer die höchste Ziehung aus N(r, RD) seiner Glicko-2-Bewertung hat, Prüfer, wer die höchste Ziehung aus Beta über seine richtigen und falschen Urteile hat, mit Vorwissen aus `strength` im Umfang von drei Urteilen. Gut bewertete Agenten kommen meist zuerst, unsichere und neue erhalten Gelegenheiten im Verhältnis zu ihrer Unsicherheit; einen festen Erkundungsanteil braucht die Besetzung deshalb nicht. Planer und Synthese bleiben beim stärksten Modell (§ 6); die Kaskade nutzt die Bewertungen wie in § 5. Ein Muster gilt als besetzbar, wenn die zugelassenen Agenten es füllen können: Alles außer `single` braucht zwei Modellfamilien. Je Aufgabenkategorie (aus der Fähigkeit abgeleitet: `code.*` → code, `reasoning.math` → math, sonst general …) und Muster führt der Knoten Beta(1+α, 1+β) über die Erfolgsquote, mit α und β als gewichteten Erfolgen und Misserfolgen der **Endergebnisse** (objektives Feedback Gewicht 1, Nutzerfeedback ¼; Zwischenschritte gehen nur ins Kompetenzprofil). Das Muster aus `tasks.pattern` bekommt einen Erfolg als Vorwissen. Kosten sind die mittleren Tokens je Auftrag, sobald mindestens 3 Aufträge beobachtet sind, vorher grobe Werte aus Benchmark Runde 1. Sollwerte standardmäßig: code 0,9, math 0,95, sonst 0,85; Erkundung 5 %. Die Antwort nennt, wer das Muster gewählt hat (`selected_by`: `request`, `rules`, `bandit`).
+**Umsetzung (Stufe 2):** Rezepte sind die Muster `single`, `cascade`, `draft_verify_synthesize`, `parallel`, `parallel_verify`; besetzt werden sie nach Profil (Thompson Sampling): Unter Agenten, die für die Fähigkeit gleich geeignet und nicht ausgelastet sind, wird Ersteller, wer die höchste Ziehung aus N(r, RD) seiner Glicko-2-Bewertung hat, Prüfer, wer die höchste Ziehung aus Beta über seine richtigen und falschen Urteile hat, mit Vorwissen aus `strength` im Umfang von drei Urteilen. Gut bewertete Agenten kommen meist zuerst, unsichere und neue erhalten Gelegenheiten im Verhältnis zu ihrer Unsicherheit; einen festen Erkundungsanteil braucht die Besetzung deshalb nicht. Planer und Synthese bleiben beim stärksten Modell (§ 6); die Kaskade nutzt die Bewertungen wie in § 5. Ein Muster gilt als besetzbar, wenn die zugelassenen Agenten es füllen können: Alles außer `single` braucht zwei Modellfamilien. Je Aufgabenkategorie (aus der Fähigkeit abgeleitet: `code` und `code.*` → code, `reasoning.math` → math, sonst general …) und Muster führt der Knoten Beta(1+α, 1+β) über die Erfolgsquote, mit α und β als gewichteten Erfolgen und Misserfolgen der **Endergebnisse** (objektives Feedback Gewicht 1, Nutzerfeedback ¼; Zwischenschritte gehen nur ins Kompetenzprofil). Das Muster aus `tasks.pattern` bekommt einen Erfolg als Vorwissen. Kosten sind die mittleren Tokens je Auftrag, sobald mindestens 3 Aufträge beobachtet sind, vorher grobe Werte aus Benchmark Runde 1. Sollwerte standardmäßig: code 0,9, math 0,95, sonst 0,85; Erkundung 5 %. Die Antwort nennt, wer das Muster gewählt hat (`selected_by`: `request`, `rules`, `bandit`).
 
 ### 3.3 Abgrenzung
 
@@ -205,7 +205,7 @@ Das Modell wurde 139-mal gefragt, immer mit brauchbarer Antwort, im Median in 0,
 |---|---|---|---|
 | Qualität (außen) | gefilterte Erfolgsquote je Kategorie | `q*`, z. B. 0,9 | Aufwandsbudget: Zahl der Modelle, Prüfrunden |
 | Kaskade | Fehlerquote der günstigen Stufe | z. B. ≤ 5 % | Konfidenzschwelle `θ` für die Eskalation |
-| Latenz | p90-Antwortzeit je Kategorie | z. B. 20 s | Nachdenken von Prüfer und Synthese, Höchstaufwand (§ 4.3); später Parallelität, Fallback-Timeout |
+| Latenz | p90-Antwortzeit je Kategorie | z. B. 20 s | Nachdenken von Prüfer, Synthese und Planer, Höchstaufwand (§ 4.3); später Parallelität, Fallback-Timeout |
 | Eigene Last | Schwarmlast auf der eigenen Hardware | strengste Grenze der Ressourcen-Policy | angenommene Jobs, Slots (wie bisher im REM) |
 
 ### 4.2 Regelgesetz und Regeln
@@ -230,11 +230,11 @@ Sollwerte und Reglerparameter je Kategorie sind konfigurierbar (`cooperation.tar
 
 - **Qualität:** Ist ist die Erfolgsquote der Endergebnisse aus Rückmeldungen (objektiv mit vollem Gewicht, Nutzerfeedback mit ¼), geglättet mit α = 0,1. Stellgröße ist ein **Mindestaufwand** für den Bandit in Stufen 0 bis 3 (`single` 0; `cascade` und `parallel` 1; `draft_verify_synthesize` 2; `parallel_verify` 3); bei Stufe 0 gibt es keine Vorgabe. Verstärkungen `K_p` = 2, `K_i` = 0,05, `u_0` = 0; der Aufwand steigt ab 0,02 unter dem Sollwert und fällt erst ab 0,05 darüber, damit kein Grenzzyklus entsteht, wenn keine Stufe den Sollwert genau trifft. Stufenwechsel brauchen eine Hysterese von 0,15 und eine Abklingzeit von 20 Rückmeldungen. Zusätzlich merkt sich der Regler die Quote je Stufe: Auf eine Stufe, die den Sollwert vor kurzem verfehlt hat, geht er nicht zurück; er probiert sie erst nach 1000 Rückmeldungen wieder.
 - **Kaskade:** Ist ist die Fehlerquote nicht eskalierter Kaskaden (Rückmeldung zum Endergebnis), Sollwert `cascade_error` (Standard 0,05), Stellgröße `θ` zwischen 0 und 0,95, Start bei 0 (Kriterium 3 aus). Verstärkungen `K_p` = 0,5, `K_i` = 0,05, Totzone ±0,02.
-- **Noch nicht:** Latenz-Regler (Entwurf in § 4.3), AIMD und Zufallsversatz gegen Schwingungen im Netz. Simulationen mit künstlichen Agenten bekannter Qualität stehen in `internal/profile/control_test.go`: Der Qualitätsregler pendelt sich auf der günstigsten Stufe ein, die den Sollwert erreicht; der Kaskadenregler hält die Fehlerquote bei 5 % (ohne `θ` in der Simulation 11 %).
+- **Noch nicht:** AIMD und Zufallsversatz gegen Schwingungen im Netz. Simulationen mit künstlichen Agenten bekannter Qualität stehen in `internal/profile/control_test.go`: Der Qualitätsregler pendelt sich auf der günstigsten Stufe ein, die den Sollwert erreicht; der Kaskadenregler hält die Fehlerquote bei 5 % (ohne `θ` in der Simulation 11 %).
 
-### 4.3 Latenz-Regler (Entwurf)
+### 4.3 Latenz-Regler
 
-Status: **Entwurf** vom 15.12.2026, Messungen unten. Der Regelkreis hält die p90-Antwortzeit einer Kategorie bei `cooperation.targets.<kategorie>.latency_p90_s`. Ohne solchen Sollwert ist er aus, und nichts ändert sich.
+Status: **umgesetzt** am 15.12.2026, Abnahme unten; Diskussion: [Issue #12](https://github.com/rainer-sharp/Ai-Swarms.net/issues/12). Der Regelkreis hält die p90-Antwortzeit einer Kategorie bei `cooperation.targets.<kategorie>.latency_p90_s`. Ohne solchen Sollwert ist er aus, und nichts ändert sich.
 
 **Messung (15.12.2026):** ein Knoten mit drei Modellen: Qwen3.8 Flash (Reasoning-Modell, vLLM auf einem GPU-Server), `llama3.1:8b` und `gemma3:4b` (Ollama auf einem zweiten GPU-Server). 8 Aufgaben (3 allgemein, 3 Code, 2 Mathe, deutsch und englisch) mit jedem der fünf Muster, zwei Runden, eine Anfrage nach der anderen, ohne Streaming; Zeiten in Sekunden von der Anfrage bis zur Endantwort.
 
@@ -274,18 +274,34 @@ Status: **Entwurf** vom 15.12.2026, Messungen unten. Der Regelkreis hält die p9
 
 Regeln:
 
-1. **Ist-Größe:** die Zeit von der Anfrage bis zur Endantwort jedes eigenen Auftrags der Kategorie, auch ohne Rückmeldung; p90 über die letzten 50 Aufträge. Nicht gezählt: Aufträge mit Werkzeugen (ihre Dauer hängt vom Kreislauf der Anwendung ab), `decompose`, asynchrone Aufträge und Kanarien, die eigene Fristen haben.
-2. **Regelgesetz:** PI wie in § 4.2 auf den relativen Fehler `e = (p90 − Soll) / Soll`. Die Stufe steigt, wenn p90 über dem Sollwert liegt, und fällt erst, wenn p90 unter dem 0,7-Fachen des Sollwerts liegt, damit sie nicht zwischen zwei Stufen pendelt. Hysterese 0,15, Abklingzeit 10 Aufträge zwischen zwei Änderungen, Anti-Windup bei 0 und 5. Startwerte `K_p` = 1, `K_i` = 0,1, in der Simulation zu prüfen.
-3. **Qualität geht vor:** Der Mindestaufwand des Qualitätsreglers gewinnt immer gegen den Höchstaufwand der Stufen 3 bis 5; von diesen Stufen gilt dann nur der Teil zum Nachdenken. Wie beim Qualitätsregler merkt sich der Knoten aus Rückmeldungen die Erfolgsquote je Tempostufe. Eine Stufe, auf der sie unter `q*` lag, wird für die nächsten 1000 Rückmeldungen nicht genutzt; der Regelkreis bleibt dann darunter, auch wenn die Antwortzeit über dem Sollwert bleibt.
-4. **Frist der Anfrage:** Unabhängig vom Regelkreis lässt der Bandit Muster weg, deren gemessener p90 in dieser Kategorie länger ist als die Zeit bis zur Frist der Anfrage, solange ein anderes Muster bleibt.
+1. **Ist-Größe:** die Zeit von der Anfrage bis zur Endantwort jedes eigenen Auftrags der Kategorie, auch ohne Rückmeldung; p90 der Aufträge seit dem letzten Stufenwechsel, höchstens der letzten 50. Der Regler greift ab 10 Aufträgen; nach einem Wechsel beginnt das Fenster neu, damit es die neue Stufe zeigt und nicht die alte. Nicht gezählt: Aufträge mit Werkzeugen (ihre Dauer hängt vom Kreislauf der Anwendung ab), `decompose`, asynchrone Aufträge und Kanarien, die eigene Fristen haben.
+2. **Regelgesetz:** PI wie in § 4.2 auf den relativen Fehler `e = (p90 − Soll) / Soll`. Die Stufe steigt, wenn p90 über dem Sollwert liegt, und fällt erst, wenn p90 unter dem 0,7-Fachen des Sollwerts liegt, damit sie nicht zwischen zwei Stufen pendelt. Hysterese 0,15, Abklingzeit 10 Aufträge zwischen zwei Änderungen, Anti-Windup bei 0 und 5, `K_p` = 1, `K_i` = 0,1. Der Knoten merkt sich den letzten p90 je Stufe: Er geht nicht auf eine Stufe zurück, die in den letzten 200 Aufträgen über dem Sollwert lag; danach probiert er sie für mindestens 10 Aufträge erneut.
+3. **Qualität geht vor:** Der Mindestaufwand des Qualitätsreglers gewinnt immer gegen den Höchstaufwand der Stufen 3 bis 5; von diesen Stufen gilt dann nur der Teil zum Nachdenken. Der Knoten führt aus Rückmeldungen die Erfolgsquote je Tempostufe, abklingend, so dass etwa die letzten 50 zählen. Eine Stufe gilt erst als verfehlt, wenn ab 10 Rückmeldungen auch die obere Grenze des einseitigen 95-%-Intervalls unter `q*` − 0,02 liegt; der Regelkreis verlässt sie dann und betritt sie für die nächsten 1000 Rückmeldungen nicht, auch wenn die Antwortzeit über dem Sollwert bleibt. (Ein einfacher gleitender Mittelwert sperrte in der Simulation Stufen mit 95 % Erfolg, weil er zufällig absackte.)
+4. **Frist der Anfrage:** Unabhängig vom Regelkreis lässt der Bandit Muster weg, deren gemessener p90 in dieser Kategorie (die letzten 50 Aufträge mit diesem Muster, ab 10) länger ist als die Zeit bis zur Frist der Anfrage, solange ein anderes Muster bleibt.
 5. **Ohne Nachdenken** ist eine Bitte an den Anbieter, neues optionales Feld `limits.thinking: "off"`. Der Anbieter übersetzt sie für sein Backend: vLLM und llama.cpp `chat_template_kwargs.enable_thinking: false`; gpt-oss `reasoning_effort: low`. Über die OpenAI-API von Ollama schalteten weder `think: false` noch `reasoning_effort: none` das Nachdenken von Qwen3-VL ab ([OCR](ocr.md) § 7); solche Backends bleiben einfach langsamer. Anbieter älterer Versionen übergehen das Feld. Ersteller denken immer wie gewohnt: Ihre Antwort ist das Ergebnis.
 6. **Harte Grenzen bleiben:** Der Regelkreis ändert weder Freigabeklasse noch Besetzungsregeln und setzt sich nie über die Ressourcen-Policy anderer Knoten hinweg. Jede Stufe senkt die Last, keine erhöht sie.
-7. **Einschalten:** nur mit `cooperation.selection: bandit` und einem `latency_p90_s` für die Kategorie.
-8. **Sichtbar:** Zustand in `GET /api/profile` (`controls.<kategorie>.latency` mit `level`, `p90`, `window`); Schritte ohne Nachdenken tragen `thinking: "off"` in `steps[]`, und der Denkbereich sagt es.
+7. **Einschalten:** nur mit `cooperation.selection: bandit` und einem `latency_p90_s` für die Kategorie; `quality` darf dann fehlen (Vorgabe).
+8. **Sichtbar:** Zustand in `GET /api/profile` (`controls.<kategorie>.latency` mit `level`, `p90`, `window`, `levels`); die Antwort nennt die Stufe in `speed_level`, Schritte ohne Nachdenken tragen `thinking: "off"` in `steps[]`, und der Denkbereich sagt es.
 
 **Später:** Hedging, also eine zweite Kopie eines langsamen Schritts bei einem anderen freien Agenten nach einer Verzögerung, die der Regelkreis einstellt, für Netze mit Warteschlangen (Mehrlast höchstens 10 %, nur freie Agenten); die Zahl der Modelle bei `parallel`; die Zeit bis zum ersten sichtbaren Text bei gestreamten Antworten.
 
-**Abnahme:**
+**Abnahme: erfüllt am 15.12.2026**, bis auf die Zahl der Stufenwechsel am Anfang des Messfensters bei allgemeinen Aufgaben. Aufbau wie bei der Messung oben, mit `cooperation.selection: bandit` und den Sollwerten allgemein 20 s und Code 60 s; 400 Aufträge nacheinander, ohne Rückmeldungen (der Bandit wählte die Muster deshalb frei innerhalb der Grenzen).
+
+| Anforderung | Ergebnis |
+|---|---|
+| Simulation: niedrigste ausreichende Stufe, Qualität zuerst, eingeschwungen höchstens ein Wechsel je 50 Aufträge, Fristregel; Nachdenken nur bei Prüfer, Synthese und Planer; das Feld erreicht das Backend des Anbieters | `internal/profile/latency_test.go` (fünf Startwerte), `internal/orchestrator/latency_test.go`, `internal/node/latency_test.go`, `internal/backend/thinking_test.go` |
+| Allgemein, p90 der Aufträge 51–150 höchstens 20 % über 20 s | **21,1 s** (Stufe 0 im Anlauf: 43,5 s); der Regler stieg Stufe für Stufe bis 5 (nur `single`), Median 5,1 s |
+| Code, p90 der Aufträge 51–150 höchstens 20 % über 60 s | **42,1 s** (Stufe 0: 97 s), eingependelt auf Stufe 2, Median 18,1 s |
+| Höchstens ein Stufenwechsel je 50 Aufträge | Code: keiner in 125 Aufträgen. Allgemein: **3 in den Aufträgen 51–150** (der letzte Schritt hinauf auf 5 bei Auftrag 55, dann eine Probe von Stufe 4 und zurück); danach keiner in 75 Aufträgen |
+| Qualität ohne Nachdenken | Flash als Prüfer zu 16 Entwürfen, 8 davon mit bekannten Fehlern (falscher Startwert, falsche Schleifengrenze, `set` verliert die Reihenfolge, `MAX` statt `SUM`, sachlich falsche Erklärungen): ohne Nachdenken 8 von 8 Fehlern gefunden und 7 von 8 richtigen Entwürfen angenommen, Median 1,5 s; mit Nachdenken 8 von 8 und 4 von 8, Median 7,0 s. Wenige Fälle; ein Verlust ist nicht zu sehen |
+| Fehler | keiner der 400 Aufträge scheiterte; Flash als Prüfer oder Synthese ohne Nachdenken 4,3 s im Median (158 Schritte), mit Nachdenken 36,7 s (23 Schritte) |
+
+**Gefundene Grenzen:**
+
+- **Ersteller denken immer.** Auf Stufe 5 bleibt nur `single`, und das Reasoning-Modell denkt als Ersteller weiter: Ein eskalierter Ersteller brauchte allein 235 s. Der allgemeine Sollwert wurde deshalb nur knapp erreicht; ein niedrigerer ist mit diesem Modell nicht zu schaffen.
+- **`code` ohne Sprache zählte als allgemein:** Der Router nennt die Fähigkeit `code` ohne Sprache, wenn er keine erkennt (SQL, Bash, Go in der Messung); solche Aufträge zählten für die Kategorie general. Mit der Abnahme behoben: `code` und `code.*` zählen als Code, auch für Bandit und Qualitätsregler.
+
+**Abnahmekriterien** (wie im Entwurf):
 
 - **Simulation** mit künstlichen Agenten bekannter Dauer und Qualität (wie `internal/profile/control_test.go`): Der Regelkreis pendelt sich auf der niedrigsten Stufe ein, die den Sollwert erreicht; er unterschreitet nie den Qualitäts-Sollwert; eingeschwungen höchstens ein Stufenwechsel je 50 Aufträge; die Fristregel.
 - **Hardware**, Aufbau wie bei der Messung, Sollwerte allgemein 20 s und Code 60 s: nach 50 Aufträgen je Kategorie p90 über die nächsten 100 Aufträge höchstens 20 % über dem Sollwert, höchstens ein Stufenwechsel je 50 Aufträge; Kanarien und Prüferurteile zu Entwürfen mit bekannten Fehlern zeigen, ob die Qualität ohne Nachdenken hält.
@@ -452,7 +468,7 @@ Neue Nachrichten und Felder (Versionierung wie bisher: neue optionale Payload-Fe
 | Protokoll `/swarmainet/job/0.1` | asynchrone Aufträge: `JOB_SUBMIT`, `JOB_STATUS`, `JOB_RESULT`, `JOB_CANCEL` (umgesetzt, § 7.4) |
 | Protokoll `/swarmainet/lease/0.1` | `LEASE_CHECKPOINT`, `LEASE_RENEW`, `LEASE_RESULT` (Koordinator → Ersatz), `LEASE_ACK` (umgesetzt, § 7.4) |
 | `ProposePayload.job` | `{id, epoch}`: Auftrag und Lease-Epoche eines Teilauftrags (§ 7.3, umgesetzt) |
-| `limits.thinking` | `"off"`: Antwort ohne Nachdenken, für Prüfer, Synthese und Planer auf den Tempostufen 1 und 2 (§ 4.3, Entwurf) |
+| `limits.thinking` | `"off"`: Antwort ohne Nachdenken, für Prüfer, Synthese und Planer auf den Tempostufen 1 und 2 (§ 4.3, umgesetzt) |
 | `TRUST_ATTESTATION` | weiterhin zurückgestellt (§ 2.4) |
 
 Gateway:
@@ -508,7 +524,7 @@ Kennzahlen zusätzlich zum Messplan: Konvergenz des Bandits (wie viele Aufträge
 
 1. ✅ **Kompetenzprofil und Signale:** Glicko-2 je Agent und Fähigkeit, Prüferbewertung, Signale aus Benchmark, Prüferurteil und `POST /v1/feedback`; Anzeige über `GET /api/profile`. Prüfbar mit künstlichen Agenten bekannter Qualität. Umgesetzt in `internal/profile`; Vorwissen aus `strength`, Prüferurteile je Schritt (`steps[].verdict`). Noch nicht: Paarvergleiche aus parallelen Mustern.
 2. ✅ **Bandit über Rezepte** mit der heutigen Auswahl als Vorwissen, und Muster **Kaskade**. Umgesetzt mit festen Regeln für „unsicher“ (§ 5); Ersteller und Prüfer nach Profil besetzt (§ 3.2); Opt-in über `cooperation.selection: bandit`.
-3. ✅ **PI-Regler** für den Prüfaufwand je Kategorie, dazu der Regler für `θ` mit Kriterium 3 der Kaskade (§ 4.2, § 5). Noch nicht: Latenz-Regler (Entwurf in § 4.3).
+3. ✅ **PI-Regler** für den Prüfaufwand je Kategorie, dazu der Regler für `θ` mit Kriterium 3 der Kaskade (§ 4.2, § 5). Latenz-Regler umgesetzt (§ 4.3).
 4. ✅ **Task-Graph**: Planer, Zerlegen und Verteilen, Synthese. Muster `decompose`, nur auf Wunsch (§ 6). Noch nicht: Wahl durch den Bandit, verschachtelte Zerlegung.
 5. ✅ **Asynchrone Aufträge und Lease-Koordinator**, Ausfalltests (§ 7.4): Ausfall und Rückkehr des Koordinators über drei Knoten in Tests, Ausfall auf Hardware mit echten Lease-Zeiten. Noch nicht: Idempotenz über Teilauftrags-IDs.
 6. ✅ **Canary-Aufgaben** und Manipulationstests (§ 2.3, § 10): Kanarien für Ersteller und Prüfer, Manipulationstests als Simulation, Kanarien auf Hardware mit echten Modellen geprüft; Vertrauen in Prüfer nach ausgewogener Trefferquote. Code-Kanarien mit der Sandbox umgesetzt (Phase 4) und auf Hardware geprüft. Noch nicht: Manipulationstests auf Hardware.

@@ -451,7 +451,7 @@ func (r *run) runImageNode(ctx context.Context, n planNode, req Request) (string
 	if req.Privacy == protocol.PrivacyReduced {
 		req.Privacy = protocol.PrivacyTrusted // eine pseudonymisierte Beschreibung ergäbe Platzhalter im Bild
 	}
-	c := &run{o: r.o, req: req, taskID: r.taskID, budget: r.budget, en: r.en}
+	c := &run{o: r.o, req: req, taskID: r.taskID, budget: r.budget, en: r.en, speed: r.speed}
 	c.ans = &Answer{TaskID: r.taskID, Skill: SkillImageGen, Pattern: PatternSingle}
 	err := c.single(ctx)
 	r.mu.Lock()
@@ -596,7 +596,7 @@ func (r *run) runNode(ctx context.Context, n planNode, deps map[string]string) (
 	if n.Skill == SkillImageGen {
 		return r.runImageNode(ctx, n, req)
 	}
-	c := &run{o: r.o, req: req, taskID: r.taskID, budget: r.budget, en: r.en}
+	c := &run{o: r.o, req: req, taskID: r.taskID, budget: r.budget, en: r.en, speed: r.speed}
 	c.ans = &Answer{TaskID: r.taskID, Skill: n.Skill}
 	p := c.fallbackPattern()
 	if r.o.Choose != nil {

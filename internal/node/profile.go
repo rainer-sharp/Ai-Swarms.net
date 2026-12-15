@@ -4,6 +4,8 @@
 package node
 
 import (
+	"time"
+
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/credit"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/orchestrator"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/profile"
@@ -13,7 +15,9 @@ import (
 // recordProfile übergibt einen abgeschlossenen Auftrag an das Kompetenzprofil
 // (spec/cooperation.md § 2). Mit cooperation.selection: bandit besetzt der
 // Orchestrator die Rollen danach (cast).
-func (n *Node) recordProfile(ans *orchestrator.Answer) {
+// took ist die Zeit bis zur Endantwort; latency sagt, ob sie für den
+// Latenz-Regler zählt (spec/cooperation.md § 4.3).
+func (n *Node) recordProfile(ans *orchestrator.Answer, took time.Duration, latency bool) {
 	if n.Profile == nil || ans == nil {
 		return
 	}
@@ -35,7 +39,7 @@ func (n *Node) recordProfile(ans *orchestrator.Answer) {
 	// Seltenheit vor Record: die Bewertung muss schon vor diesem Auftrag bestehen.
 	rare := n.rareSteps(ans, steps)
 	n.Profile.Record(profile.TaskInfo{ID: ans.TaskID, Skill: ans.Skill, Pattern: string(ans.Pattern), Tokens: tokens, Steps: steps,
-		Escalated: ans.Escalated})
+		Escalated: ans.Escalated, Seconds: took.Seconds(), Latency: latency && ans.Pattern != orchestrator.PatternDecompose, Speed: ans.Speed})
 	for _, sub := range rare {
 		n.bonus(sub, credit.BonusRarity)
 	}
@@ -66,8 +70,12 @@ func (n *Node) cast(a orchestrator.Agent, skill string, verifier bool) float64 {
 
 // selection: Einstellungen für Bandit und Regler aus cooperation.
 func (n *Node) selection() profile.Selection {
-	sel := profile.Selection{Exploration: n.Cfg.Cooperation.Exploration, Targets: map[string]float64{}, CascadeErrors: map[string]float64{}}
+	sel := profile.Selection{Exploration: n.Cfg.Cooperation.Exploration, Targets: map[string]float64{}, CascadeErrors: map[string]float64{},
+		LatencyTargets: map[string]float64{}}
 	for cat, tg := range n.Cfg.Cooperation.Targets {
+		if tg.LatencyP90S > 0 {
+			sel.LatencyTargets[cat] = float64(tg.LatencyP90S)
+		}
 		if tg.Quality > 0 {
 			sel.Targets[cat] = tg.Quality
 		}
@@ -84,7 +92,7 @@ func (n *Node) choose(c orchestrator.Choice) orchestrator.Pattern {
 	for i, p := range c.Feasible {
 		feasible[i] = string(p)
 	}
-	return orchestrator.Pattern(n.Profile.Choose(c.Skill, feasible, string(c.Default), n.selection(), nil))
+	return orchestrator.Pattern(n.Profile.ChooseWithin(c.Skill, feasible, string(c.Default), n.selection(), c.Remaining, nil))
 }
 
 // Feedback nimmt eine Rückmeldung zu einem eigenen Auftrag an (POST /v1/feedback).

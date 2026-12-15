@@ -126,6 +126,8 @@ type Choice struct {
 	Skill    string
 	Feasible []Pattern // mit den verfügbaren Agenten besetzbar
 	Default  Pattern   // Muster nach Regel (tasks.pattern)
+	// Remaining: Zeit bis zur Frist der Anfrage; 0: keine Frist.
+	Remaining time.Duration
 }
 
 type Request struct {
@@ -237,6 +239,9 @@ type Step struct {
 	// SubtaskID: Teilauftrag des Schritts, wie in seiner Quittung
 	// (spec/credit.md § 6.1).
 	SubtaskID string `json:"subtask_id,omitempty"`
+	// Thinking: "off", wenn der Schritt ohne Nachdenken laufen sollte
+	// (Latenz-Regler, spec/cooperation.md § 4.3).
+	Thinking string `json:"thinking,omitempty"`
 }
 
 // Answer trägt Herkunft, Prüfurteil und Einschränkungen.
@@ -263,6 +268,9 @@ type Answer struct {
 	Graph []GraphNode `json:"graph,omitempty"`
 	// Check: Ergebnis der Prüffälle für die Endantwort (Request.Checks).
 	Check *CheckResult `json:"check,omitempty"`
+	// Speed: Tempostufe des Latenz-Reglers für diesen Auftrag (0–5,
+	// spec/cooperation.md § 4.3).
+	Speed int `json:"speed_level,omitempty"`
 }
 
 type Orchestrator struct {
@@ -308,6 +316,9 @@ type Orchestrator struct {
 	EmbedRef func(protocol.EmbedInfo) bool
 	// RerankRef: dasselbe für Reranking-Modelle (spec/retrieval.md § 8.2).
 	RerankRef func(protocol.RerankInfo) bool
+	// Speed liefert die Tempostufe des Latenz-Reglers für eine Fähigkeit
+	// (0–5, spec/cooperation.md § 4.3); nil oder 0: wie bisher.
+	Speed func(skill string) int
 	// ImageOCR: Bilder einer Chat-Anfrage zuerst von OCR-Agenten lesen
 	// lassen (spec/ocr.md § 4): fallback (auch leer), always, never.
 	ImageOCR string
@@ -444,6 +455,8 @@ type run struct {
 	mu     sync.Mutex
 	images bool              // Anfrage mit Bildern: nur Agenten mit Vision
 	levels map[string]string // decompose: Stufe je Fähigkeit (fit.go)
+	// speed: Tempostufe des Latenz-Reglers (thinkingOff).
+	speed int
 	// part: Teilauftrag von dispatchParts (parts.go). Ist der Anbieter nicht
 	// erreichbar, kehrt exec sofort zurück: Die Verteilung weicht selbst auf
 	// einen anderen aus, statt bis zu unavailMaxWait auf diesen zu warten.
@@ -458,6 +471,22 @@ type run struct {
 	emitMu   sync.Mutex
 	reasoned bool // schon Text in der Denkphase
 	blank    bool // Denkphase endet mit einer Leerzeile
+}
+
+// MaxSpeed: höchste Tempostufe des Latenz-Reglers.
+const MaxSpeed = 5
+
+// thinkingOff: Auf Tempostufe 1 antworten Prüfer ohne Nachdenken, ab Stufe 2
+// auch Synthese und Planer (spec/cooperation.md § 4.3). Ersteller denken
+// immer wie gewohnt: Ihre Antwort ist das Ergebnis.
+func (r *run) thinkingOff(role protocol.Role) bool {
+	switch role {
+	case protocol.RoleVerifier:
+		return r.speed >= 1
+	case protocol.RoleSynthesizer, protocol.RolePlanner:
+		return r.speed >= 2
+	}
+	return false
 }
 
 // budget zählt die Teilaufträge eines Auftrags gegen limits.max_subtasks.
@@ -615,6 +644,10 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 		r.routeModel(ctx)
 		req.Skill = r.req.Skill
 	}
+	if o.Speed != nil && req.Audio == nil && req.ImageGen == nil {
+		r.speed = min(max(o.Speed(req.Skill), 0), MaxSpeed)
+		r.ans.Speed = r.speed
+	}
 	if o.Discover != nil && (req.Privacy == protocol.PrivacyPublic || req.Privacy == protocol.PrivacyReduced) {
 		o.Discover(ctx, req.Skill)
 	}
@@ -630,7 +663,11 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 	if req.Pattern == "" {
 		r.req.Pattern, r.ans.SelectedBy = cmp.Or(o.Default, PatternDraftVerify), "rules"
 		if o.Choose != nil {
-			if p := o.Choose(Choice{Skill: req.Skill, Feasible: r.feasible(), Default: r.req.Pattern}); p != "" {
+			var remaining time.Duration
+			if d := req.Limits.Deadline; !d.IsZero() {
+				remaining = max(time.Until(d), time.Millisecond)
+			}
+			if p := o.Choose(Choice{Skill: req.Skill, Feasible: r.feasible(), Default: r.req.Pattern, Remaining: remaining}); p != "" {
 				r.req.Pattern, r.ans.SelectedBy = p, "bandit"
 			}
 		}
@@ -968,6 +1005,9 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 			pz, conv = m, min
 		}
 		t.Messages = msgs(conv)
+		if r.thinkingOff(role) {
+			t.Limits.Thinking = protocol.ThinkingOff
+		}
 		if m := o.maxTokens; m > 0 && (t.Limits.MaxTokens == 0 || t.Limits.MaxTokens > m) {
 			t.Limits.MaxTokens = m
 		}
@@ -985,7 +1025,11 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 		streamed := false // schon Antworttext gestreamt
 		if r.streaming() {
 			if o.label != "" {
-				r.note("**" + r.tr(o.label) + " · " + agentName(a) + "**\n\n")
+				head := r.tr(o.label) + " · " + agentName(a)
+				if t.Limits.Thinking == protocol.ThinkingOff {
+					head += " · " + r.tr("ohne Nachdenken")
+				}
+				r.note("**" + head + "**\n\n")
 			}
 			switch o.to {
 			case toReasoning:
@@ -1048,7 +1092,8 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 			continue
 		}
 		allBusy = false
-		step := Step{Role: role, AgentID: a.ID, PeerID: a.PeerID, Family: a.Family, DurationMs: time.Since(start).Milliseconds(), SubtaskID: t.SubtaskID}
+		step := Step{Role: role, AgentID: a.ID, PeerID: a.PeerID, Family: a.Family, DurationMs: time.Since(start).Milliseconds(), SubtaskID: t.SubtaskID,
+			Thinking: t.Limits.Thinking}
 		if err != nil {
 			if errors.Is(err, ErrUnavailable) {
 				r.budget.give() // kein Ergebnis; der neue Versuch soll das Budget nicht aufzehren

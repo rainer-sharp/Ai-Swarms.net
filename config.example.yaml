@@ -149,6 +149,7 @@ cooperation:
   # targets:                        # Sollwerte je Aufgabenkategorie; mit bandit halten Regler sie ein
   #   code: { quality: 0.9, cascade_error: 0.05 }   # cascade_error: Fehlerquote der günstigen Kaskadenstufe
   #   math: { quality: 0.95 }
+  #   general: { latency_p90_s: 20 }  # Latenz-Regler: p90-Antwortzeit in s (spec/cooperation.md § 4.3)
 
 # Gegenseitiger Kredit (spec/credit.md): Konten je Peer aus den Quittungen.
 # Konten in GET /api/credit und der Weboberfläche; mit enforce gilt die Kreditgrenze.

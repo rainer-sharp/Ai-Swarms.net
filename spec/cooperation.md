@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/cooperation.md)
 
-Status: **draft**; stages 1 and 2 (competence profile, bandit, cascade; § 2, § 3, § 5, § 11) implemented on 21 Nov 2026. The bandit is opt-in (`cooperation.selection: bandit`); by default the previous rule applies. Latency loop as a draft in § 4.3 (15 Dec 2026).
+Status: **draft**; stages 1 and 2 (competence profile, bandit, cascade; § 2, § 3, § 5, § 11) implemented on 21 Nov 2026. The bandit is opt-in (`cooperation.selection: bandit`); by default the previous rule applies. Latency loop implemented on 15 Dec 2026 (§ 4.3).
 
 So far the orchestrator decides by fixed rules: it takes the pattern from the configuration or the request and the verifier by family and `strength` (a self-declaration). Phase 3 replaces this with **measured experience**:
 
@@ -147,7 +147,7 @@ Only at execution are the roles cast with concrete agents: the creator by profil
 
 The previous rule-based selection becomes the **prior knowledge** of the bandit and the fallback as long as there is too little data.
 
-**Implementation (stage 2):** recipes are the patterns `single`, `cascade`, `draft_verify_synthesize`, `parallel`, `parallel_verify`; they are cast by profile (Thompson sampling): among agents equally suited for the skill and not busy, the creator is the one with the highest draw from N(r, RD) of its Glicko-2 rating, the verifier the one with the highest draw from Beta over its correct and wrong verdicts, with prior knowledge from `strength` worth three verdicts. Well-rated agents usually come first, uncertain and new ones get chances in proportion to their uncertainty, so no fixed exploration share is needed for casting. Planner and synthesis stay with the strongest model (§ 6); the cascade uses the ratings as in § 5. A pattern counts as feasible if the admitted agents can fill it: everything except `single` needs two model families. Per task category (derived from the skill: `code.*` → code, `reasoning.math` → math, otherwise general …) and pattern, the node keeps Beta(1+α, 1+β) over the success rate, α and β being the weighted successes and failures of **final results** (objective feedback weight 1, user feedback ¼; intermediate steps only feed the competence profile). The pattern from `tasks.pattern` gets one success as prior knowledge. Costs are the mean tokens per task once at least 3 tasks have been observed, before that rough values from benchmark round 1. Default target values: code 0.9, math 0.95, otherwise 0.85; exploration 5 %. The answer states who chose the pattern (`selected_by`: `request`, `rules`, `bandit`).
+**Implementation (stage 2):** recipes are the patterns `single`, `cascade`, `draft_verify_synthesize`, `parallel`, `parallel_verify`; they are cast by profile (Thompson sampling): among agents equally suited for the skill and not busy, the creator is the one with the highest draw from N(r, RD) of its Glicko-2 rating, the verifier the one with the highest draw from Beta over its correct and wrong verdicts, with prior knowledge from `strength` worth three verdicts. Well-rated agents usually come first, uncertain and new ones get chances in proportion to their uncertainty, so no fixed exploration share is needed for casting. Planner and synthesis stay with the strongest model (§ 6); the cascade uses the ratings as in § 5. A pattern counts as feasible if the admitted agents can fill it: everything except `single` needs two model families. Per task category (derived from the skill: `code` and `code.*` → code, `reasoning.math` → math, otherwise general …) and pattern, the node keeps Beta(1+α, 1+β) over the success rate, α and β being the weighted successes and failures of **final results** (objective feedback weight 1, user feedback ¼; intermediate steps only feed the competence profile). The pattern from `tasks.pattern` gets one success as prior knowledge. Costs are the mean tokens per task once at least 3 tasks have been observed, before that rough values from benchmark round 1. Default target values: code 0.9, math 0.95, otherwise 0.85; exploration 5 %. The answer states who chose the pattern (`selected_by`: `request`, `rules`, `bandit`).
 
 ### 3.3 Delimitation
 
@@ -205,7 +205,7 @@ The model was asked 139 times, always with a usable answer, in a median of 0.16 
 |---|---|---|---|
 | Quality (outer) | filtered success rate per category | `q*`, e.g. 0.9 | effort budget: number of models, review rounds |
 | Cascade | error rate of the cheap stage | e.g. ≤ 5 % | confidence threshold `θ` for escalation |
-| Latency | p90 response time per category | e.g. 20 s | thinking of verifier and synthesiser, maximum effort (§ 4.3); later parallelism, fallback timeout |
+| Latency | p90 response time per category | e.g. 20 s | thinking of verifier, synthesiser and planner, maximum effort (§ 4.3); later parallelism, fallback timeout |
 | Own load | swarm load on your own hardware | strictest limit of the resource policy | accepted jobs, slots (as in the REM so far) |
 
 ### 4.2 Control law and rules
@@ -230,11 +230,11 @@ Targets and controller parameters per category are configurable (`cooperation.ta
 
 - **Quality:** the actual value is the success rate of the final results from feedback (objective with full weight, user feedback with ¼), smoothed with α = 0.1. The manipulated variable is a **minimum effort** for the bandit, in levels 0 to 3 (`single` 0; `cascade` and `parallel` 1; `draft_verify_synthesize` 2; `parallel_verify` 3); at level 0 there is no constraint. Gains `K_p` = 2, `K_i` = 0.05, `u_0` = 0; the effort rises from 0.02 below the target and only falls from 0.05 above it, so that no limit cycle arises when no level hits the target exactly. Level changes need a hysteresis of 0.15 and a cool-down of 20 feedbacks. In addition, the controller remembers the success rate per level: it does not step down to a level that recently missed the target, and only probes it again after 1000 feedbacks.
 - **Cascade:** the actual value is the error rate of cascades that were not escalated (feedback on the final result), the target `cascade_error` (default 0.05), the manipulated variable `θ` between 0 and 0.95, starting at 0 (criterion 3 off). Gains `K_p` = 0.5, `K_i` = 0.05, dead band ±0.02.
-- **Not yet:** latency loop (draft in § 4.3), AIMD and jitter against oscillations in the network. Simulations with artificial agents of known quality are in `internal/profile/control_test.go`: the quality loop settles at the cheapest level that reaches the target, the cascade loop holds the error rate at 5 % (without `θ`, 11 % in the simulation).
+- **Not yet:** AIMD and jitter against oscillations in the network. Simulations with artificial agents of known quality are in `internal/profile/control_test.go`: the quality loop settles at the cheapest level that reaches the target, the cascade loop holds the error rate at 5 % (without `θ`, 11 % in the simulation).
 
-### 4.3 Latency loop (draft)
+### 4.3 Latency loop
 
-Status: **draft** of 15 Dec 2026, measurements below. The loop keeps the p90 response time of a category at `cooperation.targets.<category>.latency_p90_s`. Without such a target it is off, and nothing changes.
+Status: **implemented** on 15 Dec 2026, acceptance below; discussion: [issue #12](https://github.com/rainer-sharp/Ai-Swarms.net/issues/12). The loop keeps the p90 response time of a category at `cooperation.targets.<category>.latency_p90_s`. Without such a target it is off, and nothing changes.
 
 **Measurement (15 Dec 2026):** one node with three models: Qwen3.8 Flash (reasoning model, vLLM on a GPU server), `llama3.1:8b` and `gemma3:4b` (Ollama on a second GPU server). 8 tasks (3 general, 3 code, 2 maths, German and English) with each of the five patterns, two rounds, one request at a time, without streaming; times in seconds from request to final answer.
 
@@ -274,18 +274,34 @@ Status: **draft** of 15 Dec 2026, measurements below. The loop keeps the p90 res
 
 Rules:
 
-1. **Actual value:** the time from request to final answer of every own task of the category, also without feedback; p90 over the last 50 tasks. Not counted: tasks with tools (their duration depends on the application's loop), `decompose`, asynchronous jobs and canaries, which have deadlines of their own.
-2. **Control law:** PI as in § 4.2 on the relative error `e = (p90 − target) / target`. The level rises when p90 is above the target and falls only when p90 is below 0.7 times the target, so that it does not swing between two levels. Hysteresis 0.15, cool-down 10 tasks between two changes, anti-windup at 0 and 5. Starting values `K_p` = 1, `K_i` = 0.1, to be checked in simulation.
-3. **Quality comes first:** the minimum effort of the quality loop always wins over the maximum effort of levels 3 to 5; of these levels, only the thinking part then applies. As for the quality loop, the node remembers the success rate per speed level from feedback. A level on which it was below `q*` is not used for the next 1000 feedbacks; the loop then stays below it, even if the response time stays above the target.
-4. **Deadline of the request:** independently of the loop, the bandit drops patterns whose measured p90 in this category is longer than the time left until the deadline of the request, as long as another pattern remains.
+1. **Actual value:** the time from request to final answer of every own task of the category, also without feedback; p90 of the tasks since the last change of level, at most the last 50. The loop acts from 10 tasks on; after a change the window starts anew, so that it shows the new level and not the old one. Not counted: tasks with tools (their duration depends on the application's loop), `decompose`, asynchronous jobs and canaries, which have deadlines of their own.
+2. **Control law:** PI as in § 4.2 on the relative error `e = (p90 − target) / target`. The level rises when p90 is above the target and falls only when p90 is below 0.7 times the target, so that it does not swing between two levels. Hysteresis 0.15, cool-down 10 tasks between two changes, anti-windup at 0 and 5, `K_p` = 1, `K_i` = 0.1. The node remembers the last p90 per level: it does not step down to a level that was above the target in the last 200 tasks; after that it tries it again for at least 10 tasks.
+3. **Quality comes first:** the minimum effort of the quality loop always wins over the maximum effort of levels 3 to 5; of these levels, only the thinking part then applies. The node keeps the success rate per speed level from feedback, decaying so that about the last 50 count. A level counts as missed only if, from 10 feedbacks on, even the upper bound of the one-sided 95 % interval lies below `q*` − 0.02; the loop then leaves it and does not enter it for the next 1000 feedbacks, even if the response time stays above the target. (A plain moving average blocked levels with 95 % success in the simulation, because it dropped by chance.)
+4. **Deadline of the request:** independently of the loop, the bandit drops patterns whose measured p90 in this category (the last 50 tasks with this pattern, from 10 on) is longer than the time left until the deadline of the request, as long as another pattern remains.
 5. **Without thinking** is a request to the provider, new optional field `limits.thinking: "off"`. The provider translates it for its backend: vLLM and llama.cpp `chat_template_kwargs.enable_thinking: false`; gpt-oss `reasoning_effort: low`. Through Ollama's OpenAI API, neither `think: false` nor `reasoning_effort: none` switched off thinking for Qwen3-VL ([OCR](ocr.md) § 7); such backends simply stay slower. Providers of older versions ignore the field. Creators always think as usual: their answer is the result.
 6. **Hard limits stay:** the loop changes neither privacy class nor casting rules and never overrides the resource policy of other nodes. Every level reduces load, none adds any.
-7. **Switching on:** only with `cooperation.selection: bandit` and a `latency_p90_s` for the category.
-8. **Visible:** state in `GET /api/profile` (`controls.<category>.latency` with `level`, `p90`, `window`); steps without thinking carry `thinking: "off"` in `steps[]`, and the thinking section says so.
+7. **Switching on:** only with `cooperation.selection: bandit` and a `latency_p90_s` for the category; `quality` may then be left out (default).
+8. **Visible:** state in `GET /api/profile` (`controls.<category>.latency` with `level`, `p90`, `window`, `levels`); the answer names the level in `speed_level`, steps without thinking carry `thinking: "off"` in `steps[]`, and the thinking section says so.
 
 **Later:** hedging, i.e. a second copy of a slow step on another free agent after a delay set by the loop, for networks with queues (extra load at most 10 %, only free agents); the number of models in `parallel`; time to the first visible text for streamed answers.
 
-**Acceptance:**
+**Acceptance: met on 15 Dec 2026**, except for the number of changes of level at the start of the general measurement window. Setup as in the measurement above, with `cooperation.selection: bandit` and the targets general 20 s and code 60 s; 400 tasks one after another, without feedback (the bandit therefore chose patterns freely within the limits).
+
+| Requirement | Result |
+|---|---|
+| Simulation: lowest sufficient level, quality first, at most one change per 50 tasks once settled, deadline rule; thinking only for verifier, synthesiser and planner; the field reaches the provider's backend | `internal/profile/latency_test.go` (five seeds), `internal/orchestrator/latency_test.go`, `internal/node/latency_test.go`, `internal/backend/thinking_test.go` |
+| General, p90 of tasks 51–150 at most 20 % above 20 s | **21.1 s** (level 0 in the start-up: 43.5 s); the loop went up level by level to 5 (only `single`), median 5.1 s |
+| Code, p90 of tasks 51–150 at most 20 % above 60 s | **42.1 s** (level 0: 97 s), settled at level 2, median 18.1 s |
+| At most one change of level per 50 tasks | code: none in 125 tasks. General: **3 in tasks 51–150** (the last step up to 5 at task 55, then a probe of level 4 and back); after that none in 75 tasks |
+| Quality without thinking | Flash as verifier on 16 drafts, 8 of them with known flaws (wrong start value, wrong loop bound, `set` loses the order, `MAX` instead of `SUM`, factually wrong explanations): without thinking 8 of 8 flaws found and 7 of 8 correct drafts accepted, median 1.5 s; with thinking 8 of 8 and 4 of 8, median 7.0 s. Few cases; no loss visible |
+| Errors | none of the 400 tasks failed; Flash as verifier or synthesiser without thinking 4.3 s in the median (158 steps), with thinking 36.7 s (23 steps) |
+
+**Limits found:**
+
+- **Creators always think.** At level 5 only `single` is left, and the reasoning model still thinks as creator: one escalated creator took 235 s on its own. The general target was therefore only just reached; a lower target cannot be reached with this model.
+- **Bare `code` counted as general:** the router names the skill `code` without a language when it recognises none (SQL, Bash, Go in the measurement); such tasks counted for the general category. Fixed with the acceptance: `code` and `code.*` count as code, also for bandit and quality loop.
+
+**Acceptance criteria** (as drafted):
 
 - **Simulation** with artificial agents of known duration and quality (as `internal/profile/control_test.go`): the loop settles at the lowest level that reaches the target; it never goes below the quality target; at most one change of level per 50 tasks once settled; the deadline rule.
 - **Hardware**, setup as in the measurement, targets general 20 s and code 60 s: after 50 tasks per category, p90 over the next 100 tasks at most 20 % above the target, at most one change of level per 50 tasks; canaries and verifier verdicts on drafts with known flaws show whether the quality holds without thinking.
@@ -452,7 +468,7 @@ New messages and fields (versioning as before: new optional payload fields are c
 | Protocol `/swarmainet/job/0.1` | asynchronous tasks: `JOB_SUBMIT`, `JOB_STATUS`, `JOB_RESULT`, `JOB_CANCEL` (implemented, § 7.4) |
 | Protocol `/swarmainet/lease/0.1` | `LEASE_CHECKPOINT`, `LEASE_RENEW`, `LEASE_RESULT` (coordinator → substitute), `LEASE_ACK` (implemented, § 7.4) |
 | `ProposePayload.job` | `{id, epoch}`: job and lease epoch of a subtask (§ 7.3, implemented) |
-| `limits.thinking` | `"off"`: answer without thinking, for verifier, synthesiser and planner on speed levels 1 and 2 (§ 4.3, draft) |
+| `limits.thinking` | `"off"`: answer without thinking, for verifier, synthesiser and planner on speed levels 1 and 2 (§ 4.3, implemented) |
 | `TRUST_ATTESTATION` | still deferred (§ 2.4) |
 
 Gateway:
@@ -508,7 +524,7 @@ Metrics in addition to the measurement plan: convergence of the bandit (how many
 
 1. ✅ **Competence profile and signals:** Glicko-2 per agent and skill, verifier rating, signals from benchmark, verifier verdict and `POST /v1/feedback`; display via `GET /api/profile`. Testable with artificial agents of known quality. Implemented in `internal/profile`; prior knowledge from `strength`, verifier verdicts per step (`steps[].verdict`). Not yet: pairwise comparisons from parallel patterns.
 2. ✅ **Bandit over recipes** with today's selection as prior knowledge, and the pattern **cascade**. Implemented with fixed rules for "uncertain" (§ 5); creators and verifiers cast by profile (§ 3.2); opt-in via `cooperation.selection: bandit`.
-3. ✅ **PI controller** for the review effort per category, and the controller for `θ` with criterion 3 of the cascade (§ 4.2, § 5). Not yet: latency loop (draft in § 4.3).
+3. ✅ **PI controller** for the review effort per category, and the controller for `θ` with criterion 3 of the cascade (§ 4.2, § 5). Latency loop implemented (§ 4.3).
 4. ✅ **Task graph:** planner, decompose and distribute, synthesis. Pattern `decompose`, only on request (§ 6). Not yet: selection by the bandit, nested decomposition.
 5. ✅ **Asynchronous tasks and lease coordinator**, failure tests (§ 7.4): failure and return of the coordinator over three nodes in tests, failure on hardware with real lease times. Not yet: idempotence over subtask IDs.
 6. ✅ **Canary tasks** and manipulation tests (§ 2.3, § 10): canaries for creators and verifiers, manipulation tests as simulation, canaries checked on hardware with real models; verifier trust by balanced hit rate. Code canaries implemented with the sandbox (phase 4) and checked on hardware. Not yet: manipulation tests on hardware.
