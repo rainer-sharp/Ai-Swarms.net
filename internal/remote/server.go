@@ -212,7 +212,7 @@ func allowed(r *http.Request) bool {
 	p := r.URL.Path
 	switch {
 	case r.Method == http.MethodGet && p == "/v1/models":
-	case r.Method == http.MethodPost && (p == "/v1/chat/completions" || p == "/v1/audio/transcriptions" || p == "/v1/embeddings" || p == "/v1/rerank" ||
+	case r.Method == http.MethodPost && (p == "/v1/chat/completions" || p == "/v1/audio/transcriptions" || p == "/v1/embeddings" || p == "/v1/rerank" || p == "/v1/ocr" ||
 		p == "/v1/images/generations" || p == "/v1/feedback" || p == "/v1/jobs"):
 	case r.Method == http.MethodGet && p == "/v1/jobs":
 	case (r.Method == http.MethodGet || r.Method == http.MethodDelete) && jobID(p) != "":

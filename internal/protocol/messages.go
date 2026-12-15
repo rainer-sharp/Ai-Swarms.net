@@ -75,6 +75,10 @@ type AgentInfo struct {
 	Embed *EmbedInfo `json:"embed,omitempty"`
 	// Rerank: Identität eines Reranking-Modells (spec/retrieval.md § 8.2).
 	Rerank *RerankInfo `json:"rerank,omitempty"`
+	// OCR: Der Agent erkennt Text in Bildern (Fähigkeit vision.ocr) und
+	// versteht ProposePayload.OCR (spec/ocr.md § 5). Ältere Knoten melden es
+	// nie und bekommen keine OCR-Aufträge.
+	OCR bool `json:"ocr,omitempty"`
 }
 
 type Availability struct {
@@ -191,6 +195,9 @@ type ProposePayload struct {
 	// Rerank: Dokumente zu einer Frage bewerten statt Chat (Fähigkeit
 	// retrieval.rerank, spec/retrieval.md § 8.4); nie public.
 	Rerank *RerankRequest `json:"rerank,omitempty"`
+	// OCR: Text in einem Bild erkennen statt Chat (Fähigkeit vision.ocr,
+	// spec/ocr.md § 5); nie public. Der Text kommt in ResultBody.Content.
+	OCR *Image `json:"ocr,omitempty"`
 	// Stream: Der Koordinator möchte Zwischenstände als TASK_PROGRESS mit
 	// delta/reasoning. Maßgeblich bleibt das Ergebnis (spec/protocol-v0.1.md § 4.2).
 	Stream bool `json:"stream,omitempty"`

@@ -32,6 +32,8 @@ type localAgent struct {
 	// oder läuft auf einem anderen Rechner; ein Auftrag braucht hier keinen
 	// zusätzlichen RAM, die RAM-Reserve gilt nicht.
 	preloaded bool
+	// ocrPrompt: Anweisung an ein OCR-Modell (ocr_prompt).
+	ocrPrompt string
 }
 
 // Local führt Teilaufträge auf den eigenen Backends aus.
@@ -60,12 +62,14 @@ func NewLocal(backends []config.Backend, m *rem.Manager) *Local {
 				skills = []string{"general"}
 			}
 			modalities := []string{"text"}
-			if md.Vision {
+			ocr := slices.Contains(skills, orchestrator.SkillOCR)
+			if md.Vision || ocr { // ein OCR-Modell versteht Bilder
 				modalities = append(modalities, "image")
 			}
 			l.agents[id] = &localAgent{
-				info:      protocol.AgentInfo{AgentID: id, ModelFamily: fam, Skills: skills, Modalities: modalities, ContextMax: md.Context, Strength: md.Strength, Tools: md.Tools},
+				info:      protocol.AgentInfo{AgentID: id, ModelFamily: fam, Skills: skills, Modalities: modalities, ContextMax: md.Context, Strength: md.Strength, Tools: md.Tools, OCR: ocr},
 				model:     md.Name,
+				ocrPrompt: md.OCRPrompt,
 				client:    c,
 				offer:     md.Offer,
 				preloaded: ramFree,
@@ -138,7 +142,7 @@ func (l *Local) Agents() []orchestrator.Agent {
 	for _, id := range l.order {
 		a := l.agents[id]
 		out = append(out, orchestrator.Agent{ID: id, Local: true, Trusted: true, Family: a.info.ModelFamily, Skills: a.info.Skills, ContextMax: a.info.ContextMax, Strength: a.info.Strength, Tools: a.info.Tools,
-			Vision: slices.Contains(a.info.Modalities, "image"), Embed: a.info.Embed, Rerank: a.info.Rerank})
+			Vision: slices.Contains(a.info.Modalities, "image"), Embed: a.info.Embed, Rerank: a.info.Rerank, OCR: a.info.OCR})
 	}
 	return out
 }
@@ -220,6 +224,9 @@ func (l *Local) RunLocal(ctx context.Context, id string, t orchestrator.Task) (p
 	}
 	if t.Rerank != nil {
 		return l.runRerank(ctx, id, a, t, start)
+	}
+	if t.OCR != nil {
+		return l.runOCR(ctx, id, a, t, start)
 	}
 	if t.ImageGen != nil {
 		imgs, err := a.client.GenerateImages(ctx, a.model, *t.ImageGen)
@@ -420,4 +427,20 @@ func (l *Local) ProbeRerank(ctx context.Context) map[string]error {
 		slog.Info("reranking-modell bereit", "agent", id, "modell", info.Model, "testwerte", info.Probe)
 	}
 	return out
+}
+
+// runOCR erkennt den Text eines Bilds (spec/ocr.md § 5).
+func (l *Local) runOCR(ctx context.Context, id string, a *localAgent, t orchestrator.Task, start time.Time) (protocol.Result, error) {
+	if !a.info.OCR {
+		return protocol.Result{}, fmt.Errorf("agent %s erkennt keinen text", id)
+	}
+	text, pt, ct, err := a.client.OCR(ctx, a.model, a.ocrPrompt, *t.OCR)
+	if err != nil {
+		return protocol.Result{}, err
+	}
+	return protocol.Result{
+		TaskID: t.TaskID, SubtaskID: t.SubtaskID, AgentID: id, ModelFamily: a.info.ModelFamily, Role: t.Role,
+		Result: protocol.ResultBody{Status: protocol.StatusOK, Content: text},
+		Usage:  protocol.Usage{PromptTokens: pt, CompletionTokens: ct, DurationMs: time.Since(start).Milliseconds()},
+	}, nil
 }

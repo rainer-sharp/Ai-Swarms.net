@@ -248,6 +248,28 @@ func (n *Node) handleTask(s network.Stream) {
 		reject("reranking-auftrag leer oder zu groß")
 		return
 	}
+	// OCR: nur an Agenten mit vision.ocr, die den Auftrag verstehen, und nur
+	// im vertrauten Kreis, denn es geht um ganze Dokumente (spec/ocr.md § 5);
+	// ein reiner OCR-Agent bekommt umgekehrt keinen Chat.
+	ocrOnly := len(agent.Skills) > 0 && slices.Equal(agent.Skills, []string{orchestrator.SkillOCR})
+	switch img := p.OCR; {
+	case img == nil && ocrOnly:
+		reject("agent erkennt nur text (ocr)")
+		return
+	case img == nil:
+	case p.Embed != nil || p.Rerank != nil || p.Audio != nil || p.ImageGen != nil:
+		reject("ocr-auftrag mit weiterem auftrag zugleich")
+		return
+	case p.Limits.PrivacyClass == protocol.PrivacyPublic || !trusted:
+		reject("ocr nur im vertrauten kreis")
+		return
+	case !agent.OCR || !slices.Contains(agent.Skills, orchestrator.SkillOCR):
+		reject("agent erkennt keinen text")
+		return
+	case len(img.Data) == 0 || len(img.Data) > protocol.MaxImageBytes || !slices.Contains(protocol.ImageMIME, img.MIME):
+		reject("bild zu groß oder in unbekanntem format")
+		return
+	}
 	// Bilder: nur an Agenten, die Bilder verstehen; bei reduced nie von
 	// Fremden, weil sich ein Bild nicht pseudonymisieren lässt
 	// (spec/protocol-v0.1.md § 4.2).
@@ -326,9 +348,9 @@ func (n *Node) handleTask(s network.Stream) {
 
 	task := orchestrator.Task{TaskID: env.TaskID, SubtaskID: p.SubtaskID, Role: p.Role, Skill: p.Skill,
 		Messages: p.Messages, Limits: p.Limits, JSONSchema: p.JSONSchema, Tools: p.Tools, ToolChoice: p.ToolChoice, Audio: p.Audio,
-		ImageGen: p.ImageGen, Embed: p.Embed, Rerank: p.Rerank}
+		ImageGen: p.ImageGen, Embed: p.Embed, Rerank: p.Rerank, OCR: p.OCR}
 	var prog *progress
-	if p.Stream && p.Audio == nil && p.ImageGen == nil && p.Embed == nil && p.Rerank == nil {
+	if p.Stream && p.Audio == nil && p.ImageGen == nil && p.Embed == nil && p.Rerank == nil && p.OCR == nil {
 		prog = &progress{send: func(pp protocol.ProgressPayload) error {
 			return n.send(s, protocol.TaskProgress, env.TaskID, pp)
 		}, subtask: p.SubtaskID}
@@ -513,7 +535,8 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 	prop := protocol.ProposePayload{
 		SubtaskID: t.SubtaskID, Role: t.Role, Skill: t.Skill, AgentID: a.ID,
 		Messages: t.Messages, Limits: limits, JSONSchema: t.JSONSchema,
-		Tools: t.Tools, ToolChoice: t.ToolChoice, Audio: t.Audio, ImageGen: t.ImageGen, Embed: t.Embed, Rerank: t.Rerank, Stream: t.OnDelta != nil && t.Embed == nil && t.Rerank == nil, Job: t.Job,
+		Tools: t.Tools, ToolChoice: t.ToolChoice, Audio: t.Audio, ImageGen: t.ImageGen, Embed: t.Embed, Rerank: t.Rerank, OCR: t.OCR,
+		Stream: t.OnDelta != nil && t.Embed == nil && t.Rerank == nil && t.OCR == nil, Job: t.Job,
 	}
 	if err := send(protocol.TaskPropose, prop); err != nil {
 		return protocol.Result{}, unavailable(ctx, err)

@@ -439,6 +439,9 @@ type Model struct {
 	// Vision: Das Modell versteht Bilder; nur solche Modelle bekommen
 	// Anfragen mit Bildern.
 	Vision bool `yaml:"vision,omitempty"`
+	// OCRPrompt: Anweisung, die mit dem Bild an ein OCR-Modell (Fähigkeit
+	// vision.ocr) geht; leer: eine allgemeine (spec/ocr.md § 1.2).
+	OCRPrompt string `yaml:"ocr_prompt,omitempty"`
 }
 
 type Resources struct {
@@ -512,6 +515,10 @@ type Tasks struct {
 	// privacy_class reduced für fremde Knoten immer ersetzt werden, zusätzlich
 	// zu dem, was die Erkennung findet (spec/privacy-classes.md).
 	PseudonymizeTerms []string `yaml:"pseudonymize_terms"`
+	// ImageOCR: Bilder einer Chat-Anfrage zuerst von OCR-Modellen lesen
+	// lassen: fallback (Vorgabe, nur wenn kein Modell Bilder versteht),
+	// always, never (spec/ocr.md § 4).
+	ImageOCR string `yaml:"image_ocr,omitempty"`
 }
 
 // Default liefert die Werte aus dem Gesamtkonzept; fremde Aufträge sind aus (Opt-in).
@@ -698,6 +705,11 @@ func (c Config) Validate() error {
 	case "single", "parallel", "draft_verify_synthesize", "parallel_verify", "cascade", "decompose":
 	default:
 		return fmt.Errorf("tasks.pattern %q unbekannt", c.Tasks.Pattern)
+	}
+	switch c.Tasks.ImageOCR {
+	case "", "fallback", "always", "never":
+	default:
+		return fmt.Errorf("tasks.image_ocr %q: erlaubt sind fallback, always, never", c.Tasks.ImageOCR)
 	}
 	switch c.Cooperation.Selection {
 	case "rules", "bandit":

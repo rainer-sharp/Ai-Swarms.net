@@ -77,6 +77,13 @@ backends:
       #   skills: [retrieval.rerank]
       #   context: 8192
       #   offer: true
+      # - name: glm-ocr:bf16          # OCR-Modell für /v1/ocr und Bilder im Chat, nur mit dieser
+      #   family: glm                 # Fähigkeit; bekommt keine Chat-Aufträge (spec/ocr.md)
+      #   skills: [vision.ocr]
+      #   vision: true
+      #   context: 8192
+      #   offer: true
+      #   # ocr_prompt: "Free OCR."   # Anweisung zum Bild; deepseek-ocr braucht diese
 
 resources:
   prioritize_own_use: true
@@ -127,6 +134,8 @@ tasks:
   # Bei privacy_class reduced für fremde Knoten immer ersetzt, zusätzlich zur
   # Erkennung durch das eigene Modell (spec/privacy-classes.md, Regel 9).
   pseudonymize_terms: []            # z. B. ["Projekt Falke", "Muster GmbH"]
+  image_ocr: fallback               # Bilder im Chat erst per OCR lesen: fallback (nur ohne Vision-Modell),
+                                    # always (Text zusätzlich zum Bild), never (spec/ocr.md § 4)
 
 # Wahl des Musters, wenn eine Anfrage keines nennt (spec/cooperation.md § 3).
 cooperation:

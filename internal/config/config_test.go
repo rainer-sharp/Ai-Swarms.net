@@ -316,6 +316,7 @@ func TestCooperationValidation(t *testing.T) {
 		"erkundung":            func(c *Config) { c.Cooperation.Exploration = 0.6 },
 		"sollwert":             func(c *Config) { c.Cooperation.Targets = map[string]Target{"code": {Quality: 1.2}} },
 		"muster":               func(c *Config) { c.Tasks.Pattern = "debatte" },
+		"image_ocr":            func(c *Config) { c.Tasks.ImageOCR = "manchmal" },
 		"kanarienzeit":         func(c *Config) { c.Cooperation.CanaryTimeoutS = -1 },
 		"kanarienzeit zu lang": func(c *Config) { c.Cooperation.CanaryTimeoutS = 7200 },
 	} {

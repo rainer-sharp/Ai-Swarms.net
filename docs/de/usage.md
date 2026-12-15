@@ -243,6 +243,32 @@ Ein Reranking-Modell wird nur mit dieser Fähigkeit eingetragen. llama.cpp brauc
   offer: true
 ```
 
+## Texterkennung (OCR)
+
+`POST /v1/ocr` macht aus Bildern und PDFs Text, mit OCR-Modellen (Fähigkeit `vision.ocr`), im Format der Mistral-OCR-API: `model`, `document` als `{"type": "document_url", "document_url": "data:application/pdf;base64,…"}` oder `{"type": "image_url", "image_url": "data:image/png;base64,…"}`, wahlweise `pages` (Seitennummern ab 0). Die Antwort nennt `pages[]` mit `index` und `markdown`, dem Text der Seite. Mit `model: swarmainet` (oder `mistral-ocr-latest`, das Open WebUI schickt) wählt der Schwarm unter allen OCR-Modellen; ein anderer Name nutzt nur dieses Modell. Die Namen zeigt die Weboberfläche unter *OCR-Modelle* und `GET /api/status` (`ocr_models`). Dokumente gehen nur an eigene oder vertraute Geräte, auch bei öffentlichen Anfragen.
+
+```sh
+curl -s http://127.0.0.1:7711/v1/ocr -H 'Content-Type: application/json' \
+  -d "{\"model\":\"swarmainet\",\"document\":{\"type\":\"document_url\",\"document_url\":\"data:application/pdf;base64,$(base64 -w0 scan.pdf)\"}}"
+```
+
+Der Knoten rendert PDFs seitenweise mit `pdftoppm` (Paket `poppler-utils`); ohne das gehen nur Bilder. Jede Seite ist ein eigener Teilauftrag, verteilt auf alle OCR-Anbieter; fällt einer aus, übernimmt ein anderer. Höchstens 50 Seiten und 32 MiB je Anfrage, ein Bild höchstens 2,75 MiB. Eine Seite, bei der das Modell an seine Ausgabegrenze stößt (4096 Tokens, meist eine endlose Wiederholung), kommt leer mit der Ursache in `swarmainet.page_errors` zurück; die übrigen Seiten bleiben erhalten.
+
+In Open WebUI: *Admin-Einstellungen → Dokumente → Content Extraction Engine* *Mistral OCR*, API-Basis-URL `http://127.0.0.1:7711/v1` (oder die Fernzugriffsadresse mit Client-Schlüssel), beliebiger API-Schlüssel, *Base64 verwenden* an. Open WebUI schickt nur PDFs auf diesem Weg.
+
+**Bilder im Chat:** Enthält eine Chat-Anfrage Bilder und versteht kein Modell, das sie nehmen darf, Bilder, lässt der Knoten zuerst jedes Bild von einem OCR-Modell lesen und ersetzt es durch seinen Text; dann antwortet ein Textmodell. Mit `tasks.image_ocr: always` kommt der Text zusätzlich zum Bild dazu, was kleinen Vision-Modellen hilft, die Zahlen falsch lesen; `never` schaltet das ab. Der OCR-Schritt erscheint in `swarmainet.steps` mit der Rolle `tool`.
+
+Ein OCR-Modell wird nur mit dieser Fähigkeit eingetragen; es bekommt keine Chat-Aufträge, weil OCR-Modelle keine Fragen beantworten können. GLM-OCR (`glm-ocr:bf16` in Ollama) las alle Testseiten richtig; DeepSeek-OCR braucht `ocr_prompt: "Free OCR."`. Modelle mit Denkphase sind ungeeignet: Sie brauchen ein Vielfaches der Zeit ([OCR](../../spec/de/ocr.md) § 7).
+
+```yaml
+- name: glm-ocr:bf16
+  family: glm
+  skills: [vision.ocr]
+  vision: true
+  context: 8192
+  offer: true
+```
+
 ## Bilderzeugung
 
 `POST /v1/images/generations` nimmt eine Anfrage im Format der OpenAI-Bild-API an (`prompt`, optional `n` bis 4, `size` wie `1024x1024`, `response_format` `b64_json` oder `url`) und lässt die Bilder von einem Modell mit der Fähigkeit `image.generate` erzeugen, etwa Z-Image oder Stable Diffusion hinter llama-swap oder LocalAI auf einem anderen Knoten des eigenen Netzes. Der Knoten mit dem Modell ruft `/images/generations` seines Backends auf. Das Feld `model` wird ignoriert; der Schwarm wählt das Modell. Mit `url` kommen die Bilder als data-URLs. Eine Anfrage mit `reduced` bleibt bei eigenen und vertrauten Geräten, weil eine pseudonymisierte Beschreibung ein Bild mit Platzhaltern ergäbe.

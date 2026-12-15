@@ -195,7 +195,7 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 	}
 	n.Orch = &orchestrator.Orchestrator{Dir: n, Exec: n, Parallel: 3,
 		Default: orchestrator.Pattern(cfg.Tasks.Pattern), Rate: n.rate, Check: n.checkCode,
-		RouterAgent: cfg.Cooperation.RouterAgent, Discover: n.discover}
+		RouterAgent: cfg.Cooperation.RouterAgent, Discover: n.discover, ImageOCR: cfg.Tasks.ImageOCR}
 	n.embeds = openEmbedRefs(cfg.Node.DataDir)
 	n.Orch.EmbedRef = n.embeds.accept
 	n.reranks = openRerankRefs(cfg.Node.DataDir)
@@ -357,6 +357,8 @@ type Status struct {
 	Embeddings []EmbedModel `json:"embedding_models,omitempty"`
 	// Rerankers: Reranking-Modelle eigener und vertrauter Knoten.
 	Rerankers []RerankModel `json:"rerank_models,omitempty"`
+	// OCRModels: OCR-Modelle eigener und vertrauter Knoten (spec/ocr.md § 6).
+	OCRModels []OCRModel `json:"ocr_models,omitempty"`
 }
 
 // NetStatus beschreibt ein Netz; die Felder oben in Status sind die des
@@ -401,6 +403,7 @@ func (n *Node) Status() Status {
 		Receipts: n.Receipts.Count(), Ledger: map[string]receipt.Summary{},
 		Embeddings: n.embedStatus(),
 		Rerankers:  n.rerankStatus(),
+		OCRModels:  n.ocrStatus(),
 	}
 	if h := controlHint(st.REM); h != "" {
 		st.Hints = append([]string{h}, st.Hints...)

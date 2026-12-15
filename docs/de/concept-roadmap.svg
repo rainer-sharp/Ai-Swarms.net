@@ -60,7 +60,7 @@
   <text x="522" y="506.5" font-size="12" font-weight="normal" fill="#1f2328" text-anchor="start">Grenzen halten unter Last</text>
   <rect x="20" y="542" width="470" height="76" rx="8" fill="#dbe8f7" stroke="#2f6fbf" stroke-width="1.8"/>
   <text x="32" y="564" font-size="14" font-weight="bold" fill="#1f2328" text-anchor="start">Zusammenarbeit der Modelle</text>
-  <text x="32" y="583" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">Router, Planer mit Kompetenzprofil, Embeddings, Reranking</text>
+  <text x="32" y="583" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">Router, Planer mit Kompetenzprofil, Embeddings, Reranking, OCR</text>
   <text x="32" y="600" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">Latenzregler, Kaskade als Standard, Mixture of Agents</text>
   <text x="478" y="564" font-size="12" font-weight="bold" fill="#2f6fbf" text-anchor="end">in Arbeit</text>
   <line x1="490" y1="580" x2="498" y2="580" stroke="#b8bcc2" stroke-width="1.2"/>

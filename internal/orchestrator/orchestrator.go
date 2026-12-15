@@ -53,6 +53,8 @@ type Agent struct {
 	Embed *protocol.EmbedInfo `json:"embed,omitempty"`
 	// Rerank: Identität eines Reranking-Modells (spec/retrieval.md § 8.2).
 	Rerank *protocol.RerankInfo `json:"rerank,omitempty"`
+	// OCR: erkennt Text in Bildern und versteht OCR-Teilaufträge (spec/ocr.md).
+	OCR bool `json:"ocr,omitempty"`
 }
 
 func (a Agent) key() string { return a.PeerID + "/" + a.ID }
@@ -76,6 +78,8 @@ type Task struct {
 	Embed *protocol.EmbedRequest
 	// Rerank: Dokumente zu einer Frage bewerten (rerank.go).
 	Rerank *protocol.RerankRequest
+	// OCR: Text in einem Bild erkennen (ocr.go).
+	OCR *protocol.Image
 	// Job: asynchroner Auftrag mit Lease, zu dem der Teilauftrag gehört.
 	Job *protocol.JobRef
 	// OnDelta: nicht nil, wenn der Schritt gestreamt wird. Der Executor meldet
@@ -152,6 +156,8 @@ type Request struct {
 	Embed *protocol.EmbedRequest
 	// Rerank: Reranking-Teilauftrag (rerank.go); nur über Orchestrator.Rerank.
 	Rerank *protocol.RerankRequest
+	// OCR: OCR-Teilauftrag (ocr.go); nur über Orchestrator.OCR.
+	OCR *protocol.Image
 	// PseudonymizeTerms: eigene Begriffe, die bei reduced für fremde Knoten
 	// immer ersetzt werden (tasks.pseudonymize_terms).
 	PseudonymizeTerms []string
@@ -203,7 +209,7 @@ const SkillImageGen = "image.generate"
 // (Transkription, Bilderzeugung). Solche Aufträge gehen nur an Agenten, die
 // genau diese Fähigkeit anbieten, und diese Agenten bekommen nichts anderes.
 func specialSkill(s string) bool {
-	return strings.HasPrefix(s, "audio.") || s == SkillImageGen || s == SkillEmbed || s == SkillRerank
+	return strings.HasPrefix(s, "audio.") || s == SkillImageGen || s == SkillEmbed || s == SkillRerank || s == SkillOCR
 }
 
 type Step struct {
@@ -302,11 +308,15 @@ type Orchestrator struct {
 	EmbedRef func(protocol.EmbedInfo) bool
 	// RerankRef: dasselbe für Reranking-Modelle (spec/retrieval.md § 8.2).
 	RerankRef func(protocol.RerankInfo) bool
+	// ImageOCR: Bilder einer Chat-Anfrage zuerst von OCR-Agenten lesen
+	// lassen (spec/ocr.md § 4): fallback (auch leer), always, never.
+	ImageOCR string
 
 	load    loadTracker
 	router  routerState
 	embeds  partBook
 	reranks partBook
+	ocrs    partBook
 }
 
 // loadTracker verteilt Teilaufträge auf gleich geeignete Agenten: wer gerade
@@ -573,6 +583,16 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 			req.Privacy, imageTrusted = protocol.PrivacyTrusted, true
 		}
 	}
+	// Bilder zuerst als Text lesen lassen, wenn sonst niemand sie versteht
+	// oder es so eingestellt ist (spec/ocr.md § 4).
+	req, ocrAns, ocrErr := o.imageOCR(ctx, req)
+	if ocrErr != nil && cmp.Or(o.ImageOCR, ImageOCRFallback) != ImageOCRAlways {
+		ans := &Answer{TaskID: newID(), Pattern: req.Pattern, Skill: req.Skill}
+		if ocrAns != nil {
+			ans.Steps = ocrAns.Steps
+		}
+		return ans, fmt.Errorf("texterkennung der bilder gescheitert: %w", ocrErr)
+	}
 	if req.Checks != nil && req.Skill == "" {
 		req.Skill = SkillCode
 	}
@@ -597,6 +617,12 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 	}
 	if o.Discover != nil && (req.Privacy == protocol.PrivacyPublic || req.Privacy == protocol.PrivacyReduced) {
 		o.Discover(ctx, req.Skill)
+	}
+	if ocrAns != nil {
+		r.ans.Steps = append(r.ans.Steps, ocrAns.Steps...)
+	}
+	if ocrErr != nil {
+		r.limit("texterkennung der bilder gescheitert, die modelle sehen nur die bilder: " + ocrErr.Error())
 	}
 	if imageTrusted {
 		r.limit("bilder lassen sich nicht pseudonymisieren: reduced gilt für diese anfrage wie trusted, nur eigene und vertraute knoten")
@@ -787,7 +813,7 @@ func noAgentReason(agents []Agent, req Request) error {
 	}
 	usable := slices.DeleteFunc(slices.Clone(agents), func(a Agent) bool { return !allowed(a, req.Privacy) })
 	if len(usable) > 0 {
-		if hasImages(req.Messages) && !slices.ContainsFunc(usable, func(a Agent) bool { return a.Vision }) {
+		if hasImages(req.Messages) && !slices.ContainsFunc(usable, func(a Agent) bool { return a.Vision && !audioOnly(a) }) {
 			return fmt.Errorf("%w: die anfrage enthält bilder, aber kein erreichbares modell versteht bilder "+
 				"(in der modellkonfiguration vision: true)", ErrNoAgent)
 		}
@@ -926,7 +952,7 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 
 		tools, choice := toolsFor(a, r.req)
 		t := Task{TaskID: r.taskID, SubtaskID: newID(), Role: role, Skill: r.req.Skill, Limits: r.req.Limits, JSONSchema: schema,
-			Tools: tools, ToolChoice: choice, Audio: r.req.Audio, ImageGen: r.req.ImageGen, Embed: r.req.Embed, Rerank: r.req.Rerank, Job: r.req.Job}
+			Tools: tools, ToolChoice: choice, Audio: r.req.Audio, ImageGen: r.req.ImageGen, Embed: r.req.Embed, Rerank: r.req.Rerank, OCR: r.req.OCR, Job: r.req.Job}
 		// reduced: für fremde Agenten erst Minimierung und Pseudonymisierung
 		// (vor der Überschrift des Schritts, denn beides sind eigene Schritte).
 		// Sie bekommen den Teilauftrag aus dem gekürzten Gespräch.
@@ -996,7 +1022,8 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 		if err == nil && res.Result.Status == protocol.StatusFailed {
 			err = fmt.Errorf("agent meldet fehler: %s", res.Result.Summary)
 		}
-		if err == nil && strings.TrimSpace(res.Result.Content) == "" && len(res.Result.ToolCalls) == 0 && len(res.Result.Images) == 0 && len(res.Result.Vectors) == 0 && len(res.Result.Scores) == 0 {
+		// Eine leere Seite hat keinen Text; bei OCR ist das kein Fehlschlag.
+		if err == nil && r.req.OCR == nil && strings.TrimSpace(res.Result.Content) == "" && len(res.Result.ToolCalls) == 0 && len(res.Result.Images) == 0 && len(res.Result.Vectors) == 0 && len(res.Result.Scores) == 0 {
 			err = errors.New("leere antwort")
 		}
 		if err == nil {

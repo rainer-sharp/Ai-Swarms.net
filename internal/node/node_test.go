@@ -4,8 +4,10 @@
 package node
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -29,6 +31,37 @@ import (
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/rem"
 )
 
+// fakeOCR beantwortet eine Chat-Anfrage mit Bild wie ein OCR-Modell: Text
+// = "OCR von <modell>: " + Bilddaten; das Bild „schleife“ läuft bis zur
+// Token-Grenze.
+func fakeOCR(w http.ResponseWriter, model string, body []byte) {
+	var req struct {
+		MaxTokens int `json:"max_tokens"`
+		Messages  []struct {
+			Content []struct {
+				ImageURL struct {
+					URL string `json:"url"`
+				} `json:"image_url"`
+			} `json:"content"`
+		} `json:"messages"`
+	}
+	_ = json.Unmarshal(body, &req)
+	var data []byte
+	for _, c := range req.Messages[len(req.Messages)-1].Content {
+		if _, enc, ok := strings.Cut(c.ImageURL.URL, ";base64,"); ok {
+			data, _ = base64.StdEncoding.DecodeString(enc)
+		}
+	}
+	finish, out := "stop", "OCR von "+model+": "+string(data)
+	if string(data) == "schleife" {
+		finish, out = "length", strings.Repeat("x ", req.MaxTokens)
+	}
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"choices": []map[string]any{{"finish_reason": finish, "message": map[string]string{"role": "assistant", "content": out}}},
+		"usage":   map[string]int{"prompt_tokens": 1000, "completion_tokens": 20},
+	})
+}
+
 // fakeBackend ist ein minimaler OpenAI-kompatibler Server.
 func fakeBackend(t *testing.T, model string, calls *atomic.Int32) *httptest.Server {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -37,12 +70,17 @@ func fakeBackend(t *testing.T, model string, calls *atomic.Int32) *httptest.Serv
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]string{{"id": model}}})
 		case "/v1/chat/completions":
 			calls.Add(1)
+			body, _ := io.ReadAll(r.Body)
+			if bytes.Contains(body, []byte(`"image_url"`)) && bytes.Contains(body, []byte(`"enable_thinking"`)) {
+				fakeOCR(w, model, body)
+				return
+			}
 			var req struct {
 				Messages []protocol.ChatMessage `json:"messages"`
 				Tools    json.RawMessage        `json:"tools"`
 				Stream   bool                   `json:"stream"`
 			}
-			_ = json.NewDecoder(r.Body).Decode(&req)
+			_ = json.Unmarshal(body, &req)
 			if len(req.Tools) > 0 && req.Stream {
 				w.Header().Set("Content-Type", "text/event-stream")
 				for _, ev := range []string{

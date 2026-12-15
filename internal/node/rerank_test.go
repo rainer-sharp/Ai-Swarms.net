@@ -7,9 +7,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/config"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/identity"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/orchestrator"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
@@ -80,9 +82,10 @@ func TestProviderRejectsRerank(t *testing.T) {
 	idB, _ := identity.New()
 	idC, _ := identity.New()
 	a := newTestNode(t, ctx, idA, "qwen-chat", "qwen", []string{"general"}, 8000, false, idB)
-	b := newTestNodeWith(t, ctx, idB, "rr", "qwen", []string{orchestrator.SkillRerank}, 8000, true, nil, idA)
+	// B nimmt öffentliche Aufträge an, damit C (nicht vertraut) sein Reranking-Modell sieht.
+	b := newTestNodeWith(t, ctx, idB, "rr", "qwen", []string{orchestrator.SkillRerank}, 8000, true,
+		func(c *config.Config) { c.Resources.AcceptPublicTasks = true }, idA)
 	c := newTestNode(t, ctx, idC, "qwen-chat", "qwen", []string{"general"}, 8000, false) // B vertraut C nicht
-	b.Cfg.Resources.AcceptPublicTasks = true
 	b.Local.ProbeRerank(ctx)
 	for _, x := range []testNode{a, c} {
 		if err := x.P2P.Connect(ctx, b.P2P.Addrs()[0]); err != nil {
@@ -123,7 +126,9 @@ func TestProviderRejectsRerank(t *testing.T) {
 			t.Errorf("%s: %v", tc.name, err)
 		}
 	}
-	waitFor(t, func() bool { return len(c.Agents()) >= 1 })
+	waitFor(t, func() bool {
+		return slices.ContainsFunc(c.Agents(), func(x orchestrator.Agent) bool { return x.Rerank != nil })
+	})
 	for _, x := range c.Agents() {
 		if x.Rerank != nil {
 			if _, err := c.P2P.Execute(ctx, x, task(protocol.PrivacyReduced, "rr", 1)); err == nil || !strings.Contains(err.Error(), "vertrauten kreis") {

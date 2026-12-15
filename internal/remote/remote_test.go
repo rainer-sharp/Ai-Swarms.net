@@ -173,7 +173,7 @@ func TestAuthentication(t *testing.T) {
 func TestEndpoints(t *testing.T) {
 	hb := newHub(t)
 	key := hb.add("app", "", 0)
-	for _, ok := range [][2]string{{"GET", "/v1/models"}, {"POST", "/v1/chat/completions"}, {"POST", "/v1/audio/transcriptions"}, {"POST", "/v1/embeddings"}, {"POST", "/v1/rerank"},
+	for _, ok := range [][2]string{{"GET", "/v1/models"}, {"POST", "/v1/chat/completions"}, {"POST", "/v1/audio/transcriptions"}, {"POST", "/v1/embeddings"}, {"POST", "/v1/rerank"}, {"POST", "/v1/ocr"},
 		{"POST", "/v1/images/generations"}, {"POST", "/v1/feedback"}, {"POST", "/v1/jobs"}, {"GET", "/v1/jobs"}} {
 		if rec := hb.do(ok[0], ok[1], key, "192.168.1.30", nil); rec.Code/100 != 2 {
 			t.Errorf("%s %s: %d", ok[0], ok[1], rec.Code)
