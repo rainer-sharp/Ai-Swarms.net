@@ -1,8 +1,8 @@
-# Embeddings through the swarm (phase 4)
+# Document search through the swarm: embeddings and reranking (phase 4)
 
 **English** · [Deutsch](de/retrieval.md)
 
-Status: **implemented** on 15 Dec 2026, acceptance met (§ 6). Discussion: [issue #7](https://github.com/rainer-sharp/Ai-Swarms.net/issues/7). Reranking (issue #8) is to follow in this document.
+Status: embeddings (§ 1–7) **implemented** on 15 Dec 2026, acceptance met (§ 6); discussion: [issue #7](https://github.com/rainer-sharp/Ai-Swarms.net/issues/7). Reranking (§ 8) **draft**; discussion: [issue #8](https://github.com/rainer-sharp/Ai-Swarms.net/issues/8).
 
 An embedding model turns a text into a vector, so that similar texts get similar vectors. Applications such as Open WebUI use it for document search (RAG): they split documents into pieces, store their vectors and, for a question, look for the pieces with the nearest vectors. Embedding models are small and also run on weak hardware. One model on one node is meant to serve all nodes of a network.
 
@@ -74,3 +74,80 @@ A provider checks: skill `retrieval.embed`, name as announced, at most 256 texts
 
 1. Should the node be able to rebuild the vectors for a new model itself? No for now: the index lives in the application.
 2. Large `dims` (e.g. 4,096) and many texts make results large; is 256 texts per subtask too many then? The provider can split further if the message limit of 4 MiB would be exceeded.
+
+## 8. Reranking
+
+Status: **draft** of 15 Dec 2026, not implemented. Discussion: [issue #8](https://github.com/rainer-sharp/Ai-Swarms.net/issues/8).
+
+The vector search of § 1–7 finds pieces of text that are *similar* to the question, not necessarily the ones that *answer* it. A reranking model (cross-encoder) reads the question and one piece of text together and gives a relevance score. Applications such as Open WebUI let the vector search find some 10 to 50 candidates, have them scored by the reranker and give only the best few to the language model. Reranking models are as small as embedding models (e.g. Qwen3-Reranker-0.6B, bge-reranker-v2-m3).
+
+Unlike embeddings, reranking lies on the path of every question: the application waits for it before the language model starts. So what counts here is latency, not throughput.
+
+### 8.1 Request format
+
+There is no OpenAI standard. The common servers and Open WebUI use the same format, which goes back to Cohere and Jina:
+
+| | llama.cpp (`--reranking`) | vLLM | Infinity | Open WebUI (external reranker) |
+|---|---|---|---|---|
+| Path | `/v1/rerank`, also `/rerank` | `/v1/rerank`, `/rerank` | `/rerank` | configurable, default `…/v1/rerank` |
+| Request | `model`, `query`, `documents[]`, `top_n` | the same | the same | sends `model`, `query`, `documents`, `top_n` = number of documents |
+| Answer | `results[]` with `index`, `relevance_score` | the same | the same | reads `results[].index` and `relevance_score` |
+
+Text Embeddings Inference (TEI) uses `/rerank` with `query` and `texts` and answers with a list of `index` and `score`; Ollama has no reranking API. Both are not supported in the first step.
+
+The node therefore offers **`POST /v1/rerank`** in this format:
+
+- **Request:** `model` (required, see § 8.2), `query`, `documents` as a list of strings, optionally `top_n` and `return_documents`. Documents as objects (`{"text": …}`) are accepted and reduced to their text.
+- **Answer:** `results[]` with `index` (position in `documents`) and `relevance_score`, sorted by score, highest first, at most `top_n`; with `return_documents` also `document: {"text": …}`. In addition `model`, `usage.prompt_tokens` if the server reports it, and `swarmainet` with the agents involved.
+- The scores are passed on as the model server gives them. Their scale depends on the model; applications that cut off by a threshold (Open WebUI: *relevance threshold*) have to set it for the model.
+
+### 8.2 Skill and model identity
+
+1. Reranking models carry the skill `retrieval.rerank` and only this one; like `retrieval.embed`, an agent with it gets no chat tasks.
+2. **The client names the model**, as for embeddings. Reasons: a score threshold in the application only fits one model, and the scores of the parts of a split request (§ 8.3) can only be compared if they come from the same model. `swarmainet` gives 400, an unknown name 404 with the available names.
+3. **Fingerprint:** at start, the providing node has a fixed test question with four fixed test documents scored and announces the four scores (`AgentInfo.rerank`: `{"model", "probe"}`). **Same model** means: same name, same order of the four documents and no score deviating by more than 1 % of the range of the four scores. The thresholds are to be confirmed by measurement (§ 8.6), as in § 1 for embeddings.
+4. **Reference** as in § 1.5, in `<data_dir>/rerank-models.json`.
+
+### 8.3 Distribution and failover
+
+- A request with up to 64 documents goes undivided to **one** provider: Open WebUI usually sends far fewer, and splitting costs more time than it saves. Larger requests are split into parts of at most 64 documents and 1 MiB of text; every part carries the query. This works because a cross-encoder scores every pair on its own: the score of a document does not depend on the others.
+- The provider is chosen by the same book as for embeddings (§ 2): free slots and seconds per document across all requests; own agents first. If a provider fails, it counts as failed for this request and its part goes to another provider of the same model. There is no second copy of slow parts: requests are short, and a second copy would double the load of every question.
+- The node merges the scores, sorts them and cuts off at `top_n`. Providers always return all scores of their part; the documents are not sent back.
+- **Too long:** the query and a document together must fit into the context of the model, estimated at four characters per token. Clearly longer ones are refused with 400 and are not cut off silently, because a cut-off document gets a wrong score. llama.cpp in addition needs `--ubatch-size` at least as large as the longest pair.
+
+### 8.4 Privacy and protocol
+
+- At most `trusted`, as in § 3: the documents are excerpts from the user's files, the query is their question. `reduced` counts as `trusted`.
+- New optional fields, as in § 4:
+
+| Field | Contents |
+|---|---|
+| `AgentInfo.rerank` | `{"model": "…", "probe": [4 scores]}`; only agents with `retrieval.rerank` |
+| `ProposePayload.rerank` | `{"model": "…", "query": "…", "documents": ["…"]}` instead of `messages` |
+| `ResultBody.scores` | one score per document of the part, in its order |
+
+- A provider checks as in § 4: skill, name as announced, at most 64 documents and 1 MiB, privacy class not `public`, requester trusted. Credit by `prompt_tokens` if the server reports them, otherwise estimated from the length.
+
+### 8.5 Gateway, remote access and configuration
+
+- `POST /v1/rerank` on the gateway and, with a client key, at the remote address; `/rerank` without `/v1` is not offered, because remote access only allows `/v1`.
+- Not listed in `GET /v1/models`; status (`rerank_models`) and web interface show name and providers, as for embeddings.
+- In the node configuration, a reranking model is a model of a backend whose server offers `<url>/rerank` next to the OpenAI API (`url` ending in `/v1`), with `skills: [retrieval.rerank]` and its `context`. llama.cpp needs `--reranking` (in a router preset `reranking = true`) and a model converted as a reranker, e.g. `ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF`. If the probe at start fails, the agent is not offered and the node tries again every minute, as for embeddings.
+- In Open WebUI: *Admin Settings → Documents*, reranking engine *External*, URL `http://127.0.0.1:7711/v1/rerank` (or the remote address), any key or the client key, as model the name from the web interface.
+
+### 8.6 Acceptance
+
+| Requirement | Check |
+|---|---|
+| Tests: order and `top_n` across parts, failover only to the same model, another fingerprint never used, `public` refused, no reranking tasks to older peers, remote access only with a key | unit and node tests, as for embeddings |
+| Scores as with a direct call | the same 20 documents via the node and directly: same order, deviation of the scores at most 1 % of their range |
+| Fingerprint | the same model on GPU and CPU counts as the same; another reranking model does not |
+| Open WebUI with reranking via a node | same documents in the answer as with the reranker connected directly, for at least 8 questions |
+| Failover | two providers of the same model, one stopped during a series of requests: no request fails |
+| Latency | 20 documents of about 1,000 characters, one provider over the LAN: at most 100 ms more than directly in the median |
+
+### 8.7 Open questions
+
+1. Should `swarmainet` as model let the swarm choose a reranker? For a single request this would be harmless, because no index depends on it; but the threshold in the application would no longer fit. For now no.
+2. Should the swarm use reranking itself, e.g. when it searches documents for a tool? Only once there is such a tool.
+3. Support TEI's format (`texts`, `score`) as a backend? Only if someone needs it.

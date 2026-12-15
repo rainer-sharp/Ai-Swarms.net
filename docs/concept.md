@@ -406,7 +406,7 @@ The P2P layer was made robust in phase 2 before swarm intelligence was added in 
 |---|---|---|
 | 1 · Router | recognise the kind of task in German and English; optionally with a small model of your own | implemented ([cooperation](../spec/cooperation.md) § 3.4) |
 | 2 · Planner with competence profile | `decompose` hands over only what another model has been proven to do better or what the planning model cannot do | implemented with `cooperation.selection: bandit` ([cooperation](../spec/cooperation.md) § 6.3) |
-| 3 · More specialists | embeddings, reranking, OCR | embeddings implemented ([retrieval](../spec/retrieval.md)), reranking and OCR next |
+| 3 · More specialists | embeddings, reranking, OCR | embeddings implemented, reranking drafted ([retrieval](../spec/retrieval.md)), then OCR |
 | 4 · Latency control | keep the response time per kind of task at a target value | planned ([cooperation](../spec/cooperation.md) § 4) |
 | 5 · Learned selection as default | cascade and bandit without opt-in | only once measurements show the benefit |
 | 6 · Mixture of Agents, debate | improve answers in layers, weigh opposing positions | idea, only on request |

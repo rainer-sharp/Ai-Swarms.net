@@ -1,8 +1,8 @@
-# Embeddings über den Schwarm (Phase 4)
+# Dokumentsuche über den Schwarm: Embeddings und Reranking (Phase 4)
 
 [English](../retrieval.md) · **Deutsch**
 
-Status: **umgesetzt** am 15.12.2026, Abnahme erfüllt (§ 6). Diskussion: [Issue #7](https://github.com/rainer-sharp/Ai-Swarms.net/issues/7). Reranking (Issue #8) soll in diesem Dokument folgen.
+Status: Embeddings (§ 1–7) **umgesetzt** am 15.12.2026, Abnahme erfüllt (§ 6); Diskussion: [Issue #7](https://github.com/rainer-sharp/Ai-Swarms.net/issues/7). Reranking (§ 8) **Entwurf**; Diskussion: [Issue #8](https://github.com/rainer-sharp/Ai-Swarms.net/issues/8).
 
 Ein Embedding-Modell macht aus einem Text einen Vektor, sodass ähnliche Texte ähnliche Vektoren bekommen. Anwendungen wie Open WebUI nutzen das für die Dokumentsuche (RAG): Sie zerlegen Dokumente in Stücke, speichern deren Vektoren und suchen zu einer Frage die Stücke mit den nächstgelegenen Vektoren. Embedding-Modelle sind klein und laufen auch auf schwacher Hardware. Ein Modell auf einem Knoten soll alle Knoten eines Netzes bedienen.
 
@@ -74,3 +74,80 @@ Ein Anbieter prüft: Fähigkeit `retrieval.embed`, Name wie angezeigt, höchsten
 
 1. Soll der Knoten die Vektoren für ein neues Modell selbst neu berechnen können? Vorerst nein: Der Index liegt in der Anwendung.
 2. Große `dims` (etwa 4.096) und viele Texte machen Ergebnisse groß; sind 256 Texte je Teilauftrag dann zu viele? Der Anbieter kann weiter teilen, wenn die Nachrichtengrenze von 4 MiB überschritten würde.
+
+## 8. Reranking
+
+Status: **Entwurf** vom 15.12.2026, nicht umgesetzt. Diskussion: [Issue #8](https://github.com/rainer-sharp/Ai-Swarms.net/issues/8).
+
+Die Vektorsuche aus § 1–7 findet Textstücke, die der Frage *ähneln*, nicht unbedingt die, die sie *beantworten*. Ein Reranking-Modell (Cross-Encoder) liest die Frage und ein Textstück zusammen und gibt einen Relevanzwert. Anwendungen wie Open WebUI lassen die Vektorsuche etwa 10 bis 50 Kandidaten finden, lassen sie vom Reranker bewerten und geben nur die besten wenigen an das Sprachmodell. Reranking-Modelle sind so klein wie Embedding-Modelle (etwa Qwen3-Reranker-0.6B, bge-reranker-v2-m3).
+
+Anders als Embeddings liegt Reranking auf dem Weg jeder Frage: Die Anwendung wartet darauf, bevor das Sprachmodell beginnt. Hier zählt deshalb die Latenz, nicht der Durchsatz.
+
+### 8.1 Anfrageformat
+
+Es gibt keinen OpenAI-Standard. Die gängigen Server und Open WebUI nutzen dasselbe Format, das auf Cohere und Jina zurückgeht:
+
+| | llama.cpp (`--reranking`) | vLLM | Infinity | Open WebUI (externer Reranker) |
+|---|---|---|---|---|
+| Pfad | `/v1/rerank`, auch `/rerank` | `/v1/rerank`, `/rerank` | `/rerank` | einstellbar, Vorgabe `…/v1/rerank` |
+| Anfrage | `model`, `query`, `documents[]`, `top_n` | dasselbe | dasselbe | schickt `model`, `query`, `documents`, `top_n` = Zahl der Dokumente |
+| Antwort | `results[]` mit `index`, `relevance_score` | dasselbe | dasselbe | liest `results[].index` und `relevance_score` |
+
+Text Embeddings Inference (TEI) nutzt `/rerank` mit `query` und `texts` und antwortet mit einer Liste aus `index` und `score`; Ollama hat keine Reranking-API. Beide werden im ersten Schritt nicht unterstützt.
+
+Der Knoten bietet deshalb **`POST /v1/rerank`** in diesem Format an:
+
+- **Anfrage:** `model` (Pflicht, siehe § 8.2), `query`, `documents` als Liste von Zeichenketten, optional `top_n` und `return_documents`. Dokumente als Objekte (`{"text": …}`) werden angenommen und auf ihren Text reduziert.
+- **Antwort:** `results[]` mit `index` (Position in `documents`) und `relevance_score`, nach Wert sortiert, höchster zuerst, höchstens `top_n`; mit `return_documents` zusätzlich `document: {"text": …}`. Dazu `model`, `usage.prompt_tokens`, wenn der Server sie meldet, und `swarmainet` mit den beteiligten Agenten.
+- Die Werte werden so weitergegeben, wie der Modellserver sie liefert. Ihre Skala hängt vom Modell ab; Anwendungen, die an einer Schwelle abschneiden (Open WebUI: *Relevanzschwelle*), müssen sie für das Modell einstellen.
+
+### 8.2 Fähigkeit und Identität des Modells
+
+1. Reranking-Modelle tragen die Fähigkeit `retrieval.rerank` und nur diese; wie bei `retrieval.embed` bekommt ein Agent damit keine Chat-Aufträge.
+2. **Der Client nennt das Modell**, wie bei Embeddings. Gründe: Eine Schwelle in der Anwendung passt nur zu einem Modell, und die Werte der Teile einer geteilten Anfrage (§ 8.3) sind nur vergleichbar, wenn sie vom selben Modell kommen. `swarmainet` ergibt 400, ein unbekannter Name 404 mit den verfügbaren Namen.
+3. **Fingerabdruck:** Beim Start lässt der anbietende Knoten eine feste Testfrage mit vier festen Testdokumenten bewerten und nennt die vier Werte (`AgentInfo.rerank`: `{"model", "probe"}`). **Dasselbe Modell** heißt: gleicher Name, gleiche Reihenfolge der vier Dokumente und kein Wert, der um mehr als 1 % der Spanne der vier Werte abweicht. Die Schwellen sind durch Messung zu bestätigen (§ 8.6), wie in § 1 für Embeddings.
+4. **Bezug** wie in § 1.5, in `<data_dir>/rerank-models.json`.
+
+### 8.3 Verteilung und Ausweichen
+
+- Eine Anfrage mit bis zu 64 Dokumenten geht ungeteilt an **einen** Anbieter: Open WebUI schickt meist weit weniger, und Teilen kostet mehr Zeit, als es spart. Größere Anfragen werden in Teile von höchstens 64 Dokumenten und 1 MiB Text geteilt; jeder Teil trägt die Frage mit. Das geht, weil ein Cross-Encoder jedes Paar für sich bewertet: Der Wert eines Dokuments hängt nicht von den anderen ab.
+- Der Anbieter wird über dasselbe Buch gewählt wie bei Embeddings (§ 2): freie Plätze und Sekunden je Dokument über alle Anfragen; eigene Agenten zuerst. Fällt ein Anbieter aus, gilt er für diese Anfrage als ausgefallen, und sein Teil geht an einen anderen Anbieter desselben Modells. Eine zweite Kopie langsamer Teile gibt es nicht: Anfragen sind kurz, und eine zweite Kopie würde die Last jeder Frage verdoppeln.
+- Der Knoten führt die Werte zusammen, sortiert sie und schneidet bei `top_n` ab. Anbieter geben immer alle Werte ihres Teils zurück; die Dokumente werden nicht zurückgeschickt.
+- **Zu lang:** Frage und ein Dokument zusammen müssen in den Kontext des Modells passen, geschätzt mit vier Zeichen je Token. Deutlich längere werden mit 400 abgewiesen und nicht stillschweigend abgeschnitten, weil ein abgeschnittenes Dokument einen falschen Wert bekommt. llama.cpp braucht zusätzlich eine `--ubatch-size` mindestens so groß wie das längste Paar.
+
+### 8.4 Freigabe und Protokoll
+
+- Höchstens `trusted`, wie in § 3: Die Dokumente sind Auszüge aus den Dateien des Nutzers, die Frage ist seine Frage. `reduced` zählt als `trusted`.
+- Neue optionale Felder, wie in § 4:
+
+| Feld | Inhalt |
+|---|---|
+| `AgentInfo.rerank` | `{"model": "…", "probe": [4 Werte]}`; nur Agenten mit `retrieval.rerank` |
+| `ProposePayload.rerank` | `{"model": "…", "query": "…", "documents": ["…"]}` statt `messages` |
+| `ResultBody.scores` | ein Wert je Dokument des Teils, in dessen Reihenfolge |
+
+- Ein Anbieter prüft wie in § 4: Fähigkeit, Name wie angekündigt, höchstens 64 Dokumente und 1 MiB, Freigabeklasse nicht `public`, Auftraggeber vertraut. Kredit nach `prompt_tokens`, wenn der Server sie meldet, sonst aus der Länge geschätzt.
+
+### 8.5 Gateway, Fernzugriff und Konfiguration
+
+- `POST /v1/rerank` am Gateway und mit Client-Schlüssel an der Fernadresse; `/rerank` ohne `/v1` wird nicht angeboten, weil der Fernzugriff nur `/v1` erlaubt.
+- Nicht in `GET /v1/models`; Status (`rerank_models`) und Weboberfläche zeigen Name und Anbieter, wie bei Embeddings.
+- In der Knotenkonfiguration ist ein Reranking-Modell ein Modell eines Backends, dessen Server neben der OpenAI-API `<url>/rerank` anbietet (`url` endet auf `/v1`), mit `skills: [retrieval.rerank]` und seinem `context`. llama.cpp braucht `--reranking` (in einem Router-Preset `reranking = true`) und ein als Reranker umgewandeltes Modell, etwa `ggml-org/Qwen3-Reranker-0.6B-Q8_0-GGUF`. Scheitert die Probe beim Start, wird der Agent nicht angeboten, und der Knoten versucht es jede Minute neu, wie bei Embeddings.
+- In Open WebUI: *Admin-Einstellungen → Dokumente*, Reranking-Engine *External*, URL `http://127.0.0.1:7711/v1/rerank` (oder die Fernadresse), ein beliebiger Schlüssel oder der Client-Schlüssel, als Modell der Name aus der Weboberfläche.
+
+### 8.6 Abnahme
+
+| Anforderung | Prüfung |
+|---|---|
+| Tests: Reihenfolge und `top_n` über Teile, Ausweichen nur auf dasselbe Modell, anderer Fingerabdruck nie genutzt, `public` abgewiesen, keine Reranking-Aufträge an ältere Peers, Fernzugriff nur mit Schlüssel | Unit- und Knotentests, wie bei Embeddings |
+| Werte wie bei einem direkten Aufruf | dieselben 20 Dokumente über den Knoten und direkt: gleiche Reihenfolge, Abweichung der Werte höchstens 1 % ihrer Spanne |
+| Fingerabdruck | dasselbe Modell auf GPU und CPU gilt als dasselbe, ein anderes Reranking-Modell nicht |
+| Open WebUI mit Reranking über einen Knoten | dieselben Dokumente in der Antwort wie mit direkt angebundenem Reranker, für mindestens 8 Fragen |
+| Ausweichen | zwei Anbieter desselben Modells, einer während einer Reihe von Anfragen gestoppt: keine Anfrage scheitert |
+| Latenz | 20 Dokumente zu etwa 1.000 Zeichen, ein Anbieter über das LAN: im Median höchstens 100 ms mehr als direkt |
+
+### 8.7 Offene Fragen
+
+1. Soll `swarmainet` als Modell den Schwarm einen Reranker wählen lassen? Für eine einzelne Anfrage wäre das harmlos, weil kein Index davon abhängt; aber die Schwelle in der Anwendung passte nicht mehr. Vorerst nein.
+2. Soll der Schwarm Reranking selbst nutzen, etwa wenn er für ein Werkzeug Dokumente durchsucht? Erst, wenn es ein solches Werkzeug gibt.
+3. Das Format von TEI (`texts`, `score`) als Backend unterstützen? Nur, wenn jemand es braucht.
