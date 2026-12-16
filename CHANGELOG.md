@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.23.0] – 2026-12-16
+
+The node now learns by default which models and patterns work: the competence profile casts creators and verifiers from the start, and once enough feedback has come in for a kind of task, the node also chooses the pattern there, for example the cheaper cascade where it is good enough. Feedback now also comes without extra work, from "Regenerate" and, if you like, from the thumbs in Open WebUI. The protocol stays at version 0.1; nodes with 0.23.0 and 0.13.x to 0.22.0 work together, and existing configurations keep working.
+
 ### Added
 
 - **Feedback from everyday use:** if the same conversation arrives again within 10 minutes, as with "Regenerate" in Open WebUI, the previous answer counts as user feedback "bad" (`feedback.regenerate`, on by default). With `feedback.openwebui` (URL and the API key of an admin account), the node reads the thumbs from Open WebUI and matches them to its answers by their text. Code checks of a request now also count for the pattern when the synthesis delivered the answer. ([cooperation](spec/cooperation.md) § 2.6, [usage](docs/usage.md#feedback-and-competence-profile))
@@ -17,6 +21,13 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 ### Fixed
 
 - **Feedback on a step after a hedged request:** the competence profile left out cancelled attempts, so the index in `steps[]` given with `POST /v1/feedback` or by code checks could point to the wrong step. Cancelled attempts now stay in the list and only count as neither success nor failure.
+
+### Upgrade notes
+
+- **Learned selection is now on** unless your configuration sets `cooperation.selection`. Creators and verifiers are cast by the competence profile, and canaries send up to 5 % extra subtasks (20 % for newcomers) to your own and trusted agents; `cooperation.canary_rate: 0` switches them off, `cooperation.selection: rules` restores the previous behaviour completely. The pattern stays `tasks.pattern` until a kind of task has 20 weighted pieces of feedback.
+- **A node with only one model family** now answers with `single` instead of `draft_verify_synthesize`, because a verifier of another family is missing; `cooperation.selection: rules` keeps the old pattern.
+- **"Regenerate" counts as feedback:** the same conversation within 10 minutes marks the previous answer as bad. Applications that send identical requests on purpose can switch this off with `feedback.regenerate: false`.
+- **Ratings from Open WebUI** need an API key of an admin account (`feedback.openwebui`); only answers among the last 1,024 tasks of the node are matched.
 
 ## [0.22.0] – 2026-12-16
 
@@ -509,6 +520,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.23.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.1...v0.20.0

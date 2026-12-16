@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+## [0.23.0] – 2026-12-16
+
+Der Knoten lernt jetzt standardmäßig, welche Modelle und Muster sich bewähren: Das Kompetenzprofil besetzt Ersteller und Prüfer von Anfang an, und sobald für eine Aufgabenart genug Rückmeldungen vorliegen, wählt der Knoten dort auch das Muster, etwa die günstigere Kaskade, wo sie genügt. Rückmeldungen kommen jetzt auch ohne Zusatzaufwand, aus „Neu generieren“ und auf Wunsch aus den Daumen in Open WebUI. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.23.0 und 0.13.x bis 0.22.0 arbeiten zusammen, und bestehende Konfigurationen laufen weiter.
+
 ### Hinzugefügt
 
 - **Rückmeldungen aus dem Alltag:** Kommt dieselbe Unterhaltung binnen 10 Minuten noch einmal, wie bei „Neu generieren“ in Open WebUI, gilt die vorige Antwort als Nutzer-Rückmeldung „schlecht“ (`feedback.regenerate`, standardmäßig an). Mit `feedback.openwebui` (URL und API-Schlüssel eines Admin-Kontos) liest der Knoten die Daumen aus Open WebUI und ordnet sie über ihren Text seinen Antworten zu. Prüffälle einer Anfrage zählen jetzt auch dann für das Muster, wenn die Synthese die Antwort lieferte. ([Kooperation](../spec/de/cooperation.md) § 2.6, [Nutzung](../docs/de/usage.md#rückmeldungen-und-kompetenzprofil))
@@ -17,6 +21,13 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 ### Behoben
 
 - **Rückmeldung zu einem Schritt nach einer Ersatzanfrage:** Das Kompetenzprofil ließ abgebrochene Versuche weg, sodass der Index in `steps[]` bei `POST /v1/feedback` oder aus Prüffällen auf den falschen Schritt zeigen konnte. Abgebrochene Versuche bleiben jetzt in der Liste und zählen nur weder als Erfolg noch als Fehlschlag.
+
+### Hinweise zum Umstieg
+
+- **Die gelernte Auswahl ist jetzt an,** sofern die Konfiguration `cooperation.selection` nicht setzt. Ersteller und Prüfer besetzt das Kompetenzprofil, und Kanarien schicken bis zu 5 % zusätzliche Teilaufträge (Neulinge 20 %) an eigene und vertraute Agenten; `cooperation.canary_rate: 0` schaltet sie ab, `cooperation.selection: rules` stellt das bisherige Verhalten ganz wieder her. Das Muster bleibt `tasks.pattern`, bis eine Aufgabenart 20 gewichtete Rückmeldungen hat.
+- **Ein Knoten mit nur einer Modellfamilie** antwortet jetzt mit `single` statt `draft_verify_synthesize`, weil ein Prüfer einer anderen Familie fehlt; `cooperation.selection: rules` behält das alte Muster.
+- **„Neu generieren“ zählt als Rückmeldung:** Dieselbe Unterhaltung binnen 10 Minuten markiert die vorige Antwort als schlecht. Anwendungen, die absichtlich gleiche Anfragen schicken, schalten das mit `feedback.regenerate: false` ab.
+- **Bewertungen aus Open WebUI** brauchen den API-Schlüssel eines Admin-Kontos (`feedback.openwebui`); zugeordnet werden nur Antworten unter den letzten 1.024 Aufträgen des Knotens.
 
 ## [0.22.0] – 2026-12-16
 
@@ -510,6 +521,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.23.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.1...v0.20.0
