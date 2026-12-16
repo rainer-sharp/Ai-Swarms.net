@@ -6,15 +6,16 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+## [0.21.0] – 2026-12-16
+
+Embedding-, Reranking- und OCR-Modelle auf einem Knoten bedienen jetzt alle Knoten deines Netzes, sodass die Dokumentsuche in Open WebUI ganz über den Schwarm laufen kann. Mit eingeschalteter gelernter Auswahl hält der Knoten außerdem die Antwortzeiten nahe an einem Sollwert: Prüfer und Synthese antworten zuerst ohne Nachdenken, bevor der Aufwand sinkt. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.21.0 und 0.13.x bis 0.20.0 arbeiten zusammen, und bestehende Konfigurationen laufen ohne Änderung weiter.
+
 ### Hinzugefügt
 
 - **Embeddings über den Schwarm:** `POST /v1/embeddings` im OpenAI-Format, auch über den Fernzugriff. Ein Embedding-Modell auf einem Knoten bedient alle Knoten des Netzes, etwa für die Dokumentsuche in Open WebUI. Die Anwendung nennt das Modell; ein Fingerabdruck sorgt dafür, dass eine Anfrage nie an ein anderes Modell mit gleichem Namen geht, denn dessen Vektoren passten nicht zum vorhandenen Index. Große Stapel werden geteilt und nach freien Plätzen und Tempo der Anbieter verteilt; fällt ein Anbieter aus, übernehmen die anderen. Höchstens `trusted`. Mit Open WebUI getestet: dieselben Treffer wie bei direkter Anbindung, ein Stapel 5 bis 9 % langsamer als direkt. ([Retrieval](../spec/de/retrieval.md), [Nutzung](../docs/de/usage.md#embeddings))
 - **Reranking über den Schwarm:** `POST /v1/rerank` im Format von llama.cpp, vLLM und dem externen Reranker von Open WebUI, auch über den Fernzugriff. Ein Reranking-Modell auf einem Knoten sortiert die Treffer der Dokumentsuche für alle Knoten deines Netzes. Wie bei Embeddings nennt die Anwendung das Modell, und ein Fingerabdruck stellt sicher, dass eine Anfrage nie an ein anderes Modell mit gleichem Namen geht. Bis zu 64 Dokumente gehen ungeteilt an einen Anbieter; fällt ein Anbieter aus, übernimmt sofort ein anderer. Höchstens `trusted`. Getestet mit Qwen3-Reranker in llama.cpp und Open WebUI: dieselben Treffer wie bei direkter Anbindung, 5 ms mehr. ([Retrieval](../spec/de/retrieval.md) § 8, [Nutzung](../docs/de/usage.md#reranking))
 - **Texterkennung (OCR) über den Schwarm:** `POST /v1/ocr` für Bilder und PDFs im Format der Mistral-OCR-API, die Open WebUI als Engine zur Inhaltsextraktion nutzt, auch über den Fernzugriff. OCR-Modelle wie GLM-OCR tragen die Fähigkeit `vision.ocr` und bekommen keine Chat-Aufträge. Der Knoten rendert PDFs seitenweise mit `pdftoppm` und verteilt die Seiten auf alle OCR-Anbieter deines Netzes; fällt einer aus, übernimmt ein anderer. Im Chat liest zuerst ein OCR-Modell die Bilder, wenn kein Modell, das die Anfrage nehmen darf, Bilder versteht (`tasks.image_ocr`: `fallback`, `always`, `never`), damit Textmodelle Fragen zu einer Rechnung oder einem Scan beantworten können. Höchstens `trusted`, auch bei öffentlichen Anfragen. Getestet mit GLM-OCR in Ollama und Open WebUI: 20 eingescannte Seiten mit demselben Text wie direkt, 23 ms mehr je Seite. ([OCR](../spec/de/ocr.md), [Nutzung](../docs/de/usage.md#texterkennung-ocr))
 - **Latenz-Regler:** Mit `cooperation.selection: bandit` und `cooperation.targets.<kategorie>.latency_p90_s` hält der Knoten die p90-Antwortzeit der Kategorie nahe am Sollwert. Er lässt zuerst den Prüfer ohne Nachdenken antworten, dann Synthese und Planer, und begrenzt erst danach den Aufwand bis hinunter zu `single`; der Qualitäts-Sollwert geht immer vor, und die Frist einer Anfrage schließt Muster aus, die nachweislich zu langsam sind. Neues Protokollfeld `limits.thinking`. Getestet mit Qwen3.8 Flash, `llama3.1:8b` und `gemma3:4b`: p90 bei allgemeinen Anfragen von 43,5 auf 21,1 s (Sollwert 20 s), bei Code von 97 auf 42 s (Sollwert 60 s); der Prüfer ohne Nachdenken fand in einer kleinen Prüfung alle bekannten Fehler. ([Kooperation](../spec/de/cooperation.md) § 4.3, [Nutzung](../docs/de/usage.md#rückmeldungen-und-kompetenzprofil))
-
-### Hinzugefügt
-
 - **Planer mit Kompetenzprofil:** Mit `cooperation.selection: bandit` gibt `decompose` nur Teile ab, die ein anderes Modell nachweislich besser kann oder die dem planenden Modell fehlen. Der Koordinator prüft den Plan am Kompetenzprofil: Er verwirft Zerlegungen ohne Nutzen und fasst die übrigen Teile zu einer Teilaufgabe zusammen. Der Planer selbst erfährt nichts aus dem Profil, ein fremder also auch nicht. `graph[]` in der Antwort nennt die Einschätzung in `fit`. ([Kooperation](../spec/de/cooperation.md) § 6.3)
 
 ### Geändert
@@ -26,6 +27,13 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 ### Behoben
 
 - **Code ohne erkannte Sprache:** Der Router nennt solche Anfragen `code`; Bandit, Qualitätsregler und Latenz-Regler zählten sie als `general`. Jetzt zählen sie als Code.
+
+### Hinweise zum Umstieg
+
+- **Embeddings, Reranking und OCR** nutzen nur Anbieter mit 0.21.0; Knoten mit älteren Versionen melden solche Modelle nicht. Die Knoten mit diesen Modellen also aktualisieren.
+- **PDFs für OCR** brauchen `pdftoppm` und `pdfinfo` (Paket `poppler-utils`) auf dem Knoten mit dem Gateway; ohne sie gehen nur Bilder, PDFs geben 501. Die Container-Images enthalten sie nicht.
+- **`latency_p90_s` wirkt jetzt:** Der Schlüssel war bisher reserviert. Ist er in `cooperation.targets` gesetzt und `cooperation.selection` auf `bandit`, lässt der Knoten jetzt Rollen ohne Nachdenken antworten und begrenzt den Aufwand, wenn die Kategorie zu langsam ist. Wer das bisherige Verhalten behalten will, entfernt den Schlüssel.
+- **Anbieter mit älteren Versionen** ignorieren `limits.thinking` und denken weiter nach; der Latenz-Regler misst sie als langsamer.
 
 ## [0.20.0] – 2026-12-13
 
@@ -471,6 +479,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.21.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.18.0...v0.19.0

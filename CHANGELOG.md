@@ -6,15 +6,16 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.21.0] – 2026-12-16
+
+Embedding, reranking and OCR models on one node now serve all nodes of your network, so document search in Open WebUI can run entirely through the swarm. With learned selection switched on, the node also keeps response times near a target: the verifier and synthesis answer without thinking first, before the effort is cut. The protocol stays at version 0.1; nodes with 0.21.0 and 0.13.x to 0.20.0 work together, and existing configurations keep working without changes.
+
 ### Added
 
 - **Embeddings through the swarm:** `POST /v1/embeddings` in the OpenAI format, also through remote access. An embedding model on one node serves all nodes of your network, e.g. for document search in Open WebUI. The application names the model; a fingerprint ensures that a request never goes to another model with the same name, because its vectors would not fit the existing index. Large batches are split and distributed by free slots and speed of the providers; if a provider fails, the others take over. At most `trusted`. Tested with Open WebUI: same hits as with a direct connection, 5 to 9 % slower than directly for a batch. ([retrieval](spec/retrieval.md), [usage](docs/usage.md#embeddings))
 - **Reranking through the swarm:** `POST /v1/rerank` in the format of llama.cpp, vLLM and the external reranker of Open WebUI, also through remote access. A reranking model on one node sorts the search hits of document search for all nodes of your network. As for embeddings, the application names the model and a fingerprint ensures that a request never goes to another model with the same name. Up to 64 documents go undivided to one provider; if a provider fails, another one takes over at once. At most `trusted`. Tested with Qwen3-Reranker in llama.cpp and Open WebUI: same hits as with a direct connection, 5 ms more. ([retrieval](spec/retrieval.md) § 8, [usage](docs/usage.md#reranking))
 - **Text recognition (OCR) through the swarm:** `POST /v1/ocr` for images and PDFs in the format of the Mistral OCR API, which Open WebUI uses as a content extraction engine, also through remote access. OCR models such as GLM-OCR carry the skill `vision.ocr` and get no chat tasks. The node renders PDFs page by page with `pdftoppm` and distributes the pages to all OCR providers of your network; if one fails, another takes over. In chat, images are read by an OCR model first if no model that may take the request understands images (`tasks.image_ocr`: `fallback`, `always`, `never`), so that text models can answer questions about an invoice or a scan. At most `trusted`, also for public requests. Tested with GLM-OCR in Ollama and Open WebUI: 20 scanned pages with the same text as directly, 23 ms more per page. ([OCR](spec/ocr.md), [usage](docs/usage.md#text-recognition-ocr))
 - **Latency control:** with `cooperation.selection: bandit` and `cooperation.targets.<category>.latency_p90_s`, the node keeps the p90 response time of the category near the target. It first lets the verifier answer without thinking, then synthesis and planner, and only then limits the effort down to `single`; the quality target always comes first, and a request's deadline excludes patterns that are measured to be too slow. New protocol field `limits.thinking`. Tested with Qwen3.8 Flash, `llama3.1:8b` and `gemma3:4b`: p90 for general requests from 43.5 to 21.1 s (target 20 s), for code from 97 to 42 s (target 60 s); the verifier without thinking found all known flaws in a small check. ([cooperation](spec/cooperation.md) § 4.3, [usage](docs/usage.md#feedback-and-competence-profile))
-
-### Added
-
 - **Planner with competence profile:** with `cooperation.selection: bandit`, `decompose` hands over only parts that another model is proven to do better or that the planning model cannot do itself. The coordinator checks the plan against the competence profile: it drops decompositions that gain nothing and combines the remaining parts into one subtask. The planner itself learns nothing from the profile, so neither does a foreign one. `graph[]` in the answer names the assessment in `fit`. ([cooperation](spec/cooperation.md) § 6.3)
 
 ### Changed
@@ -26,6 +27,13 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 ### Fixed
 
 - **Code without a recognised language:** the router names such requests `code`; bandit, quality loop and latency loop counted them as `general`. They now count as code.
+
+### Upgrade notes
+
+- **Embeddings, reranking and OCR** only use providers on 0.21.0; nodes with older versions do not announce such models. Update the nodes that run these models.
+- **PDFs for OCR** need `pdftoppm` and `pdfinfo` (package `poppler-utils`) on the node with the gateway; without them, only images work and PDFs give 501. The container images do not contain them.
+- **`latency_p90_s` now takes effect:** the key was reserved until now. If it is set in `cooperation.targets` and `cooperation.selection` is `bandit`, the node now lets roles answer without thinking and limits the effort when the category is too slow. Remove the key to keep the previous behaviour.
+- **Providers on older versions** ignore `limits.thinking` and keep thinking; the latency loop measures them as slower.
 
 ## [0.20.0] – 2026-12-13
 
@@ -470,6 +478,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.21.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.18.0...v0.19.0
