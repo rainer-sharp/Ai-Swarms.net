@@ -6,15 +6,24 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+## [0.22.0] – 2026-12-16
+
+Der Schwarm kann jetzt vorlesen: Sprachmodelle wie Qwen3-TTS auf einem Knoten bedienen über `/v1/audio/speech` alle Knoten deines Netzes, etwa für Open WebUI, und lange Texte sprechen mehrere Anbieter gleichzeitig. Ein Anbieter, der einen Schritt annimmt, aber stumm bleibt, weil er sein Modell noch lädt oder sein Laptop eingeschlafen ist, hält die Antwort nicht mehr auf: Nach 20 s ohne erstes Token bekommt der nächste Kandidat denselben Schritt. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.22.0 und 0.13.x bis 0.21.0 arbeiten zusammen, und bestehende Konfigurationen laufen ohne Änderung weiter.
+
 ### Hinzugefügt
 
 - **Sprachausgabe über den Schwarm:** `POST /v1/audio/speech` im Format der OpenAI-Sprach-API, auch über den Fernzugriff. Sprachmodelle wie Qwen3-TTS tragen die Fähigkeit `audio.speech` und ihre `voices` und bekommen keine Chat-Aufträge. Lange Texte werden an Satzenden geteilt, von Anbietern desselben Modells gleichzeitig gesprochen und im gewünschten Format zusammengefügt (standardmäßig `mp3`); fällt ein Anbieter aus, übernimmt ein anderer Anbieter desselben Modells. Der Knoten bleibt je Stimmenname bei seiner Wahl von Modell und Stimme, damit die Stimme nicht mitten in einer Antwort wechselt, die Open WebUI Satz für Satz schickt; `tasks.speech_voices` ordnet Namen wie `alloy` Stimmen der eigenen Modelle zu. Die Sprachausgabe folgt der Freigabeklasse wie Chat-Text, `reduced` zählt als `trusted`. Getestet mit Qwen3-TTS in vLLM-Omni auf zwei Anbietern: 3.825 Zeichen deutscher Text vollständig in 36 s statt 123 s nacheinander, 6 ms mehr je Satz als direkt. ([Sprachausgabe](../spec/de/speech.md), [Nutzung](../docs/de/usage.md#sprachausgabe))
-
 - **Ersatzanfrage bei stummen Anbietern:** Nimmt ein Anbieter einen Schritt an, schickt aber innerhalb eines Zeitlimits kein erstes Token, etwa weil er sein Modell noch lädt oder sein Laptop eingeschlafen ist, geht derselbe Teilauftrag zusätzlich an den nächsten Kandidaten; der erste mit Text gewinnt, der andere wird abgebrochen und bekommt keine Quittung. Das Zeitlimit ist `tasks.first_token_timeout_s` (Vorgabe 20 s, 0 = aus), bis der Knoten den Anbieter gemessen hat, danach das Dreifache seiner üblichen Zeit bis zum ersten Token. Nicht bei Schritten mit Werkzeugen. Abgebrochene Versuche stehen in `steps[]` als `cancelled` und zählen nicht im Kompetenzprofil. Mit Ollama getestet: Mit 1 s Zeitlimit kostete ein entladenes Modell 1,1 s statt 3,1 s und ein eingefrorener Anbieter 1,1 s statt 36 s. ([Kooperation](../spec/de/cooperation.md) § 4.4, [Issue #13](https://github.com/rainer-sharp/Ai-Swarms.net/issues/13))
 
 ### Geändert
 
 - **Container-Image-Variante `tools`:** Die Variante mit `ffmpeg` enthält jetzt auch `poppler-utils` und Schriften, sodass ein Gateway im Container PDFs für die Texterkennung lesen kann; bauen mit `docker build --target tools -t swarmainet:tools .` (etwa 260 MB). Der frühere Name `--target audio` baut dasselbe. ([Installation](../docs/de/installation.md), [Nutzung](../docs/de/usage.md#texterkennung-ocr))
+
+### Hinweise zum Umstieg
+
+- **Sprachausgabe** nutzt nur Anbieter mit 0.22.0; Knoten mit älteren Versionen melden keine Stimmen. Die Knoten mit Sprachmodellen also aktualisieren und bei jedem Sprachmodell unter `voices` seine Stimmen eintragen, die Standardstimme zuerst; ein Modell mit `audio.speech` ohne `voices` hält den Knoten beim Start an.
+- **Opus, AAC und FLAC** brauchen bei Texten, die länger als ein Teil sind, `ffmpeg` auf dem Knoten mit dem Gateway (Container-Image-Variante `tools`); ohne es geben solche Anfragen 501. MP3, WAV und PCM gehen ohne.
+- **Ersatzanfragen sind standardmäßig an** (`tasks.first_token_timeout_s: 20`). Chat-Schritte fordern jetzt bei Anbietern immer Zwischenstände an, auch wenn die Anwendung nicht streamt. Wer das bisherige Verhalten behalten will, setzt den Schlüssel auf `0`.
 
 ## [0.21.0] – 2026-12-16
 
@@ -489,6 +498,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.22.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.0...v0.19.1

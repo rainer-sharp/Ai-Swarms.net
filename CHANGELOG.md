@@ -6,15 +6,24 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.22.0] – 2026-12-16
+
+The swarm can now read text aloud: speech models such as Qwen3-TTS on one node serve all nodes of your network through `/v1/audio/speech`, for example for Open WebUI, and long texts are spoken by several providers at the same time. A provider that accepts a step but stays silent, because it is still loading its model or its laptop went to sleep, no longer holds up the answer: after 20 s without a first token, the next candidate gets the same step. The protocol stays at version 0.1; nodes with 0.22.0 and 0.13.x to 0.21.0 work together, and existing configurations keep working without changes.
+
 ### Added
 
 - **Speech output through the swarm:** `POST /v1/audio/speech` in the format of the OpenAI speech API, also through remote access. Speech models such as Qwen3-TTS carry the skill `audio.speech` and their `voices` and get no chat tasks. Long texts are split at sentence ends, spoken at the same time by providers of the same model and joined in the requested format (`mp3` by default); if a provider fails, another provider of the same model takes over. The node keeps its choice of model and voice per voice name, so that the voice does not change in the middle of an answer that Open WebUI sends sentence by sentence; `tasks.speech_voices` maps names such as `alloy` to voices of your models. Speech output follows the privacy class like chat text, `reduced` counts as `trusted`. Tested with Qwen3-TTS in vLLM-Omni on two providers: 3,825 characters of German text complete in 36 s instead of 123 s one after another, 6 ms more per sentence than directly. ([speech output](spec/speech.md), [usage](docs/usage.md#speech-output))
-
 - **Hedged request for silent providers:** if a provider accepts a step but sends no first token within a time limit, e.g. because it is still loading its model or its laptop went to sleep, the same subtask also goes to the next candidate; the first one with text wins, the other is cancelled and gets no receipt. The time limit is `tasks.first_token_timeout_s` (default 20 s, 0 = off) until the node has measured the provider, then three times its usual time to the first token. Not for steps with tools. Cancelled attempts appear in `steps[]` as `cancelled` and do not count in the competence profile. Tested with Ollama: with a time limit of 1 s, an unloaded model cost 1.1 s instead of 3.1 s and a frozen provider 1.1 s instead of 36 s. ([cooperation](spec/cooperation.md) § 4.4, [issue #13](https://github.com/rainer-sharp/Ai-Swarms.net/issues/13))
 
 ### Changed
 
 - **Container image variant `tools`:** the variant with `ffmpeg` now also contains `poppler-utils` and fonts, so a gateway in a container can read PDFs for OCR; build it with `docker build --target tools -t swarmainet:tools .` (about 260 MB). The former name `--target audio` builds the same. ([installation](docs/installation.md), [usage](docs/usage.md#text-recognition-ocr))
+
+### Upgrade notes
+
+- **Speech output** only uses providers on 0.22.0; nodes with older versions do not announce voices. Update the nodes that run speech models, and list the voices of each speech model under `voices`, the default voice first; a model with `audio.speech` without `voices` stops the node at start.
+- **Opus, AAC and FLAC** for texts longer than one part need `ffmpeg` on the node with the gateway (container image variant `tools`); without it such requests give 501. MP3, WAV and PCM work without it.
+- **Hedged requests are on by default** (`tasks.first_token_timeout_s: 20`). Chat steps now always ask providers for progress, also when the application does not stream. Set the key to `0` to keep the previous behaviour.
 
 ## [0.21.0] – 2026-12-16
 
@@ -488,6 +497,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.22.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.1...v0.20.0
 [0.19.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.19.0...v0.19.1
