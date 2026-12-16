@@ -79,6 +79,9 @@ type AgentInfo struct {
 	// versteht ProposePayload.OCR (spec/ocr.md § 5). Ältere Knoten melden es
 	// nie und bekommen keine OCR-Aufträge.
 	OCR bool `json:"ocr,omitempty"`
+	// Voices: Stimmen eines Agenten mit audio.speech; nur Knoten, die
+	// ProposePayload.Speech verstehen, melden sie (spec/speech.md § 5).
+	Voices []string `json:"voices,omitempty"`
 }
 
 type Availability struct {
@@ -205,6 +208,9 @@ type ProposePayload struct {
 	// OCR: Text in einem Bild erkennen statt Chat (Fähigkeit vision.ocr,
 	// spec/ocr.md § 5); nie public. Der Text kommt in ResultBody.Content.
 	OCR *Image `json:"ocr,omitempty"`
+	// Speech: Text vorlesen statt Chat (Fähigkeit audio.speech,
+	// spec/speech.md § 5). Das Audio kommt in ResultBody.Audio.
+	Speech *SpeechRequest `json:"speech,omitempty"`
 	// Stream: Der Koordinator möchte Zwischenstände als TASK_PROGRESS mit
 	// delta/reasoning. Maßgeblich bleibt das Ergebnis (spec/protocol-v0.1.md § 4.2).
 	Stream bool `json:"stream,omitempty"`
@@ -231,6 +237,8 @@ type Audio struct {
 	Filename string `json:"filename,omitempty"`
 	Language string `json:"language,omitempty"` // ISO-639-1, optional
 	Prompt   string `json:"prompt,omitempty"`   // Hinweise zu Begriffen, optional
+	// SampleRate: Abtastrate in Hz, nur bei PCM aus der Sprachausgabe.
+	SampleRate int `json:"sample_rate,omitempty"`
 }
 
 type BidPayload struct {
@@ -311,6 +319,8 @@ type ResultBody struct {
 	Vectors [][]byte `json:"vectors,omitempty"`
 	// Scores: je Dokument ein Wert (Teilauftrag mit rerank), in dessen Reihenfolge.
 	Scores []float64 `json:"scores,omitempty"`
+	// Audio: gesprochener Text (Teilauftrag mit speech), höchstens MaxAudioBytes.
+	Audio *Audio `json:"audio,omitempty"`
 }
 
 // ImageRequest: Auftrag zur Bilderzeugung, angelehnt an die OpenAI-API.

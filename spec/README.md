@@ -19,7 +19,7 @@ Versioned, language-independent specification of AI-Swarms.net. It is based on t
 | [remote-access.md](remote-access.md) | Phase 4 (draft): remote access to the OpenAI API of a hub from the local network, a key per client, one instance per network type, management stays on localhost |
 | [retrieval.md](retrieval.md) | Phase 4: document search through the swarm: embeddings and reranking (`/v1/embeddings`, `/v1/rerank`, both implemented), always the same model with a fingerprint, at most `trusted` |
 | [ocr.md](ocr.md) | Phase 4: text recognition through the swarm (implemented): `/v1/ocr` for images and PDFs in the format of the Mistral OCR API, one page per part, OCR as a step in chat, skill `vision.ocr`, at most `trusted` |
-| [speech.md](speech.md) | Phase 4 (draft): speech output through the swarm: `/v1/audio/speech` in the OpenAI format, long texts split at sentence ends and spoken in parallel, the same model and voice kept across requests, skill `audio.speech` |
+| [speech.md](speech.md) | Phase 4: speech output through the swarm (implemented): `/v1/audio/speech` in the OpenAI format, long texts split at sentence ends and spoken in parallel, the same model and voice kept across requests, skill `audio.speech` |
 | [credit.md](credit.md) | Phase 4 (draft): mutual credit, accounts per peer from receipts, credit limits, unchoking for newcomers, rewards, clearing among trusting peers |
 
 The specification exists in English and German ([`de/`](de/README.md)); both versions have the same section numbers. The normative keywords are MUST, SHOULD and MAY (German: MUSS, SOLL, KANN).

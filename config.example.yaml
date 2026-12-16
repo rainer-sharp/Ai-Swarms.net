@@ -84,6 +84,12 @@ backends:
       #   context: 8192
       #   offer: true
       #   # ocr_prompt: "Free OCR."   # Anweisung zum Bild; deepseek-ocr braucht diese
+      # - name: Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice  # Sprachmodell für /v1/audio/speech, nur mit
+      #   family: qwen3-tts           # dieser Fähigkeit; Server mit <url>/audio/speech (spec/speech.md)
+      #   skills: [audio.speech]
+      #   voices: [vivian, ryan]      # Stimmen des Modells, die erste ist die Standardstimme
+      #   speech_language: true       # Server nimmt language an (vLLM-Omni)
+      #   offer: true
 
 resources:
   prioritize_own_use: true
@@ -136,6 +142,8 @@ tasks:
   pseudonymize_terms: []            # z. B. ["Projekt Falke", "Muster GmbH"]
   image_ocr: fallback               # Bilder im Chat erst per OCR lesen: fallback (nur ohne Vision-Modell),
                                     # always (Text zusätzlich zum Bild), never (spec/ocr.md § 4)
+  speech_voices: {}                 # Stimmennamen der Anwendungen zuordnen, z. B. {alloy: vivian}
+                                    # (spec/speech.md § 2)
 
 # Wahl des Musters, wenn eine Anfrage keines nennt (spec/cooperation.md § 3).
 cooperation:

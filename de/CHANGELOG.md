@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **Sprachausgabe über den Schwarm:** `POST /v1/audio/speech` im Format der OpenAI-Sprach-API, auch über den Fernzugriff. Sprachmodelle wie Qwen3-TTS tragen die Fähigkeit `audio.speech` und ihre `voices` und bekommen keine Chat-Aufträge. Lange Texte werden an Satzenden geteilt, von Anbietern desselben Modells gleichzeitig gesprochen und im gewünschten Format zusammengefügt (standardmäßig `mp3`); fällt ein Anbieter aus, übernimmt ein anderer Anbieter desselben Modells. Der Knoten bleibt je Stimmenname bei seiner Wahl von Modell und Stimme, damit die Stimme nicht mitten in einer Antwort wechselt, die Open WebUI Satz für Satz schickt; `tasks.speech_voices` ordnet Namen wie `alloy` Stimmen der eigenen Modelle zu. Die Sprachausgabe folgt der Freigabeklasse wie Chat-Text, `reduced` zählt als `trusted`. Getestet mit Qwen3-TTS in vLLM-Omni auf zwei Anbietern: 3.825 Zeichen deutscher Text vollständig in 36 s statt 123 s nacheinander, 6 ms mehr je Satz als direkt. ([Sprachausgabe](../spec/de/speech.md), [Nutzung](../docs/de/usage.md#sprachausgabe))
+
 ### Geändert
 
 - **Container-Image-Variante `tools`:** Die Variante mit `ffmpeg` enthält jetzt auch `poppler-utils` und Schriften, sodass ein Gateway im Container PDFs für die Texterkennung lesen kann; bauen mit `docker build --target tools -t swarmainet:tools .` (etwa 260 MB). Der frühere Name `--target audio` baut dasselbe. ([Installation](../docs/de/installation.md), [Nutzung](../docs/de/usage.md#texterkennung-ocr))

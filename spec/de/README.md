@@ -19,7 +19,7 @@ Versionierte, sprachunabhängige Spezifikation von AI-Swarms.net. Grundlage ist 
 | [remote-access.md](remote-access.md) | Phase 4 (Entwurf): Fernzugriff auf die OpenAI-API eines Hubs aus dem lokalen Netz, ein Schlüssel je Client, eine Instanz je Netzart, Verwaltung bleibt auf localhost |
 | [retrieval.md](retrieval.md) | Phase 4: Dokumentsuche über den Schwarm: Embeddings und Reranking (`/v1/embeddings`, `/v1/rerank`, beide umgesetzt), immer dasselbe Modell mit Fingerabdruck, höchstens `trusted` |
 | [ocr.md](ocr.md) | Phase 4: Texterkennung über den Schwarm (umgesetzt): `/v1/ocr` für Bilder und PDFs im Format der Mistral-OCR-API, eine Seite je Teil, OCR als Schritt im Chat, Fähigkeit `vision.ocr`, höchstens `trusted` |
-| [speech.md](speech.md) | Phase 4 (Entwurf): Sprachausgabe über den Schwarm: `/v1/audio/speech` im OpenAI-Format, lange Texte an Satzenden geteilt und parallel gesprochen, dasselbe Modell und dieselbe Stimme über Anfragen hinweg, Fähigkeit `audio.speech` |
+| [speech.md](speech.md) | Phase 4: Sprachausgabe über den Schwarm (umgesetzt): `/v1/audio/speech` im OpenAI-Format, lange Texte an Satzenden geteilt und parallel gesprochen, dasselbe Modell und dieselbe Stimme über Anfragen hinweg, Fähigkeit `audio.speech` |
 | [credit.md](credit.md) | Phase 4 (Entwurf): gegenseitiger Kredit, Konten je Peer aus Quittungen, Kreditgrenzen, Unchoking für Neulinge, Belohnungen, Verrechnung unter einander vertrauenden Peers |
 
 **Versionierung:** `MAJOR.MINOR`. Inkompatible Änderungen erhöhen die Protokoll-ID (`/swarmainet/<version>`). Neue optionale Payload-Felder sind kompatibel. Eine zweite, unabhängige Implementierung (z. B. Rust) prüft die Spezifikation auf Interoperabilität.

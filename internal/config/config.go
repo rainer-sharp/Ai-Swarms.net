@@ -444,6 +444,12 @@ type Model struct {
 	// OCRPrompt: Anweisung, die mit dem Bild an ein OCR-Modell (Fähigkeit
 	// vision.ocr) geht; leer: eine allgemeine (spec/ocr.md § 1.2).
 	OCRPrompt string `yaml:"ocr_prompt,omitempty"`
+	// Voices: Stimmen eines Sprachmodells (Fähigkeit audio.speech); die
+	// erste ist seine Standardstimme (spec/speech.md § 1.2).
+	Voices []string `yaml:"voices,omitempty"`
+	// SpeechLanguage: Der Server nimmt das Feld language an (vLLM-Omni);
+	// der Anbieter setzt es aus der Sprache des Textes.
+	SpeechLanguage bool `yaml:"speech_language,omitempty"`
 }
 
 type Resources struct {
@@ -521,6 +527,10 @@ type Tasks struct {
 	// lassen: fallback (Vorgabe, nur wenn kein Modell Bilder versteht),
 	// always, never (spec/ocr.md § 4).
 	ImageOCR string `yaml:"image_ocr,omitempty"`
+	// SpeechVoices ordnet Stimmennamen, die Anwendungen schicken (etwa die
+	// OpenAI-Stimmen alloy, nova), Stimmen der Sprachmodelle zu
+	// (spec/speech.md § 2).
+	SpeechVoices map[string]string `yaml:"speech_voices,omitempty"`
 }
 
 // Default liefert die Werte aus dem Gesamtkonzept; fremde Aufträge sind aus (Opt-in).
@@ -679,6 +689,15 @@ func (c Config) Validate() error {
 		for j, m := range b.Models {
 			if m.Strength < 0 || m.Strength > 10 {
 				return fmt.Errorf("backends[%d].models[%d].strength %d: erlaubt sind 0 (unbekannt) bis 10", i, j, m.Strength)
+			}
+			speech := slices.Contains(m.Skills, "audio.speech")
+			switch {
+			case speech && len(m.Voices) == 0:
+				return fmt.Errorf("backends[%d].models[%d] (%s): ein sprachmodell (audio.speech) braucht voices, die stimmen des modells; die erste ist die standardstimme", i, j, m.Name)
+			case !speech && (len(m.Voices) > 0 || m.SpeechLanguage):
+				return fmt.Errorf("backends[%d].models[%d] (%s): voices und speech_language gelten nur für sprachmodelle (skills: [audio.speech])", i, j, m.Name)
+			case slices.Contains(m.Voices, ""):
+				return fmt.Errorf("backends[%d].models[%d] (%s): leerer stimmenname in voices", i, j, m.Name)
 			}
 		}
 	}

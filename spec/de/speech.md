@@ -2,7 +2,7 @@
 
 [English](../speech.md) · **Deutsch**
 
-Stand: **Entwurf** vom 16.12.2026; Messungen in § 7; Diskussion: [Issue #9](https://github.com/rainer-sharp/Ai-Swarms.net/issues/9).
+Stand: **umgesetzt** am 16.12.2026; Abnahme mit einem Sprachmodell auf zwei Anbietern erfüllt, dieselbe Stimme über zwei verschiedene Modelle nur in Unit-Tests geprüft (§ 8); Messungen in § 7; Diskussion: [Issue #9](https://github.com/rainer-sharp/Ai-Swarms.net/issues/9).
 
 Sprachausgabe liest Text vor: Antworten in Open WebUI, Benachrichtigungen, einen Sprachassistenten. Sprachmodelle wie Qwen3-TTS, Kokoro oder Piper können nicht chatten: Sie machen aus Text Audio und sonst nichts. Im Schwarm sind sie ein Werkzeugknoten, wie Transkriptions-, OCR-, Embedding- und Reranking-Modelle. Zusammen mit der Transkription (`/v1/audio/transcriptions`) ergibt das einen Sprachassistenten, dessen Teile auf verschiedenen Rechnern laufen dürfen: einer hört, einer denkt, einer spricht.
 
@@ -26,7 +26,7 @@ Anders als bei OCR ist das Modell nicht beliebig austauschbar: Ein anderes Model
 - **Anfrage** wie in der OpenAI-API: `input` (höchstens 4.096 Zeichen, wie bei OpenAI), `model` (§ 1.3), `voice`, optional `response_format` (`mp3`, `opus`, `aac`, `flac`, `wav`, `pcm`; Standard `mp3` wie bei OpenAI, nicht `wav` wie bei vLLM-Omni: ein Siebtel der Größe, § 7), `speed` (0,25 bis 4,0) und `instructions` (Sprechweise, etwa „ruhig und freundlich“; wird weitergegeben, Server, die es nicht kennen, übergehen es). Andere Felder werden übergangen.
 - **Stimme:** Eine Stimme, die das gewählte Modell anbietet, wird so genommen. Jeder andere Name, auch die OpenAI-Stimmen (`alloy`, `nova`, …), die Open WebUI standardmäßig schickt, bekommt statt eines Fehlers die Standardstimme des Modells (vLLM-Omni beantwortet `alloy` mit 400, § 7). Optional ordnet der anfragende Knoten Namen Stimmen zu (`tasks.speech_voices`, etwa `{alloy: vivian, onyx: ryan}`).
 - **Sprache:** Mit `speech_language: true` schickt der Anbieter `language` (`German`, `English`, sonst `Auto`), erkannt aus dem Text wie bei der Sprache der Antworten. Mit `Auto` sprachen drei von zehn Stimmen von Qwen3-TTS einen deutschen Testsatz weniger deutlich (§ 7).
-- **Antwort:** das Audio selbst mit passendem `Content-Type` (`audio/mpeg`, `audio/ogg`, `audio/aac`, `audio/flac`, `audio/wav`, `audio/pcm`; PCM als 16 Bit mono mit der Abtastrate des Modells in `X-SwarmAiNet-Sample-Rate`). Weil der Inhalt binär ist, stehen die Angaben, die andere Endpunkte in `swarmainet` liefern, in Kopfzeilen: `X-SwarmAiNet-Task-Id`, `X-SwarmAiNet-Model`, `X-SwarmAiNet-Voice`, `X-SwarmAiNet-Parts` und `X-SwarmAiNet-Agents` (die beteiligten Agenten, durch Kommas getrennt).
+- **Antwort:** das Audio selbst mit passendem `Content-Type` (`audio/mpeg`, `audio/ogg`, `audio/aac`, `audio/flac`, `audio/wav`, `audio/pcm`; PCM als 16 Bit mono mit der Abtastrate des Modells in `X-SwarmAiNet-Sample-Rate`). Weil der Inhalt binär ist, stehen die Angaben, die andere Endpunkte in `swarmainet` liefern, in Kopfzeilen: `X-SwarmAiNet-Task-Id`, `X-SwarmAiNet-Model`, `X-SwarmAiNet-Voice`, `X-SwarmAiNet-Parts` und `X-SwarmAiNet-Agents` (die beteiligten Agenten, durch Kommas getrennt, jeder als `agent@peer` mit den letzten acht Zeichen der Peer-ID, weil Anbieter desselben Modells oft dieselbe Agent-ID tragen).
 - **Fehler:** 400 bei leerem Text, mehr als 4.096 Zeichen oder unbekanntem Format; 404 bei unbekanntem Modell; 501 bei einem langen Text in `opus`, `aac` oder `flac` auf einem Knoten ohne `ffmpeg` (§ 3); 502, wenn kein Sprachagent erreichbar ist oder alle scheitern.
 
 ## 3. Teilen und Verteilen
@@ -59,7 +59,7 @@ Dasselbe Modell mit demselben Stimmennamen klingt bei jedem Anbieter gleich: Die
 |---|---|
 | `AgentInfo.voices` | die Stimmen eines Agenten mit `audio.speech`; nur Knoten, die `ProposePayload.speech` verstehen, melden es, und ein Koordinator schickt Sprachaufträge nur an Agenten mit diesem Feld. Ein älterer Knoten, der `audio.speech` als freie Angabe führt, bekommt keine |
 | `ProposePayload.speech` | `{"input", "voice", "format", "speed", "instructions", "language"}` statt `messages`; `input` höchstens 1.000 Zeichen |
-| `ResultBody.audio` | `{"mime": "…", "data": <base64>}`, höchstens 2,75 MiB (`MaxAudioBytes`) |
+| `ResultBody.audio` | `{"mime": "…", "data": <base64>}`, bei PCM zusätzlich `sample_rate`; höchstens 2,75 MiB (`MaxAudioBytes`) |
 
 - Ein Anbieter MUSS ablehnen: Sprache an einen Agenten ohne `audio.speech` (`agent spricht nicht`), Chat an einen Agenten, der nur `audio.speech` hat (`agent spricht nur`), eine Stimme, die der Agent nicht anbietet (`stimme unbekannt`), ein leeres `input` oder mehr als 1.000 Zeichen (`text leer oder zu lang`) und einen Auftrag, der `speech` zusammen mit `audio`, `ocr`, `embed`, `rerank` oder `image_gen` trägt (`sprachausgabe mit weiterem auftrag zugleich`). `public` und `reduced` von Fremden wie bei Chat (`accept_public_tasks`). Er schickt den Text an `/audio/speech` seines Backends; eine Antwort über `MaxAudioBytes` gilt als gescheitert. Sprachaufträge werden nicht gestreamt.
 - **Kredit:** `prompt_tokens` wie vom Backend gemeldet, sonst Zeichen geteilt durch 4; `completion_tokens` wie vom Backend gemeldet, sonst 12,5 je Sekunde Audio (die Codec-Rate von Qwen3-TTS, § 7).
@@ -107,17 +107,20 @@ Gemessen am 16.12.2026 mit Qwen3-TTS (`Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`) in
 
 ## 8. Abnahme
 
-Geplant, mit zwei verschiedenen Sprachmodellen (etwa Qwen3-TTS und Piper), zwei Anbietern desselben Modells und Open WebUI:
+**Erfüllt am 16.12.2026 mit einem Sprachmodell**; dieselbe Stimme über zwei verschiedene Modelle ist nur in Unit-Tests geprüft, weil auf den Testgeräten kein zweiter Sprachserver bereitstand. Aufbau: zwei Anbieterknoten auf einer VM, beide mit Qwen3-TTS (`Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`) in vLLM-Omni auf **demselben** GPU-Server; der anfragende Knoten auf derselben VM; alle vertrauen einander. Die Vollständigkeit wurde geprüft, indem das Audio über den Schwarm wieder abgeschrieben wurde (Nemotron Transcribe).
 
-| Anforderung | Prüfung |
+| Anforderung | Ergebnis |
 |---|---|
-| Tests | Sprache nur an Agenten mit `audio.speech` und an Knoten, die `voices` melden, reine Sprachagenten bekommen keinen Chat, unbekannte Stimme vom Anbieter abgelehnt und vom Koordinator zugeordnet, Teilen an Satzenden, Zusammenfügen von `wav`, `pcm` und `mp3`, Ausweichen eines Teils nur innerhalb des Modells, `reduced` bleibt auf vertrauten Geräten, Fernzugriff nur mit Schlüssel |
-| Dieselbe Stimme | eine Antwort aus 20 Sätzen in Open WebUI vorgelesen: alle Sätze vom selben Modell und derselben Stimme, während ein zweites Modell verfügbar ist |
-| Vollständig | 4.000 Zeichen auf Deutsch: jeder Teil wieder abgeschrieben mit einer Ähnlichkeit von mindestens 0,95 |
-| Schneller durch Teilen | 4.000 Zeichen mit zwei Anbietern desselben Modells: höchstens 60 % der Zeit eines Anbieters |
-| Ausweichen | ein Anbieter wird gestoppt, während ein langer Text gesprochen wird: der Text vollständig, vom selben Modell |
-| Latenz | ein Satz über den Knoten höchstens 50 ms langsamer als direkt, Median von 10 |
-| Fehler | leerer Text und mehr als 4.096 Zeichen 400, unbekanntes Modell 404 mit den verfügbaren Namen |
+| Tests: Sprache nur an Agenten mit `audio.speech` und an Knoten, die `voices` melden, reine Sprachagenten bekommen keinen Chat, unbekannte Stimme vom Anbieter abgelehnt und vom Koordinator zugeordnet, Teilen an Satzenden, Zusammenfügen von `wav`, `pcm`, `mp3`, `opus`, `aac`, `flac`, Ausweichen eines Teils nur innerhalb des Modells, Wahl je Stimmenname gehalten und nach einer Stunde oder ohne das Modell neu getroffen, `reduced` bleibt auf vertrauten Geräten, `public` auch an Fremde, Fernzugriff nur mit Schlüssel | `internal/orchestrator/speech_test.go`, `internal/node/speech_test.go`, `internal/gateway/speech_test.go`, `internal/backend/speech_test.go`, `internal/audio/speech_test.go`, `internal/config`, `internal/remote` |
+| Dieselbe Stimme | zwei Sätze, wie Open WebUI sie schickt (`tts-1`, `alloy`): beide vom selben Modell mit der Stimme `vivian`. **Mit zwei verschiedenen Modellen nur in den Unit-Tests**; mit Open WebUI nicht getestet |
+| Vollständig | 3.825 Zeichen deutscher Text in 8 Teilen: beim Wiederabschreiben 585 und 586 von 586 Wörtern, Ähnlichkeit 0,992 bis 0,997, die Abweichungen einzelne verhörte Wörter („Lastkähnen“) |
+| Schneller durch Teilen | 35,9 s mit zwei Anbietern, 37,0 s mit einem, 122,7 s für dieselben 8 Teile direkt nacheinander. **Nicht wie geplant erfüllt (60 % eines Anbieters):** Beide Anbieter teilen sich einen GPU-Server, und schon ein Anbieter spricht vier Teile gleichzeitig. Der Gewinn kommt aus den parallelen Teilen: 29 % der Zeit nacheinander |
+| Ausweichen | ein Anbieter 8 s nach Beginn der 3.825 Zeichen gestoppt: alle 8 Teile vom anderen Anbieter desselben Modells, 38,3 s, der Text vollständig (Ähnlichkeit 0,997) |
+| Latenz | ein Satz (64 Zeichen) je 20-mal direkt und über den Knoten: 6 ms mehr je Anfrage, nachdem die Länge des Audios herausgerechnet ist, die von Anfrage zu Anfrage um bis zu 1,5 s schwankt |
+| Formate | 1.300 Zeichen in 3 Teilen als `wav`, `opus`, `flac` und `pcm` (24 kHz in `X-SwarmAiNet-Sample-Rate`): alle ohne Fehler dekodierbar |
+| Fehler | leerer Text und mehr als 4.096 Zeichen 400, unbekanntes Modell 404 mit den verfügbaren Namen, unbekanntes Format 400 |
+
+**Was die Abnahme geändert hat:** `X-SwarmAiNet-Agents` nannte die beiden Anbieter als einen, weil beide dieselbe Agent-ID tragen; jetzt nennt es Agent und Peer (§ 2).
 
 ## 9. Offene Fragen
 

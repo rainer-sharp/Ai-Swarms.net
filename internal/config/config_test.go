@@ -421,3 +421,27 @@ func TestRemoteTLSValidation(t *testing.T) {
 		}
 	}
 }
+
+// TestSpeechModelConfig: Ein Sprachmodell braucht Stimmen; voices und
+// speech_language gelten nur für Sprachmodelle (spec/speech.md § 1.2).
+func TestSpeechModelConfig(t *testing.T) {
+	speech := Model{Name: "qwen3-tts", Skills: []string{"audio.speech"}, Voices: []string{"vivian", "ryan"}, SpeechLanguage: true}
+	for name, m := range map[string]Model{
+		"ohne stimmen":    {Name: "qwen3-tts", Skills: []string{"audio.speech"}},
+		"leere stimme":    {Name: "qwen3-tts", Skills: []string{"audio.speech"}, Voices: []string{"vivian", ""}},
+		"stimmen am chat": {Name: "qwen", Skills: []string{"general"}, Voices: []string{"vivian"}},
+		"sprache am chat": {Name: "qwen", SpeechLanguage: true},
+	} {
+		c := Default()
+		c.Backends[0].Models = []Model{m}
+		if c.Validate() == nil {
+			t.Errorf("%s angenommen", name)
+		}
+	}
+	c := Default()
+	c.Backends[0].Models = []Model{speech}
+	c.Tasks.SpeechVoices = map[string]string{"alloy": "vivian"}
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -195,7 +195,8 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 	}
 	n.Orch = &orchestrator.Orchestrator{Dir: n, Exec: n, Parallel: 3,
 		Default: orchestrator.Pattern(cfg.Tasks.Pattern), Rate: n.rate, Check: n.checkCode,
-		RouterAgent: cfg.Cooperation.RouterAgent, Discover: n.discover, ImageOCR: cfg.Tasks.ImageOCR}
+		RouterAgent: cfg.Cooperation.RouterAgent, Discover: n.discover, ImageOCR: cfg.Tasks.ImageOCR,
+		SpeechVoices: cfg.Tasks.SpeechVoices}
 	n.embeds = openEmbedRefs(cfg.Node.DataDir)
 	n.Orch.EmbedRef = n.embeds.accept
 	n.reranks = openRerankRefs(cfg.Node.DataDir)
@@ -365,6 +366,9 @@ type Status struct {
 	Rerankers []RerankModel `json:"rerank_models,omitempty"`
 	// OCRModels: OCR-Modelle eigener und vertrauter Knoten (spec/ocr.md § 6).
 	OCRModels []OCRModel `json:"ocr_models,omitempty"`
+	// SpeechModels: Sprachmodelle eigener und vertrauter Knoten mit Stimmen
+	// (spec/speech.md § 6).
+	SpeechModels []orchestrator.SpeechModel `json:"speech_models,omitempty"`
 }
 
 // NetStatus beschreibt ein Netz; die Felder oben in Status sind die des
@@ -407,9 +411,10 @@ func (n *Node) Status() Status {
 		Local:   n.Local.Agents(), Offered: n.Local.Offer(),
 		REM:      n.REM.Status(),
 		Receipts: n.Receipts.Count(), Ledger: map[string]receipt.Summary{},
-		Embeddings: n.embedStatus(),
-		Rerankers:  n.rerankStatus(),
-		OCRModels:  n.ocrStatus(),
+		Embeddings:   n.embedStatus(),
+		Rerankers:    n.rerankStatus(),
+		OCRModels:    n.ocrStatus(),
+		SpeechModels: n.speechStatus(),
 	}
 	if h := controlHint(st.REM); h != "" {
 		st.Hints = append([]string{h}, st.Hints...)

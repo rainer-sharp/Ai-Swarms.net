@@ -49,6 +49,10 @@
   <p class="muted">Für <code>POST /v1/ocr</code> und Bilder im Chat; ohne Modellnamen wählt der Schwarm.</p>
   <div class="wrap"><table id="ocrs"></table></div>
 
+  <h2>Sprachmodelle</h2>
+  <p class="muted">Für <code>POST /v1/audio/speech</code>; ohne Modellnamen wählt der Schwarm und bleibt je Stimme bei seiner Wahl.</p>
+  <div class="wrap"><table id="speeches"></table></div>
+
   <h2>Verbundene Knoten</h2>
   <div class="wrap"><table id="peers"></table></div>
   <p><input id="addr" placeholder="/ip4/192.168.1.20/tcp/4711/p2p/12D3Koo…"> <button onclick="connectPeer()">Verbinden</button></p>
@@ -90,6 +94,8 @@ async function refresh() {
     ((s.rerank_models || []).map(m => `<tr><td><code>${esc(m.model)}</code></td><td>${m.providers}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">keine</td></tr>');
   document.getElementById('ocrs').innerHTML = '<tr><th>Modell</th><th>Anbieter</th></tr>' +
     ((s.ocr_models || []).map(m => `<tr><td><code>${esc(m.model)}</code></td><td>${m.providers}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">keine</td></tr>');
+  document.getElementById('speeches').innerHTML = '<tr><th>Modell</th><th>Stimmen</th><th>Anbieter</th></tr>' +
+    ((s.speech_models || []).map(m => `<tr><td><code>${esc(m.model)}</code></td><td>${(m.voices || []).map(esc).join(', ')}</td><td>${m.providers}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">keine</td></tr>');
   document.getElementById('peers').innerHTML = '<tr><th>Peer</th><th>Netz</th><th>vertraut</th><th>Agenten</th><th>Slots</th></tr>' +
     ((s.peers || []).map(p => `<tr><td><code>${esc(shortId(p.peer_id))}</code></td><td>${esc(p.network || '')}${p.via === 'relay' ? ' (Relay)' : ''}</td><td>${p.trusted ? 'ja' : 'nein'}</td><td>${esc((p.agents || []).map(a => a.agent_id + ' (' + a.model_family + ')').join(', ')) || '–'}</td><td>${p.slots_now}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">keine</td></tr>');
   document.getElementById('addrs').innerHTML = (s.networks || []).map(n => (n.addrs || []).map(a => `<div>${esc(n.network_id)}: <code>${esc(a)}</code></div>`).join('')).join('');

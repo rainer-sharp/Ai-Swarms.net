@@ -68,6 +68,9 @@ func fakeBackend(t *testing.T, model string, calls *atomic.Int32) *httptest.Serv
 		switch r.URL.Path {
 		case "/v1/models":
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]string{{"id": model}}})
+		case "/v1/audio/speech":
+			calls.Add(1)
+			fakeSpeech(w, model, r)
 		case "/v1/chat/completions":
 			calls.Add(1)
 			body, _ := io.ReadAll(r.Body)

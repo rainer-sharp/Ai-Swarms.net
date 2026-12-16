@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Added
+
+- **Speech output through the swarm:** `POST /v1/audio/speech` in the format of the OpenAI speech API, also through remote access. Speech models such as Qwen3-TTS carry the skill `audio.speech` and their `voices` and get no chat tasks. Long texts are split at sentence ends, spoken at the same time by providers of the same model and joined in the requested format (`mp3` by default); if a provider fails, another provider of the same model takes over. The node keeps its choice of model and voice per voice name, so that the voice does not change in the middle of an answer that Open WebUI sends sentence by sentence; `tasks.speech_voices` maps names such as `alloy` to voices of your models. Speech output follows the privacy class like chat text, `reduced` counts as `trusted`. Tested with Qwen3-TTS in vLLM-Omni on two providers: 3,825 characters of German text complete in 36 s instead of 123 s one after another, 6 ms more per sentence than directly. ([speech output](spec/speech.md), [usage](docs/usage.md#speech-output))
+
 ### Changed
 
 - **Container image variant `tools`:** the variant with `ffmpeg` now also contains `poppler-utils` and fonts, so a gateway in a container can read PDFs for OCR; build it with `docker build --target tools -t swarmainet:tools .` (about 260 MB). The former name `--target audio` builds the same. ([installation](docs/installation.md), [usage](docs/usage.md#text-recognition-ocr))

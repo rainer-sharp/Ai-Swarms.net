@@ -195,6 +195,34 @@ Ein Transkriptionsmodell wird wie jedes andere eingetragen, nur mit eigener Fäh
   offer: true
 ```
 
+## Sprachausgabe
+
+`POST /v1/audio/speech` liest einen Text vor, im Format der OpenAI-Sprach-API: `input` (höchstens 4.096 Zeichen), `voice`, optional `model`, `response_format` (standardmäßig `mp3`, außerdem `opus`, `aac`, `flac`, `wav`, `pcm`), `speed` (0,25 bis 4) und `instructions`. Ein Modell mit der Fähigkeit `audio.speech` spricht ihn, etwa Qwen3-TTS in vLLM-Omni auf einem anderen Knoten des eigenen Netzes. Die Antwort ist die Audiodatei; die Kopfzeilen `X-SwarmAiNet-Model`, `X-SwarmAiNet-Voice`, `X-SwarmAiNet-Parts` und `X-SwarmAiNet-Agents` sagen, wer gesprochen hat.
+
+```sh
+curl -s http://127.0.0.1:7711/v1/audio/speech -H 'Content-Type: application/json' \
+  -d '{"input":"Guten Tag, hier spricht der Schwarm.","voice":"vivian"}' -o hallo.mp3
+```
+
+Mit leerem `model`, `swarmainet` oder einem OpenAI-Namen wie `tts-1` wählt der Schwarm das Modell und bleibt je Stimmenname eine Stunde bei seiner Wahl, damit die Stimme nicht mitten in einer Antwort wechselt, die eine Anwendung Satz für Satz schickt; ein anderer Name nimmt nur dieses Modell. Eine Stimme, die das Modell nicht anbietet, etwa `alloy`, bekommt die Standardstimme des Modells; `tasks.speech_voices` ordnet Namen Stimmen der eigenen Modelle zu, etwa `{alloy: vivian, onyx: ryan}`. Modelle und Stimmen zeigt die Weboberfläche unter *Sprachmodelle* und `GET /api/status` (`speech_models`).
+
+Längere Texte werden an Satzenden in Teile von höchstens 600 Zeichen geteilt, von Anbietern desselben Modells gleichzeitig gesprochen und zusammengefügt; fällt ein Anbieter aus, übernimmt ein anderer Anbieter desselben Modells, nie ein anderes Modell. 3.825 Zeichen brauchten 36 s statt 123 s nacheinander. Lange Texte in `opus`, `aac` oder `flac` brauchen `ffmpeg` auf dem Knoten mit dem Gateway (sonst 501); `mp3`, `wav` und `pcm` gehen ohne. Die Sprachausgabe folgt der Freigabeklasse wie Chat-Text, weil nur Text gesendet wird; `reduced` zählt als `trusted`, weil Platzhalter vorgelesen würden.
+
+In Open WebUI: *Admin-Einstellungen → Audio*, Text-zu-Sprache-Engine *OpenAI*, API-Basis-URL `http://127.0.0.1:7711/v1` (oder die [Fernzugriffsadresse](#fernzugriff-aus-dem-lokalen-netz) mit Client-Schlüssel), beliebiger Schlüssel, Modell `tts-1` oder `swarmainet`, Stimme etwa `vivian`, *Response splitting* nach Satzzeichen.
+
+Ein Sprachmodell wird mit dieser Fähigkeit und seinen Stimmen eingetragen; die erste ist seine Standardstimme. `speech_language: true` für Server, die das Feld `language` annehmen (vLLM-Omni); der Anbieter setzt dann Deutsch oder Englisch aus dem Text:
+
+```yaml
+- name: Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
+  family: qwen3-tts
+  skills: [audio.speech]
+  voices: [vivian, serena, ryan, aiden, eric, dylan, ono_anna, sohee, uncle_fu]
+  speech_language: true
+  offer: true
+```
+
+Zahlen, Beträge und Daten liest das Modell, wie es sie liest; in einem Test kamen Beträge beim Wiederabschreiben falsch zurück ([Sprachausgabe](../../spec/de/speech.md) § 7).
+
 ## Embeddings
 
 `POST /v1/embeddings` nimmt eine Anfrage im Format der OpenAI-Embeddings-API an (`input` als Zeichenkette oder Liste von Zeichenketten, `model`, optional `encoding_format` `float` oder `base64` und `dimensions`) und lässt die Texte von einem Modell mit der Fähigkeit `retrieval.embed` in Vektoren verwandeln, etwa auf einem anderen Knoten des eigenen Netzes. Anders als bei Chat, Transkription und Bilderzeugung **entscheidet das Feld `model`**: Vektoren verschiedener Modelle passen nicht zueinander, deshalb wählt oder wechselt der Schwarm das Modell nie selbst. Die angebotenen Namen stehen in der Weboberfläche unter *Embedding-Modelle* und in `GET /api/status` (`embedding_models`); `GET /v1/models` nennt sie nicht, damit Chat-Clients sie nicht als Chat-Modelle anbieten. Dokumente gehen nur an eigene oder vertraute Geräte (`public` ergibt 400, `reduced` gilt wie `trusted`).

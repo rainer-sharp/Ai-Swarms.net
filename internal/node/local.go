@@ -6,15 +6,19 @@
 package node
 
 import (
+	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net"
 	"net/url"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/backend"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/config"
@@ -34,6 +38,8 @@ type localAgent struct {
 	preloaded bool
 	// ocrPrompt: Anweisung an ein OCR-Modell (ocr_prompt).
 	ocrPrompt string
+	// speechLanguage: Der Server nimmt das Feld language an (speech_language).
+	speechLanguage bool
 }
 
 // Local führt Teilaufträge auf den eigenen Backends aus.
@@ -66,13 +72,18 @@ func NewLocal(backends []config.Backend, m *rem.Manager) *Local {
 			if md.Vision || ocr { // ein OCR-Modell versteht Bilder
 				modalities = append(modalities, "image")
 			}
+			var voices []string
+			if slices.Contains(skills, orchestrator.SkillSpeech) {
+				voices = slices.Clone(md.Voices)
+			}
 			l.agents[id] = &localAgent{
-				info:      protocol.AgentInfo{AgentID: id, ModelFamily: fam, Skills: skills, Modalities: modalities, ContextMax: md.Context, Strength: md.Strength, Tools: md.Tools, OCR: ocr},
-				model:     md.Name,
-				ocrPrompt: md.OCRPrompt,
-				client:    c,
-				offer:     md.Offer,
-				preloaded: ramFree,
+				info:           protocol.AgentInfo{AgentID: id, ModelFamily: fam, Skills: skills, Modalities: modalities, ContextMax: md.Context, Strength: md.Strength, Tools: md.Tools, OCR: ocr, Voices: voices},
+				model:          md.Name,
+				ocrPrompt:      md.OCRPrompt,
+				speechLanguage: md.SpeechLanguage,
+				client:         c,
+				offer:          md.Offer,
+				preloaded:      ramFree,
 			}
 			l.order = append(l.order, id)
 		}
@@ -142,7 +153,7 @@ func (l *Local) Agents() []orchestrator.Agent {
 	for _, id := range l.order {
 		a := l.agents[id]
 		out = append(out, orchestrator.Agent{ID: id, Local: true, Trusted: true, Family: a.info.ModelFamily, Skills: a.info.Skills, ContextMax: a.info.ContextMax, Strength: a.info.Strength, Tools: a.info.Tools,
-			Vision: slices.Contains(a.info.Modalities, "image"), Embed: a.info.Embed, Rerank: a.info.Rerank, OCR: a.info.OCR})
+			Vision: slices.Contains(a.info.Modalities, "image"), Embed: a.info.Embed, Rerank: a.info.Rerank, OCR: a.info.OCR, Voices: a.info.Voices})
 	}
 	return out
 }
@@ -227,6 +238,9 @@ func (l *Local) RunLocal(ctx context.Context, id string, t orchestrator.Task) (p
 	}
 	if t.OCR != nil {
 		return l.runOCR(ctx, id, a, t, start)
+	}
+	if t.Speech != nil {
+		return l.runSpeech(ctx, id, a, t, start)
 	}
 	if t.ImageGen != nil {
 		imgs, err := a.client.GenerateImages(ctx, a.model, *t.ImageGen)
@@ -445,5 +459,37 @@ func (l *Local) runOCR(ctx context.Context, id string, a *localAgent, t orchestr
 		TaskID: t.TaskID, SubtaskID: t.SubtaskID, AgentID: id, ModelFamily: a.info.ModelFamily, Role: t.Role,
 		Result: protocol.ResultBody{Status: protocol.StatusOK, Content: text},
 		Usage:  protocol.Usage{PromptTokens: pt, CompletionTokens: ct, DurationMs: time.Since(start).Milliseconds()},
+	}, nil
+}
+
+// runSpeech lässt einen Text vom eigenen Backend sprechen (spec/speech.md § 5).
+func (l *Local) runSpeech(ctx context.Context, id string, a *localAgent, t orchestrator.Task, start time.Time) (protocol.Result, error) {
+	sp := *t.Speech
+	switch {
+	case len(a.info.Voices) == 0 || !slices.Contains(a.info.Skills, orchestrator.SkillSpeech):
+		return protocol.Result{}, fmt.Errorf("agent %s spricht nicht", id)
+	case !slices.Contains(a.info.Voices, sp.Voice):
+		return protocol.Result{}, fmt.Errorf("stimme %q unbekannt", sp.Voice)
+	}
+	out, err := a.client.Speech(ctx, a.model, sp, a.speechLanguage)
+	if errors.Is(err, backend.ErrSpeechTruncated) {
+		err = fmt.Errorf("%w: %w", protocol.ErrTokenLimit, err)
+	}
+	if err != nil {
+		return protocol.Result{}, err
+	}
+	// Tokens wie gemeldet, sonst geschätzt: Zeichen / 4 und 12,5 je
+	// Sekunde Audio, die Codec-Rate von Qwen3-TTS (spec/speech.md § 5).
+	chars := utf8.RuneCountInString(sp.Input)
+	pt := cmp.Or(out.PromptTokens, (chars+3)/4)
+	ct := out.CompletionTokens
+	if ct == 0 {
+		ct = int(math.Round(cmp.Or(out.Seconds, float64(chars)*0.08) * 12.5))
+	}
+	return protocol.Result{
+		TaskID: t.TaskID, SubtaskID: t.SubtaskID, AgentID: id, ModelFamily: a.info.ModelFamily, Role: t.Role,
+		Result: protocol.ResultBody{Status: protocol.StatusOK, Audio: &out.Audio,
+			Content: fmt.Sprintf("%d zeichen gesprochen, %d bytes %s", chars, len(out.Audio.Data), out.Audio.MIME)},
+		Usage: protocol.Usage{PromptTokens: pt, CompletionTokens: ct, DurationMs: time.Since(start).Milliseconds()},
 	}, nil
 }

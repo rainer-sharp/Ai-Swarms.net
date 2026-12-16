@@ -55,6 +55,9 @@ type Agent struct {
 	Rerank *protocol.RerankInfo `json:"rerank,omitempty"`
 	// OCR: erkennt Text in Bildern und versteht OCR-Teilaufträge (spec/ocr.md).
 	OCR bool `json:"ocr,omitempty"`
+	// Voices: Stimmen eines Sprachagenten, der Sprachaufträge versteht
+	// (spec/speech.md § 5).
+	Voices []string `json:"voices,omitempty"`
 }
 
 func (a Agent) key() string { return a.PeerID + "/" + a.ID }
@@ -80,6 +83,8 @@ type Task struct {
 	Rerank *protocol.RerankRequest
 	// OCR: Text in einem Bild erkennen (ocr.go).
 	OCR *protocol.Image
+	// Speech: Text vorlesen (speech.go).
+	Speech *protocol.SpeechRequest
 	// Job: asynchroner Auftrag mit Lease, zu dem der Teilauftrag gehört.
 	Job *protocol.JobRef
 	// OnDelta: nicht nil, wenn der Schritt gestreamt wird. Der Executor meldet
@@ -160,6 +165,8 @@ type Request struct {
 	Rerank *protocol.RerankRequest
 	// OCR: OCR-Teilauftrag (ocr.go); nur über Orchestrator.OCR.
 	OCR *protocol.Image
+	// Speech: Sprach-Teilauftrag (speech.go); nur über Orchestrator.Speech.
+	Speech *protocol.SpeechRequest
 	// PseudonymizeTerms: eigene Begriffe, die bei reduced für fremde Knoten
 	// immer ersetzt werden (tasks.pseudonymize_terms).
 	PseudonymizeTerms []string
@@ -322,12 +329,17 @@ type Orchestrator struct {
 	// ImageOCR: Bilder einer Chat-Anfrage zuerst von OCR-Agenten lesen
 	// lassen (spec/ocr.md § 4): fallback (auch leer), always, never.
 	ImageOCR string
+	// SpeechVoices ordnet Stimmennamen der Anwendungen Stimmen der
+	// Sprachmodelle zu (tasks.speech_voices, spec/speech.md § 2).
+	SpeechVoices map[string]string
 
-	load    loadTracker
-	router  routerState
-	embeds  partBook
-	reranks partBook
-	ocrs    partBook
+	load     loadTracker
+	router   routerState
+	embeds   partBook
+	reranks  partBook
+	ocrs     partBook
+	speeches partBook
+	voices   voiceMemory
 }
 
 // loadTracker verteilt Teilaufträge auf gleich geeignete Agenten: wer gerade
@@ -989,7 +1001,7 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 
 		tools, choice := toolsFor(a, r.req)
 		t := Task{TaskID: r.taskID, SubtaskID: newID(), Role: role, Skill: r.req.Skill, Limits: r.req.Limits, JSONSchema: schema,
-			Tools: tools, ToolChoice: choice, Audio: r.req.Audio, ImageGen: r.req.ImageGen, Embed: r.req.Embed, Rerank: r.req.Rerank, OCR: r.req.OCR, Job: r.req.Job}
+			Tools: tools, ToolChoice: choice, Audio: r.req.Audio, ImageGen: r.req.ImageGen, Embed: r.req.Embed, Rerank: r.req.Rerank, OCR: r.req.OCR, Speech: r.req.Speech, Job: r.req.Job}
 		// reduced: für fremde Agenten erst Minimierung und Pseudonymisierung
 		// (vor der Überschrift des Schritts, denn beides sind eigene Schritte).
 		// Sie bekommen den Teilauftrag aus dem gekürzten Gespräch.
@@ -1067,8 +1079,11 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 			err = fmt.Errorf("agent meldet fehler: %s", res.Result.Summary)
 		}
 		// Eine leere Seite hat keinen Text; bei OCR ist das kein Fehlschlag.
-		if err == nil && r.req.OCR == nil && strings.TrimSpace(res.Result.Content) == "" && len(res.Result.ToolCalls) == 0 && len(res.Result.Images) == 0 && len(res.Result.Vectors) == 0 && len(res.Result.Scores) == 0 {
+		if err == nil && r.req.OCR == nil && r.req.Speech == nil && strings.TrimSpace(res.Result.Content) == "" && len(res.Result.ToolCalls) == 0 && len(res.Result.Images) == 0 && len(res.Result.Vectors) == 0 && len(res.Result.Scores) == 0 {
 			err = errors.New("leere antwort")
+		}
+		if err == nil && r.req.Speech != nil {
+			err = checkSpeech(r.req.Speech, res.Result.Audio)
 		}
 		if err == nil {
 			err = checkToolCalls(a, r.req, res.Result.ToolCalls)
