@@ -229,6 +229,9 @@ func newTestNodeWith(t *testing.T, ctx context.Context, id *identity.Identity, m
 	cfg.Resources.Energy.Mode = "off"
 	cfg.Resources.Hardware.RAMReserveGiB = 0
 	cfg.Resources.Hardware.MaxParallelJobs = 2
+	// Kanarien gehen zufällig hinaus (gelernte Auswahl ist Standard) und
+	// machten gezählte Aufrufe unzuverlässig; Kanarientests schalten sie ein.
+	cfg.Cooperation.CanaryRate, cfg.Cooperation.CanaryNewcomerRate = 0, 0
 	if mod != nil {
 		mod(&cfg)
 	}

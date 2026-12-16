@@ -311,14 +311,17 @@ func TestHelperCarriesButGetsNoTasks(t *testing.T) {
 		t.Fatal("öffentlicher auftrag beim helfer")
 	}
 
-	// Der Helfer als Koordinator wird abgewiesen.
+	// Der Helfer als Koordinator wird abgewiesen. (Den öffentlichen Auftrag
+	// eben kann A selbst oder C beantwortet haben, je nach Besetzung nach
+	// Kompetenzprofil.)
+	before := c.calls.Load()
 	if _, err := h.Ask(ctx, orchestrator.Request{
 		Messages: []protocol.ChatMessage{{Role: "user", Content: "hallo"}},
 		Pattern:  orchestrator.PatternSingle, Agents: []string{"fake/qwen2.5-coder:7b"},
 	}); err == nil {
 		t.Fatal("helfer konnte einen auftrag erteilen")
 	}
-	if c.calls.Load() != 1 {
+	if c.calls.Load() != before {
 		t.Fatal("auftrag des helfers ausgeführt")
 	}
 	// Ein Peer mit Rolle helper fragt selbst bei einem Mitglied nach.

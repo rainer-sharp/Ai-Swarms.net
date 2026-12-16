@@ -24,7 +24,10 @@ func TestHedgeOverNetwork(t *testing.T) {
 	idB, _ := identity.New()
 	idC, _ := identity.New()
 	a := newTestNodeWith(t, ctx, idA, "mistral-small", "mistral", []string{"general"}, 32000, false,
-		func(c *config.Config) { c.Tasks.FirstTokenTimeoutS = 1 }, idB, idC)
+		func(c *config.Config) {
+			c.Tasks.FirstTokenTimeoutS = 1
+			c.Cooperation.Selection = "rules" // Reihenfolge nach strength, nicht nach Kompetenzprofil
+		}, idB, idC)
 	b := newTestNodeWith(t, ctx, idB, "cold-qwen", "qwen", []string{"general"}, 32000, true,
 		func(c *config.Config) { c.Backends[0].Models[0].Strength = 9 }, idA)
 	c := newTestNodeWith(t, ctx, idC, "warm-llama", "llama", []string{"general"}, 32000, true,
