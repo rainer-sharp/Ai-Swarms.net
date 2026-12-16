@@ -116,7 +116,7 @@ Der Ressourcenmanager unter `resources` begrenzt, wie viel ein Knoten für ander
 ## Dauerbetrieb
 
 - **Linux:** `swarmainet setup` richtet den systemd-Benutzerdienst ein; von Hand siehe [`deploy/linux/`](../../deploy/linux/de/README.md).
-- **Docker:** für Helferknoten ohne Modelle, siehe [Netzarten – Helfer mit Docker](networks.md#helferknoten-mit-docker). Für ein Gateway, das lange Aufnahmen teilt, die Image-Variante mit `ffmpeg`: `docker build --target audio -t swarmainet:audio .` ([Transkription](usage.md#transkription)).
+- **Docker:** für Helferknoten ohne Modelle, siehe [Netzarten – Helfer mit Docker](networks.md#helferknoten-mit-docker). Für ein Gateway, das lange Aufnahmen teilt oder PDFs liest, die Image-Variante mit `ffmpeg` und `poppler-utils`: `docker build --target tools -t swarmainet:tools .` ([Transkription](usage.md#transkription), [OCR](usage.md#texterkennung-ocr)); der frühere Name `--target audio` baut dasselbe.
 - **Raspberry Pi** als Helfer hinter einer Portfreigabe: [`deploy/raspberry-pi/`](../../deploy/raspberry-pi/de/README.md).
 - **VPS** mit Startknoten und Helfer: [`deploy/vps/`](../../deploy/vps/de/README.md).
 

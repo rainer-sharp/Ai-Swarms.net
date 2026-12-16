@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- **Container-Image-Variante `tools`:** Die Variante mit `ffmpeg` enthält jetzt auch `poppler-utils` und Schriften, sodass ein Gateway im Container PDFs für die Texterkennung lesen kann; bauen mit `docker build --target tools -t swarmainet:tools .` (etwa 260 MB). Der frühere Name `--target audio` baut dasselbe. ([Installation](../docs/de/installation.md), [Nutzung](../docs/de/usage.md#texterkennung-ocr))
+
 ## [0.21.0] – 2026-12-16
 
 Embedding-, Reranking- und OCR-Modelle auf einem Knoten bedienen jetzt alle Knoten deines Netzes, sodass die Dokumentsuche in Open WebUI ganz über den Schwarm laufen kann. Mit eingeschalteter gelernter Auswahl hält der Knoten außerdem die Antwortzeiten nahe an einem Sollwert: Prüfer und Synthese antworten zuerst ohne Nachdenken, bevor der Aufwand sinkt. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.21.0 und 0.13.x bis 0.20.0 arbeiten zusammen, und bestehende Konfigurationen laufen ohne Änderung weiter.

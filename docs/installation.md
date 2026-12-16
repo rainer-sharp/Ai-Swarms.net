@@ -116,7 +116,7 @@ The resource manager under `resources` limits how much a node computes for other
 ## Continuous operation
 
 - **Linux:** `swarmainet setup` sets up the systemd user service; by hand, see [`deploy/linux/`](../deploy/linux/README.md).
-- **Docker:** for helper nodes without models, see [Network types – helper nodes with Docker](networks.md#helper-nodes-with-docker). For a gateway that splits long recordings, the image variant with `ffmpeg`: `docker build --target audio -t swarmainet:audio .` ([transcription](usage.md#transcription)).
+- **Docker:** for helper nodes without models, see [Network types – helper nodes with Docker](networks.md#helper-nodes-with-docker). For a gateway that splits long recordings or reads PDFs, the image variant with `ffmpeg` and `poppler-utils`: `docker build --target tools -t swarmainet:tools .` ([transcription](usage.md#transcription), [OCR](usage.md#text-recognition-ocr)); the former name `--target audio` builds the same.
 - **Raspberry Pi** as a helper behind a port forwarding: [`deploy/raspberry-pi/`](../deploy/raspberry-pi/README.md).
 - **VPS** with start node and helper: [`deploy/vps/`](../deploy/vps/README.md).
 
