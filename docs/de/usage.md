@@ -341,7 +341,7 @@ Ohne Weiteres ist ein Auftrag verloren, wenn sein Koordinator ausfällt (er gilt
 
 ## Rückmeldungen und Kompetenzprofil
 
-Jeder Knoten führt ein Kompetenzprofil der Agenten, mit denen er arbeitet: eine Glicko-2-Bewertung je Agent und Fähigkeit, dazu eine Prüferstatistik (wie oft sich das `issues` oder `ok` eines Prüfers als richtig erwies). Es sammelt immer; die Auswahl der Agenten nutzt es mit `cooperation.selection: bandit` ([Kooperation](../../spec/de/cooperation.md) § 2, § 3, § 6.3).
+Jeder Knoten führt ein Kompetenzprofil der Agenten, mit denen er arbeitet: eine Glicko-2-Bewertung je Agent und Fähigkeit, dazu eine Prüferstatistik (wie oft sich das `issues` oder `ok` eines Prüfers als richtig erwies). Es sammelt immer; mit `cooperation.selection: bandit` (Standard) besetzt es die Agenten, und sobald eine Kategorie genug Rückmeldungen hat (`cooperation.min_feedback`, Standard 20), wählt es dort auch das Muster ([Kooperation](../../spec/de/cooperation.md) § 2, § 3, § 3.5, § 6.3).
 
 Eine Rückmeldung zu einer Antwort nutzt deren `task_id` aus dem Feld `swarmainet`:
 
@@ -357,6 +357,21 @@ curl -s http://127.0.0.1:7711/v1/feedback -H 'Content-Type: application/json' \
 | `step` | Index in `steps[]`, etwa um einen Entwurf einzeln zu bewerten; ohne Angabe zählt das Endergebnis |
 
 Die Antwort ist 204, bei unbekanntem Auftrag 404, bei schon gemeldetem Schritt 409, bei ungültigem Schritt 400. `swarmainet bench run` sendet seine Bewertungen automatisch als objektive Rückmeldung. `GET http://127.0.0.1:7711/api/profile` zeigt das Profil; gespeichert wird es in `~/.swarmainet/profile.json`. In der Antwort zeigt `steps[].verdict` das Urteil jedes Prüfers.
+
+**Rückmeldungen ohne Zusatzaufwand** ([Kooperation](../../spec/de/cooperation.md) § 2.6):
+
+- **Neu generieren:** Kommt dieselbe Unterhaltung binnen 10 Minuten noch einmal, wie bei „Neu generieren“ in Open WebUI, gilt die vorige Antwort als Nutzer-Rückmeldung „schlecht“. `feedback.regenerate: false` schaltet das ab.
+- **Bewertungen aus Open WebUI:** Der Knoten kann die Daumen aus Open WebUI lesen und über ihren Text seinen Antworten zuordnen. In Open WebUI API-Schlüssel erlauben (*Admin-Bereich → Einstellungen → Allgemein*), als Admin einen Schlüssel anlegen (*Einstellungen → Konto*), ihn in einer nur für dich lesbaren Datei ablegen und eintragen:
+
+  ```yaml
+  feedback:
+    openwebui:
+      url: http://127.0.0.1:3000
+      api_key_file: ~/.swarmainet/openwebui.key
+  ```
+
+  Zugeordnet werden nur Antworten dieses Knotens unter seinen letzten 1.024 Aufträgen; Bewertungen anderer Modelle bleiben unbeachtet.
+- **Prüffälle:** Bringt eine Anfrage Prüffälle für Code mit, zählt das Ergebnis der Endantwort mit vollem Gewicht.
 
 **Antwortzeit:** Mit `cooperation.selection: bandit` und einem Sollwert wie `cooperation.targets.general.latency_p90_s: 20` misst der Knoten bei jedem Auftrag die Zeit bis zur Endantwort und hält ihren p90 nahe am Sollwert. Er lässt zuerst den Prüfer ohne Nachdenken antworten, dann Synthese und Planer, und begrenzt erst danach den Aufwand bis hinunter zu `single`; der Qualitäts-Sollwert geht immer vor. `swarmainet.speed_level` in der Antwort nennt die Stufe (0 bis 5), Schritte ohne Nachdenken tragen `thinking: "off"`, und der Denkbereich ergänzt „ohne Nachdenken“. `GET /api/profile` zeigt den Zustand unter `controls.<kategorie>.latency`. Das Abschalten des Nachdenkens wirkt bei vLLM und llama.cpp; die OpenAI-API von Ollama übergeht es ([Kooperation](../../spec/de/cooperation.md) § 4.3).
 

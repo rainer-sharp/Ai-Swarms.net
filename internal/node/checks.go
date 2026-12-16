@@ -36,25 +36,29 @@ func (n *Node) checkCode(ctx context.Context, answer string, c *orchestrator.Che
 }
 
 // recordChecks verbucht die Prüfungen eines Auftrags als objektive
-// Rückmeldung: je geprüftem Ersteller-Schritt, sonst (decompose) für die
-// Endantwort. Das wertet auch die Prüfer dieser Schritte (Treffer,
+// Rückmeldung: je geprüftem Ersteller-Schritt und für die Endantwort, wenn
+// deren Schritt nicht schon geprüft wurde. Das wertet auch die Prüfer dieser Schritte (Treffer,
 // Fehlalarm, übersehener Fehler).
 func (n *Node) recordChecks(ans *orchestrator.Answer) {
 	if n.Profile == nil || ans == nil {
 		return
 	}
-	stepped := false
+	final := finalStep(ans.Steps)
+	finalChecked := false
 	for i, s := range ans.Steps {
 		passed, ok := s.Check.Signal()
 		if !ok {
 			continue
 		}
-		stepped = true
+		finalChecked = finalChecked || i == final
 		if err := n.Profile.Feedback(profile.Feedback{TaskID: ans.TaskID, Good: passed, Objective: true, Step: &i}); err != nil {
 			slog.Info("prüffälle: nicht verbucht", "task", ans.TaskID, "schritt", i, "err", err)
 		}
 	}
-	if passed, ok := ans.Check.Signal(); ok && !stepped {
+	// Die Prüfung der Endantwort zählt für den Bandit, sofern der Schritt,
+	// der sie geliefert hat (etwa die Synthese), nicht schon geprüft wurde
+	// (spec/cooperation.md § 2.6).
+	if passed, ok := ans.Check.Signal(); ok && !finalChecked {
 		if err := n.Profile.Feedback(profile.Feedback{TaskID: ans.TaskID, Good: passed, Objective: true}); err != nil {
 			slog.Info("prüffälle: nicht verbucht", "task", ans.TaskID, "err", err)
 		}

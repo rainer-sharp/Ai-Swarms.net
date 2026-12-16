@@ -4,7 +4,6 @@
 package node
 
 import (
-	"slices"
 	"time"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/credit"
@@ -26,14 +25,6 @@ func (n *Node) recordProfile(ans *orchestrator.Answer, took time.Duration, laten
 	for _, a := range n.Agents() {
 		strength[profile.AgentKey(a.PeerID, a.ID)] = a.Strength
 	}
-	// Abgebrochene Versuche (Ersatzanfrage) zählen weder als Erfolg noch als
-	// Fehlschlag. Danach entsprechen sich ans.Steps und steps je Index
-	// (rareSteps, profile.Reviewed).
-	if slices.ContainsFunc(ans.Steps, cancelledStep) {
-		c := *ans
-		c.Steps = slices.DeleteFunc(slices.Clone(ans.Steps), cancelledStep)
-		ans = &c
-	}
 	steps := make([]profile.Step, 0, len(ans.Steps))
 	tokens := 0
 	for _, s := range ans.Steps {
@@ -41,19 +32,24 @@ func (n *Node) recordProfile(ans *orchestrator.Answer, took time.Duration, laten
 		key := profile.AgentKey(s.PeerID, s.AgentID)
 		steps = append(steps, profile.Step{
 			Role: string(s.Role), Agent: key, Family: s.Family,
-			OK: s.Status != protocol.StatusFailed, Verdict: s.Verdict, Strength: strength[key], Node: s.Node, Skill: s.Skill,
+			OK: s.Status != protocol.StatusFailed && !cancelledStep(s), Verdict: s.Verdict, Strength: strength[key], Node: s.Node, Skill: s.Skill,
 			Subtask: s.SubtaskID,
 		})
 	}
 	// Seltenheit vor Record: die Bewertung muss schon vor diesem Auftrag bestehen.
 	rare := n.rareSteps(ans, steps)
 	n.Profile.Record(profile.TaskInfo{ID: ans.TaskID, Skill: ans.Skill, Pattern: string(ans.Pattern), Tokens: tokens, Steps: steps,
-		Escalated: ans.Escalated, Seconds: took.Seconds(), Latency: latency && ans.Pattern != orchestrator.PatternDecompose, Speed: ans.Speed})
+		Escalated: ans.Escalated, Seconds: took.Seconds(), Latency: latency && ans.Pattern != orchestrator.PatternDecompose, Speed: ans.Speed,
+		Digest: recordedDigest(ans)})
 	for _, sub := range rare {
 		n.bonus(sub, credit.BonusRarity)
 	}
 }
 
+// cancelledStep: abgebrochener Versuch (Ersatzanfrage). Er bleibt in der
+// Liste, damit die Indizes zu steps[] der Antwort passen (POST /v1/feedback,
+// Prüffälle, Boni), zählt aber weder als Erfolg noch als Fehlschlag: Nur
+// erfolgreiche Schritte können Endergebnis sein oder bewertet werden.
 func cancelledStep(s orchestrator.Step) bool { return s.Status == orchestrator.StepCancelled }
 
 // rate liefert dem Orchestrator die gemessene Bewertung eines Agenten (Kaskade).
@@ -82,7 +78,7 @@ func (n *Node) cast(a orchestrator.Agent, skill string, verifier bool) float64 {
 // selection: Einstellungen für Bandit und Regler aus cooperation.
 func (n *Node) selection() profile.Selection {
 	sel := profile.Selection{Exploration: n.Cfg.Cooperation.Exploration, Targets: map[string]float64{}, CascadeErrors: map[string]float64{},
-		LatencyTargets: map[string]float64{}}
+		LatencyTargets: map[string]float64{}, MinFeedback: n.Cfg.Cooperation.MinFeedback}
 	for cat, tg := range n.Cfg.Cooperation.Targets {
 		if tg.LatencyP90S > 0 {
 			sel.LatencyTargets[cat] = float64(tg.LatencyP90S)
@@ -103,7 +99,12 @@ func (n *Node) choose(c orchestrator.Choice) orchestrator.Pattern {
 	for i, p := range c.Feasible {
 		feasible[i] = string(p)
 	}
-	return orchestrator.Pattern(n.Profile.ChooseWithin(c.Skill, feasible, string(c.Default), n.selection(), c.Remaining, nil))
+	sel := n.selection()
+	p := n.Profile.ChooseWithin(c.Skill, feasible, string(c.Default), sel, c.Remaining, nil)
+	if p == string(c.Default) && n.Profile.Evidence(c.Skill) < sel.MinFeedback {
+		return "" // noch kein Beleg: die Regel hat gewählt (spec/cooperation.md § 3.5)
+	}
+	return orchestrator.Pattern(p)
 }
 
 // Feedback nimmt eine Rückmeldung zu einem eigenen Auftrag an (POST /v1/feedback).

@@ -2,7 +2,7 @@
 
 [English](../cooperation.md) · **Deutsch**
 
-Status: **Entwurf**; Stufen 1 und 2 (Kompetenzprofil, Bandit, Kaskade; § 2, § 3, § 5, § 11) am 21.11.2026 umgesetzt. Der Bandit ist Opt-in (`cooperation.selection: bandit`); standardmäßig gilt die bisherige Regel. Latenz-Regler am 15.12.2026 umgesetzt (§ 4.3).
+Status: **Entwurf**; Stufen 1 und 2 (Kompetenzprofil, Bandit, Kaskade; § 2, § 3, § 5, § 11) am 21.11.2026 umgesetzt. Latenz-Regler am 15.12.2026 umgesetzt (§ 4.3). Seit 16.12.2026 ist die gelernte Auswahl Standard; das Muster einer Kategorie wählt der Bandit erst, wenn genug Rückmeldungen vorliegen (§ 3.5), gespeist aus Signalen aus dem Alltag (§ 2.6).
 
 Bisher entscheidet der Orchestrator nach festen Regeln: Er nimmt das Muster aus der Konfiguration oder der Anfrage und den Prüfer nach Familie und `strength` (eine Selbstauskunft). Phase 3 ersetzt das durch **gemessene Erfahrung**:
 
@@ -121,6 +121,16 @@ Das Format der Fälle ist das der Sandbox (`args`, `expect` oder `raises`). `ent
 1. Ein Knoten prüft Fälle nur für eigene Anfragen, nicht für fremde Koordinatoren asynchroner Aufträge (§ 7): Er führt keinen Code im Auftrag anderer aus (Sandbox, Werkzeug-Knoten erst mit Kredit und Audit).
 2. Eine gescheiterte Prüfung senkt das Vertrauen in einen Prüfer, der `ok` sagte, nur über die Prüferbewertung (§ 2.2), wie bei anderen objektiven Rückmeldungen.
 
+### 2.6 Signale aus dem Alltag
+
+Stand: **umgesetzt** am 16.12.2026; mit Open WebUI 0.14.0 über dessen API getestet (Chat über den Schwarm, ein Chat so gespeichert, wie der Browser ihn speichert, eine Bewertung mit dem Schnappschuss des Chats): Daumen runter und hoch kamen binnen 2 s beim richtigen Auftrag an, eine neu generierte Anfrage zählte als „schlecht“. Der Bandit lernt über Muster nur aus Rückmeldungen zu Endergebnissen (§ 3.2). Im Alltag kommen sie kaum an: Auf einem Knoten des Referenzaufbaus hatten 1.136 allgemeine und 112 Mathe-Anfragen gar keine Rückmeldung, Code nur aus Benchmark-Läufen. Drei Quellen brauchen nichts von der Anwendung:
+
+1. **Neu generierte Antwort:** Kommt dieselbe Unterhaltung (Rolle, Text und Bilder aller Nachrichten) binnen 10 Minuten noch einmal, wie bei „Neu generieren“ in Open WebUI, gilt die vorige Antwort als Nutzer-Rückmeldung „schlecht“ (Gewicht ¼). Nicht bei Anfragen mit Werkzeugen, asynchronen Aufträgen, Code-Prüfung, Trace und Medien. Jede Antwort zählt höchstens einmal. Abschalten mit `feedback.regenerate: false`.
+2. **Bewertungen aus Open WebUI:** Mit `feedback.openwebui` (`url`, `api_key_file` mit dem API-Schlüssel eines Admin-Kontos, `interval_s`, Vorgabe 60) liest der Knoten die Bewertungen (Daumen) aus `GET /api/v1/evaluations/feedbacks/all/export` und ordnet sie über den Text der bewerteten Antwort zu: eine Prüfsumme der Endantwort ohne den Denkbereich (`<details type="reasoning">`, `<think>`) und ohne Unterschiede im Leerraum. Daumen hoch und runter zählen als Nutzer-Rückmeldung (Gewicht ¼), jede Bewertung einmal; eine geänderte Bewertung zählt nicht ein zweites Mal. Antworten anderer Modelle passen zu keinem Auftrag und bleiben unbeachtet. Zuordnen lassen sich nur Antworten unter den letzten 1.024 Aufträgen des Knotens; Bewertungen von Antworten vor einem Neustart gehen verloren.
+3. **Code-Prüfung der Endantwort:** Bringt eine Anfrage Prüffälle mit (§ 2.5) und wurde der Schritt, der die Antwort lieferte (etwa die Synthese), nicht selbst geprüft, zählt die Prüfung der Endantwort mit vollem Gewicht für den Bandit.
+
+Noch nicht: weitere Anwendungen (sie können `POST /v1/feedback` mit der Auftrags-ID nutzen); stille positive Signale (eine fortgesetzte Unterhaltung sagt wenig, denn Nutzer schreiben auch nach schlechten Antworten weiter).
+
 ## 3. Auswahl: Bandit über Rezepte
 
 ### 3.1 Rezepte
@@ -196,6 +206,20 @@ Nur die englische Reihe von Flash blieb beim Anpassen der Regeln ungesehen; die 
 Das Modell wurde 139-mal gefragt, immer mit brauchbarer Antwort, im Median in 0,16 s und höchstens in 0,18 s. Der Fehler: die Bitte, einen Satz aus einer Kundenmail zu übersetzen, galt als Code. Gemessen mit geladenem Modell. **Grenze aus dem Versuch am laufenden Knoten:** Hält der Server nur ein Modell geladen, verdrängen sich Router-Modell und antwortendes Modell; der Router überschreitet dann die Frist, und es bleibt bei den Regeln.
 
 **Später:** kurze Folgefragen („und jetzt kürzer“) mit der vorigen Nachricht einordnen; weitere Aufgabenarten, sobald es dafür Modelle gibt; abschätzen, ob ein einzelnes Modell genügt oder ein Team lohnt. Für Letzteres fehlen noch Messdaten.
+
+### 3.5 Gelernte Auswahl als Standard
+
+Stand: **umgesetzt** am 16.12.2026 (Roadmap-Schritt 5 im [Konzept](../../docs/de/concept.md#roadmap)). `cooperation.selection: bandit` ist Standard; `rules` behält das bisherige Verhalten.
+
+Ohne Rückmeldungen zöge Thompson Sampling für jedes Muster aus Beta(1, 1) und wählte fast zufällig (§ 3.2). Deshalb wählt der Bandit das Muster einer Kategorie erst, wenn er dort Belege hat:
+
+1. **Beleg:** Die gewichteten Rückmeldungen zu Endergebnissen der Kategorie über alle Muster (objektiv 1, Nutzer ¼; § 2.2, § 2.6) erreichen `cooperation.min_feedback` (Vorgabe 20, also 20 objektive oder 80 Nutzer-Bewertungen).
+2. **Darunter** gilt das Regelmuster `tasks.pattern` (`selected_by: rules`), ohne Erkundung. Schließen Latenz-Regler oder Fristregel es aus oder können die Agenten es nicht besetzen (nur eine Modellfamilie), nimmt der Bandit das Muster mit dem meisten Aufwand, das sie zulassen.
+3. **Darüber** wählt er wie in § 3.2, mit Erkundung.
+4. **Sofort, auch ohne Beleg,** wirken die Besetzung von Ersteller und Prüfer nach Kompetenzprofil (§ 3.1), der Planer mit Kompetenzprofil (§ 6.3), der Latenz-Regler (§ 4.3) und die Kanarien (§ 2.3); sie lernen aus Kanarien und Prüferurteilen, nicht aus Rückmeldungen zu Endergebnissen.
+5. **Kaskade als Standard** ergibt sich daraus: Der Bandit wählt `cascade` in einer Kategorie, sobald sie dort den Qualitäts-Sollwert günstiger erreicht. Einen eigenen Schalter gibt es nicht.
+
+Wirkung auf die Last: Mit dem Bandit sind Kanarien an und schicken bis zu 5 % zusätzliche Teilaufträge (Neulinge 20 %) an eigene und vertraute Agenten; `cooperation.canary_rate: 0` schaltet sie ab.
 
 ## 4. Regelung des Aufwands
 
@@ -517,11 +541,12 @@ Gateway:
 - Mit `cooperation.selection: bandit` wählt der Modellname `swarmainet` über den Bandit (in Stufe 2 umgesetzt); `swarmainet/<muster>` erzwingt weiterhin ein Muster.
 - `GET /api/profile`: Kompetenzprofil und Reglerzustand je Kategorie (Diagnose, „Regelungsstabilität“ im Messplan). Stufe 1 zeigt das Profil: Bewertung je Agent und Fähigkeit (`r`, `rd`, `sigma`, `games`) und Prüferstatistik (`hit`, `false_alarm`, `correct_ok`, `miss`); Stufe 2 ergänzt die Statistik des Bandits je Kategorie und Muster (`recipes`: `alpha`, `beta`, `tasks`, `tokens`), Stufe 3 die Regler (`controls`: je Kategorie `quality` mit `level` und `levels`, `cascade` mit `θ` in `output`).
 
-Konfiguration (Entwurf; umgesetzt sind bisher `selection`, `exploration`, `targets` mit `quality` und `cascade_error` je Kategorie und `coordinate_for_others`):
+Konfiguration (Entwurf; umgesetzt sind bisher `selection`, `exploration`, `min_feedback`, `targets` mit `quality`, `latency_p90_s` und `cascade_error` je Kategorie, `coordinate_for_others` und `feedback`):
 
 ```yaml
 cooperation:
-  selection: bandit              # bandit | rules (bisheriges Verhalten)
+  selection: bandit              # bandit (Standard) | rules (bisheriges Verhalten)
+  min_feedback: 20               # gewichtete Rückmeldungen je Kategorie, bevor der Bandit das Muster wählt (§ 3.5)
   exploration: 0.05
   targets:                       # Sollwerte je Kategorie
     code:  { quality: 0.9, latency_p90_s: 60 }
@@ -529,6 +554,11 @@ cooperation:
     general: { quality: 0.85, latency_p90_s: 20, cascade_error: 0.05 }
   canary_share: 0.05
   coordinate_for_others: false   # Koordination für vertraute Peers anbieten (§ 7)
+feedback:                        # Signale aus dem Alltag (§ 2.6)
+  regenerate: true               # dieselbe Unterhaltung binnen 10 min noch einmal: vorige Antwort gilt als schlecht
+  openwebui:                     # Bewertungen aus Open WebUI lesen (optional)
+    url: http://127.0.0.1:3000
+    api_key_file: ~/.swarmainet/openwebui.key   # API-Schlüssel eines Admin-Kontos
 ```
 
 ## 9. Datenschutz
@@ -563,7 +593,7 @@ Kennzahlen zusätzlich zum Messplan: Konvergenz des Bandits (wie viele Aufträge
 ## 11. Umsetzung in Stufen
 
 1. ✅ **Kompetenzprofil und Signale:** Glicko-2 je Agent und Fähigkeit, Prüferbewertung, Signale aus Benchmark, Prüferurteil und `POST /v1/feedback`; Anzeige über `GET /api/profile`. Prüfbar mit künstlichen Agenten bekannter Qualität. Umgesetzt in `internal/profile`; Vorwissen aus `strength`, Prüferurteile je Schritt (`steps[].verdict`). Noch nicht: Paarvergleiche aus parallelen Mustern.
-2. ✅ **Bandit über Rezepte** mit der heutigen Auswahl als Vorwissen, und Muster **Kaskade**. Umgesetzt mit festen Regeln für „unsicher“ (§ 5); Ersteller und Prüfer nach Profil besetzt (§ 3.2); Opt-in über `cooperation.selection: bandit`.
+2. ✅ **Bandit über Rezepte** mit der heutigen Auswahl als Vorwissen, und Muster **Kaskade**. Umgesetzt mit festen Regeln für „unsicher“ (§ 5); Ersteller und Prüfer nach Profil besetzt (§ 3.2); Opt-in über `cooperation.selection: bandit`, seit 16.12.2026 Standard mit Mindestzahl an Rückmeldungen je Kategorie (§ 3.5).
 3. ✅ **PI-Regler** für den Prüfaufwand je Kategorie, dazu der Regler für `θ` mit Kriterium 3 der Kaskade (§ 4.2, § 5). Latenz-Regler umgesetzt (§ 4.3).
 4. ✅ **Task-Graph**: Planer, Zerlegen und Verteilen, Synthese. Muster `decompose`, nur auf Wunsch (§ 6). Noch nicht: Wahl durch den Bandit, verschachtelte Zerlegung.
 5. ✅ **Asynchrone Aufträge und Lease-Koordinator**, Ausfalltests (§ 7.4): Ausfall und Rückkehr des Koordinators über drei Knoten in Tests, Ausfall auf Hardware mit echten Lease-Zeiten. Noch nicht: Idempotenz über Teilauftrags-IDs.

@@ -7,8 +7,10 @@ package config
 import (
 	"bytes"
 	"cmp"
+	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -31,6 +33,29 @@ type Config struct {
 	Cooperation Cooperation `yaml:"cooperation"`
 	Credit      Credit      `yaml:"credit"`
 	Remote      Remote      `yaml:"remote"`
+	Feedback    Feedback    `yaml:"feedback"`
+}
+
+// Feedback: Rückmeldungen aus dem Alltag für den Bandit (spec/cooperation.md
+// § 2.6).
+type Feedback struct {
+	// Regenerate: Kommt dieselbe Unterhaltung binnen 10 Minuten noch einmal
+	// (in Open WebUI „Neu generieren“), gilt die vorige Antwort als
+	// Nutzer-Rückmeldung „schlecht“.
+	Regenerate bool `yaml:"regenerate"`
+	// OpenWebUI: Bewertungen (Daumen) aus Open WebUI übernehmen; nil: aus.
+	OpenWebUI *OpenWebUIFeedback `yaml:"openwebui,omitempty"`
+}
+
+// OpenWebUIFeedback: Zugang zur Bewertungs-API von Open WebUI.
+type OpenWebUIFeedback struct {
+	// URL: Adresse von Open WebUI, z. B. http://127.0.0.1:3000.
+	URL string `yaml:"url"`
+	// APIKeyFile: Datei mit dem API-Schlüssel eines Admin-Kontos von Open
+	// WebUI (nur Admins dürfen die Bewertungen aller Nutzer lesen).
+	APIKeyFile string `yaml:"api_key_file"`
+	// IntervalS: Abstand der Abfragen in Sekunden; 0: 60.
+	IntervalS int `yaml:"interval_s,omitempty"`
 }
 
 // Remote: Fernzugriff auf die OpenAI-API aus dem lokalen Netz, mit Schlüssel
@@ -148,6 +173,10 @@ type Cooperation struct {
 	// CanaryTimeoutS: Zeit in Sekunden, die eine Kanarie dauern darf; danach
 	// gibt sie kein Signal. Modelle, die lange nachdenken, brauchen mehr.
 	CanaryTimeoutS int `yaml:"canary_timeout_s"`
+	// MinFeedback: gewichtete Rückmeldungen zu Endergebnissen (objektiv 1,
+	// Nutzer ¼), ab denen der Bandit in einer Kategorie das Muster wählt;
+	// darunter gilt tasks.pattern (spec/cooperation.md § 3.5).
+	MinFeedback float64 `yaml:"min_feedback"`
 }
 
 // Target: Sollwerte einer Aufgabenkategorie (spec/cooperation.md § 4.1).
@@ -599,7 +628,8 @@ func Default() Config {
 			MaxSubtasks:        8,
 			FirstTokenTimeoutS: 20,
 		},
-		Cooperation: Cooperation{Selection: "rules", Exploration: 0.05, CanaryRate: 0.05, CanaryNewcomerRate: 0.2, CanaryTimeoutS: 180},
+		Cooperation: Cooperation{Selection: "bandit", Exploration: 0.05, CanaryRate: 0.05, CanaryNewcomerRate: 0.2, CanaryTimeoutS: 180, MinFeedback: 20},
+		Feedback:    Feedback{Regenerate: true},
 		Credit:      Credit{Enforce: true, HalfLifeD: 90, NewcomerUnits: 20, Growth: 2, MaxUnits: 2000, UnchokeShare: 0.1},
 	}
 }
@@ -622,6 +652,9 @@ func Load(path string) (Config, error) {
 	c.Node.DataDir = expandHome(c.Node.DataDir)
 	c.Node.NetworkKeyFile = expandHome(c.Node.NetworkKeyFile)
 	c.Remote.TLSCert, c.Remote.TLSKey = expandHome(c.Remote.TLSCert), expandHome(c.Remote.TLSKey)
+	if c.Feedback.OpenWebUI != nil {
+		c.Feedback.OpenWebUI.APIKeyFile = expandHome(c.Feedback.OpenWebUI.APIKeyFile)
+	}
 	return c, c.Validate()
 }
 
@@ -742,6 +775,20 @@ func (c Config) Validate() error {
 	case "rules", "bandit":
 	default:
 		return fmt.Errorf("cooperation.selection %q: erlaubt sind rules, bandit", c.Cooperation.Selection)
+	}
+	if c.Cooperation.MinFeedback < 0 {
+		return fmt.Errorf("cooperation.min_feedback %v: darf nicht negativ sein", c.Cooperation.MinFeedback)
+	}
+	if o := c.Feedback.OpenWebUI; o != nil {
+		if u, err := url.Parse(o.URL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fmt.Errorf("feedback.openwebui.url %q: erwartet http(s)://host[:port]", o.URL)
+		}
+		if o.APIKeyFile == "" {
+			return errors.New("feedback.openwebui.api_key_file fehlt")
+		}
+		if o.IntervalS < 0 {
+			return fmt.Errorf("feedback.openwebui.interval_s %d: darf nicht negativ sein", o.IntervalS)
+		}
 	}
 	if e := c.Cooperation.Exploration; e < 0 || e > 0.5 {
 		return fmt.Errorf("cooperation.exploration %v: erlaubt ist 0 bis 0.5", e)

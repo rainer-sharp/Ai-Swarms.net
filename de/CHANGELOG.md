@@ -6,6 +6,18 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **Rückmeldungen aus dem Alltag:** Kommt dieselbe Unterhaltung binnen 10 Minuten noch einmal, wie bei „Neu generieren“ in Open WebUI, gilt die vorige Antwort als Nutzer-Rückmeldung „schlecht“ (`feedback.regenerate`, standardmäßig an). Mit `feedback.openwebui` (URL und API-Schlüssel eines Admin-Kontos) liest der Knoten die Daumen aus Open WebUI und ordnet sie über ihren Text seinen Antworten zu. Prüffälle einer Anfrage zählen jetzt auch dann für das Muster, wenn die Synthese die Antwort lieferte. ([Kooperation](../spec/de/cooperation.md) § 2.6, [Nutzung](../docs/de/usage.md#rückmeldungen-und-kompetenzprofil))
+
+### Geändert
+
+- **Gelernte Auswahl ist Standard** (`cooperation.selection: bandit`): Das Kompetenzprofil besetzt Ersteller und Prüfer, Kanarien prüfen die Agenten, Planer und Latenz-Regler nutzen das Profil. Das Muster einer Aufgabenart wählt der Bandit erst, wenn dort 20 gewichtete Rückmeldungen eingegangen sind (`cooperation.min_feedback`); bis dahin gilt wie bisher `tasks.pattern`, ohne Erkundung. Wo die Kaskade den Qualitäts-Sollwert günstiger erreicht, wählt der Bandit sie dann. `cooperation.selection: rules` behält das bisherige Verhalten. ([Kooperation](../spec/de/cooperation.md) § 3.5)
+
+### Behoben
+
+- **Rückmeldung zu einem Schritt nach einer Ersatzanfrage:** Das Kompetenzprofil ließ abgebrochene Versuche weg, sodass der Index in `steps[]` bei `POST /v1/feedback` oder aus Prüffällen auf den falschen Schritt zeigen konnte. Abgebrochene Versuche bleiben jetzt in der Liste und zählen nur weder als Erfolg noch als Fehlschlag.
+
 ## [0.22.0] – 2026-12-16
 
 Der Schwarm kann jetzt vorlesen: Sprachmodelle wie Qwen3-TTS auf einem Knoten bedienen über `/v1/audio/speech` alle Knoten deines Netzes, etwa für Open WebUI, und lange Texte sprechen mehrere Anbieter gleichzeitig. Ein Anbieter, der einen Schritt annimmt, aber stumm bleibt, weil er sein Modell noch lädt oder sein Laptop eingeschlafen ist, hält die Antwort nicht mehr auf: Nach 20 s ohne erstes Token bekommt der nächste Kandidat denselben Schritt. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.22.0 und 0.13.x bis 0.21.0 arbeiten zusammen, und bestehende Konfigurationen laufen ohne Änderung weiter.

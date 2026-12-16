@@ -66,6 +66,8 @@ type Node struct {
 	// Bezug der Embedding- und Reranking-Modelle (refs.go).
 	embeds  *modelRefs[protocol.EmbedInfo]
 	reranks *modelRefs[protocol.RerankInfo]
+	// regen: zuletzt beantwortete Unterhaltungen („Neu generieren“, feedback.go).
+	regen regenMemory
 }
 
 // Options erlaubt Tests, Sensoren und Energiequelle zu ersetzen.
@@ -137,6 +139,7 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 	n.jobCtx, n.jobStop = context.WithCancel(context.Background())
 	n.held = map[string]*heldLease{}
 	go n.watchLeases(n.jobCtx)
+	n.startOpenWebUIFeedback(n.jobCtx)
 	// Ressourcenmanager, Backends und Quittungen teilen sich alle Netze;
 	// fremde Aufträge aus allen Netzen konkurrieren um dieselben Slots.
 	for i, s := range nets {
@@ -322,6 +325,10 @@ func (n *Node) Ask(ctx context.Context, req orchestrator.Request) (*orchestrator
 	if req.PseudonymizeTerms == nil {
 		req.PseudonymizeTerms = a.PseudonymizeTerms
 	}
+	// Dieselbe Unterhaltung noch einmal: die vorige Antwort war wohl nicht gut
+	// (spec/cooperation.md § 2.6).
+	convKey := conversationKey(req)
+	n.regenerated(convKey)
 	start := time.Now()
 	ans, err := n.Orch.Run(ctx, req)
 	if errors.Is(err, orchestrator.ErrNoAgent) || errors.Is(err, orchestrator.ErrToolsNotAllowed) {
@@ -334,6 +341,9 @@ func (n *Node) Ask(ctx context.Context, req orchestrator.Request) (*orchestrator
 		n.recordProfile(ans, time.Since(start), latency)
 		n.recordChecks(ans)
 		n.canaryAfter(ans)
+		if convKey != "" {
+			n.regen.remember(convKey, ans.TaskID, time.Now())
+		}
 	}
 	if ans != nil {
 		slog.Info("auftrag", "task", ans.TaskID, "muster", ans.Pattern, "skill", ans.Skill, "urteil", ans.Verdict, "schritte", len(ans.Steps),

@@ -143,6 +143,9 @@ type task struct {
 	escalated bool
 	// speed: Tempostufe des Latenz-Reglers, auf der der Auftrag lief.
 	speed int
+	// digest: Prüfsumme der Endantwort, um Bewertungen aus Anwendungen ohne
+	// Auftrags-ID zuzuordnen (Open WebUI, spec/cooperation.md § 2.6).
+	digest string
 }
 
 // Profile ist sicher für gleichzeitige Nutzung.
@@ -291,6 +294,8 @@ type TaskInfo struct {
 	Seconds float64
 	Latency bool
 	Speed   int
+	// Digest: Prüfsumme der Endantwort (leer: keine Zuordnung über den Text).
+	Digest string
 }
 
 // Record merkt sich einen abgeschlossenen Auftrag, wertet die Urteile
@@ -330,11 +335,27 @@ func (p *Profile) Record(ti TaskInfo) {
 		}
 		p.play(steps[j], sk, score, WeightVerifier)
 	}
-	p.tasks = append(p.tasks, &task{id: taskID, skill: skill, pattern: ti.Pattern, steps: slices.Clone(steps), given: map[int]bool{}, escalated: ti.Escalated, speed: ti.Speed})
+	p.tasks = append(p.tasks, &task{id: taskID, skill: skill, pattern: ti.Pattern, steps: slices.Clone(steps), given: map[int]bool{}, escalated: ti.Escalated, speed: ti.Speed, digest: ti.Digest})
 	if len(p.tasks) > taskMemory {
 		p.tasks = p.tasks[len(p.tasks)-taskMemory:]
 	}
 	p.saveLocked()
+}
+
+// TaskByDigest: jüngster gemerkter Auftrag, dessen Endantwort diese
+// Prüfsumme hat; leer, wenn keiner.
+func (p *Profile) TaskByDigest(digest string) string {
+	if digest == "" {
+		return ""
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for i := len(p.tasks) - 1; i >= 0; i-- {
+		if p.tasks[i].digest == digest {
+			return p.tasks[i].id
+		}
+	}
+	return ""
 }
 
 // Feedback ist eine Rückmeldung zu einem Auftrag.

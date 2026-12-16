@@ -6,6 +6,18 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Added
+
+- **Feedback from everyday use:** if the same conversation arrives again within 10 minutes, as with "Regenerate" in Open WebUI, the previous answer counts as user feedback "bad" (`feedback.regenerate`, on by default). With `feedback.openwebui` (URL and the API key of an admin account), the node reads the thumbs from Open WebUI and matches them to its answers by their text. Code checks of a request now also count for the pattern when the synthesis delivered the answer. ([cooperation](spec/cooperation.md) § 2.6, [usage](docs/usage.md#feedback-and-competence-profile))
+
+### Changed
+
+- **Learned selection is the default** (`cooperation.selection: bandit`): the competence profile casts creators and verifiers, canaries check the agents, and the planner and the latency loop use the profile. The bandit only chooses the pattern of a kind of task once 20 weighted pieces of feedback have come in there (`cooperation.min_feedback`); before that, `tasks.pattern` applies as before, without exploration. Where the cascade reaches the quality target at lower cost, the bandit then chooses it. `cooperation.selection: rules` keeps the previous behaviour. ([cooperation](spec/cooperation.md) § 3.5)
+
+### Fixed
+
+- **Feedback on a step after a hedged request:** the competence profile left out cancelled attempts, so the index in `steps[]` given with `POST /v1/feedback` or by code checks could point to the wrong step. Cancelled attempts now stay in the list and only count as neither success nor failure.
+
 ## [0.22.0] – 2026-12-16
 
 The swarm can now read text aloud: speech models such as Qwen3-TTS on one node serve all nodes of your network through `/v1/audio/speech`, for example for Open WebUI, and long texts are spoken by several providers at the same time. A provider that accepts a step but stays silent, because it is still loading its model or its laptop went to sleep, no longer holds up the answer: after 20 s without a first token, the next candidate gets the same step. The protocol stays at version 0.1; nodes with 0.22.0 and 0.13.x to 0.21.0 work together, and existing configurations keep working without changes.

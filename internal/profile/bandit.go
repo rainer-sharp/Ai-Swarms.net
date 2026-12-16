@@ -66,6 +66,10 @@ type Selection struct {
 	// LatencyTargets: p90-Antwortzeit in Sekunden je Kategorie; fehlt sie,
 	// ist der Latenz-Regler für die Kategorie aus.
 	LatencyTargets map[string]float64
+	// MinFeedback: gewichtete Rückmeldungen zu Endergebnissen, die eine
+	// Kategorie haben muss, bevor der Bandit dort das Muster wählt und
+	// erkundet (spec/cooperation.md § 3.5); darunter gilt das Regelmuster.
+	MinFeedback float64
 }
 
 func (s Selection) latencyTarget(cat string) float64 {
@@ -119,9 +123,24 @@ func (p *Profile) ChooseWithin(skill string, feasible []string, def string, sel 
 	p.mu.Lock()
 	slow := p.tooSlow(cat, remaining)
 	stats := p.recipes[cat]
+	evidence := p.evidenceLocked(cat)
 	p.mu.Unlock()
 	if fast := slices.DeleteFunc(slices.Clone(feasible), func(x string) bool { return slow[x] }); len(fast) > 0 {
 		feasible = fast
+	}
+	if evidence < sel.MinFeedback {
+		// Noch kein Beleg: Regelmuster, sofern Regler und Frist es zulassen,
+		// sonst das aufwendigste, das sie zulassen; keine Erkundung.
+		if slices.Contains(feasible, def) {
+			return def
+		}
+		best := feasible[0]
+		for _, pat := range feasible[1:] {
+			if effort[pat] > effort[best] {
+				best = pat
+			}
+		}
+		return best
 	}
 	if rng.Float64() < sel.Exploration {
 		return feasible[rng.IntN(len(feasible))]
@@ -201,6 +220,22 @@ func (p *Profile) Measured(agent, skill string) (r, rd float64, ok bool) {
 	}
 	cur := best.Current(p.now())
 	return cur.R, cur.RD, true
+}
+
+// Evidence: gewichtete Rückmeldungen zu Endergebnissen der Kategorie von
+// skill über alle Muster (objektiv 1, Nutzer ¼).
+func (p *Profile) Evidence(skill string) float64 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.evidenceLocked(Category(skill))
+}
+
+func (p *Profile) evidenceLocked(cat string) float64 {
+	sum := 0.0
+	for _, s := range p.recipes[cat] {
+		sum += s.Alpha + s.Beta
+	}
+	return sum
 }
 
 func (p *Profile) recipe(cat, pattern string) *RecipeStats {

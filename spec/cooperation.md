@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/cooperation.md)
 
-Status: **draft**; stages 1 and 2 (competence profile, bandit, cascade; § 2, § 3, § 5, § 11) implemented on 21 Nov 2026. The bandit is opt-in (`cooperation.selection: bandit`); by default the previous rule applies. Latency loop implemented on 15 Dec 2026 (§ 4.3).
+Status: **draft**; stages 1 and 2 (competence profile, bandit, cascade; § 2, § 3, § 5, § 11) implemented on 21 Nov 2026. Latency loop implemented on 15 Dec 2026 (§ 4.3). Since 16 Dec 2026 learned selection is the default; the bandit chooses the pattern of a category only once there is enough feedback (§ 3.5), fed by signals from everyday use (§ 2.6).
 
 So far the orchestrator decides by fixed rules: it takes the pattern from the configuration or the request and the verifier by family and `strength` (a self-declaration). Phase 3 replaces this with **measured experience**:
 
@@ -121,6 +121,16 @@ The format of the cases is that of the sandbox (`args`, `expect` or `raises`). `
 1. A node checks cases only for its own requests, not for foreign coordinators of asynchronous jobs (§ 7): it does not run code on behalf of others (sandbox, tool node only with credit and audit).
 2. A failed check lowers the trust in a verifier that said `ok` only through the verifier rating (§ 2.2), as for other objective feedback.
 
+### 2.6 Signals from everyday use
+
+Status: **implemented** on 16 Dec 2026; tested with Open WebUI 0.14.0 through its API (chat through the swarm, a chat saved as the browser saves it, a rating with the snapshot of the chat): thumbs down and up reached the right task within 2 s, a regenerated request counted as "bad". The bandit learns about patterns only from feedback on final results (§ 3.2). In everyday use it hardly ever arrives: on one node of the reference setup, 1,136 general and 112 maths requests had no feedback at all, code only from benchmark runs. Three sources need nothing from the application:
+
+1. **Regenerated answer:** if the same conversation (role, text and images of all messages) arrives again within 10 minutes, as with "Regenerate" in Open WebUI, the previous answer counts as user feedback "bad" (weight ¼). Not for requests with tools, asynchronous jobs, code checks, trace and media. Every answer counts at most once. Switched off with `feedback.regenerate: false`.
+2. **Ratings from Open WebUI:** with `feedback.openwebui` (`url`, `api_key_file` with the API key of an admin account, `interval_s`, default 60), the node reads the ratings (thumbs) from `GET /api/v1/evaluations/feedbacks/all/export` and matches them by the text of the rated answer: a checksum of the final answer without the thinking section (`<details type="reasoning">`, `<think>`) and without differences in white space. Thumbs up and down count as user feedback (weight ¼), each rating once; a changed rating does not count a second time. Answers of other models do not match and are ignored. Only answers among the last 1,024 tasks of the node can be matched, so ratings of answers from before a restart are lost.
+3. **Code checks of the final answer:** if a request brings code checks (§ 2.5) and the step that delivered the answer (e.g. the synthesis) was not checked itself, the check of the final answer counts for the bandit with full weight.
+
+Not yet: further applications (they can use `POST /v1/feedback` with the task ID); implicit positive signals (a conversation continuing says little, because users also continue after bad answers).
+
 ## 3. Selection: bandit over recipes
 
 ### 3.1 Recipes
@@ -196,6 +206,20 @@ Only the English row by Flash stayed unseen while the rules were adjusted; the o
 The model was asked 139 times, always with a usable answer, in a median of 0.16 s and at most 0.18 s. The error: the request to translate a sentence from a customer email counted as code. Measured with the model loaded. **Limit found on the running node:** if the server keeps only one model loaded, router model and answering model evict each other; the router then exceeds the deadline, and the rules apply.
 
 **Later:** classify short follow-up questions (“now shorter”) with the previous message; further kinds of task as soon as there are models for them; estimate whether a single model is enough or a team is worthwhile. Measurements for the latter are still missing.
+
+### 3.5 Learned selection as default
+
+Status: **implemented** on 16 Dec 2026 (roadmap step 5 in the [concept](../docs/concept.md#roadmap)). `cooperation.selection: bandit` is the default; `rules` keeps the previous behaviour.
+
+Without feedback, Thompson sampling would draw from Beta(1, 1) for every pattern and choose almost at random (§ 3.2). Therefore the bandit only chooses the pattern of a category once it has evidence there:
+
+1. **Evidence:** the weighted feedback on final results of the category over all patterns (objective 1, user ¼; § 2.2, § 2.6) reaches `cooperation.min_feedback` (default 20, i.e. 20 objective or 80 user ratings).
+2. **Below:** the rule pattern `tasks.pattern` applies (`selected_by: rules`), without exploration. If the latency loop or the deadline rule exclude it, or the agents cannot fill it (only one model family), the bandit takes the pattern with the most effort they allow.
+3. **Above:** selection as in § 3.2, including exploration.
+4. **At once, also without evidence:** casting of creator and verifier by competence profile (§ 3.1), the planner with competence profile (§ 6.3), the latency loop (§ 4.3) and canaries (§ 2.3); they learn from canaries and verifier verdicts, not from feedback on final results.
+5. **Cascade as default** follows from it: the bandit chooses `cascade` in a category as soon as it reaches the quality target there at lower cost. There is no separate switch.
+
+Effect on load: canaries are on with the bandit and send up to 5 % extra subtasks (newcomers 20 %) to own and trusted agents; `cooperation.canary_rate: 0` switches them off.
 
 ## 4. Controlling the effort
 
@@ -517,11 +541,12 @@ Gateway:
 - With `cooperation.selection: bandit`, the model name `swarmainet` selects via the bandit (implemented in stage 2); `swarmainet/<pattern>` still forces a pattern.
 - `GET /api/profile`: competence profile and controller state per category (diagnostics, "control stability" in the measurement plan). Stage 1 shows the profile: rating per agent and skill (`r`, `rd`, `sigma`, `games`) and verifier statistics (`hit`, `false_alarm`, `correct_ok`, `miss`); stage 2 adds the bandit statistics per category and pattern (`recipes`: `alpha`, `beta`, `tasks`, `tokens`); stage 3 the controllers (`controls`: per category `quality` with `level` and `levels`, `cascade` with `θ` in `output`).
 
-Configuration (draft; implemented so far: `selection`, `exploration`, `targets` with `quality` and `cascade_error` per category, `coordinate_for_others`):
+Configuration (draft; implemented so far: `selection`, `exploration`, `min_feedback`, `targets` with `quality`, `latency_p90_s` and `cascade_error` per category, `coordinate_for_others`, `feedback`):
 
 ```yaml
 cooperation:
-  selection: bandit              # bandit | rules (previous behaviour)
+  selection: bandit              # bandit (default) | rules (previous behaviour)
+  min_feedback: 20               # weighted feedback per category before the bandit chooses the pattern (§ 3.5)
   exploration: 0.05
   targets:                       # targets per category
     code:  { quality: 0.9, latency_p90_s: 60 }
@@ -529,6 +554,11 @@ cooperation:
     general: { quality: 0.85, latency_p90_s: 20, cascade_error: 0.05 }
   canary_share: 0.05
   coordinate_for_others: false   # offer coordination for trusted peers (§ 7)
+feedback:                        # signals from everyday use (§ 2.6)
+  regenerate: true               # the same conversation again within 10 min: previous answer counts as bad
+  openwebui:                     # read ratings from Open WebUI (optional)
+    url: http://127.0.0.1:3000
+    api_key_file: ~/.swarmainet/openwebui.key   # API key of an admin account
 ```
 
 ## 9. Privacy
@@ -563,7 +593,7 @@ Metrics in addition to the measurement plan: convergence of the bandit (how many
 ## 11. Implementation in stages
 
 1. ✅ **Competence profile and signals:** Glicko-2 per agent and skill, verifier rating, signals from benchmark, verifier verdict and `POST /v1/feedback`; display via `GET /api/profile`. Testable with artificial agents of known quality. Implemented in `internal/profile`; prior knowledge from `strength`, verifier verdicts per step (`steps[].verdict`). Not yet: pairwise comparisons from parallel patterns.
-2. ✅ **Bandit over recipes** with today's selection as prior knowledge, and the pattern **cascade**. Implemented with fixed rules for "uncertain" (§ 5); creators and verifiers cast by profile (§ 3.2); opt-in via `cooperation.selection: bandit`.
+2. ✅ **Bandit over recipes** with today's selection as prior knowledge, and the pattern **cascade**. Implemented with fixed rules for "uncertain" (§ 5); creators and verifiers cast by profile (§ 3.2); opt-in via `cooperation.selection: bandit`, the default since 16 Dec 2026 with a minimum of feedback per category (§ 3.5).
 3. ✅ **PI controller** for the review effort per category, and the controller for `θ` with criterion 3 of the cascade (§ 4.2, § 5). Latency loop implemented (§ 4.3).
 4. ✅ **Task graph:** planner, decompose and distribute, synthesis. Pattern `decompose`, only on request (§ 6). Not yet: selection by the bandit, nested decomposition.
 5. ✅ **Asynchronous tasks and lease coordinator**, failure tests (§ 7.4): failure and return of the coordinator over three nodes in tests, failure on hardware with real lease times. Not yet: idempotence over subtask IDs.

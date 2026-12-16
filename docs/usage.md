@@ -341,7 +341,7 @@ Without further measures, a job is lost if its coordinator fails (it then counts
 
 ## Feedback and competence profile
 
-Every node keeps a competence profile of the agents it works with: a Glicko-2 rating per agent and skill, plus a verifier statistic (how often a verifier's `issues` or `ok` turned out to be right). It always collects data; the selection of agents uses it with `cooperation.selection: bandit` ([cooperation](../spec/cooperation.md) § 2, § 3, § 6.3).
+Every node keeps a competence profile of the agents it works with: a Glicko-2 rating per agent and skill, plus a verifier statistic (how often a verifier's `issues` or `ok` turned out to be right). It always collects data; with `cooperation.selection: bandit` (the default) it casts the agents, and once a category has enough feedback (`cooperation.min_feedback`, default 20) it also chooses the pattern there ([cooperation](../spec/cooperation.md) § 2, § 3, § 3.5, § 6.3).
 
 Feedback on an answer uses its `task_id` from the field `swarmainet`:
 
@@ -357,6 +357,21 @@ curl -s http://127.0.0.1:7711/v1/feedback -H 'Content-Type: application/json' \
 | `step` | index in `steps[]`, e.g. to rate a draft separately; without it, the final result counts |
 
 The response is 204, or 404 for an unknown task, 409 if feedback was already given for this step, 400 for an invalid step. `swarmainet bench run` sends its assessments as objective feedback automatically. `GET http://127.0.0.1:7711/api/profile` shows the profile; it is stored in `~/.swarmainet/profile.json`. In the answer, `steps[].verdict` shows each verifier's verdict.
+
+**Feedback without extra work** ([cooperation](../spec/cooperation.md) § 2.6):
+
+- **Regenerate:** if the same conversation arrives again within 10 minutes, as with "Regenerate" in Open WebUI, the previous answer counts as user feedback "bad". `feedback.regenerate: false` switches this off.
+- **Ratings from Open WebUI:** the node can read the thumbs from Open WebUI and match them to its answers by their text. In Open WebUI, allow API keys (*Admin Panel → Settings → General*), create a key as an admin (*Settings → Account*), store it in a file readable only by you and enter it:
+
+  ```yaml
+  feedback:
+    openwebui:
+      url: http://127.0.0.1:3000
+      api_key_file: ~/.swarmainet/openwebui.key
+  ```
+
+  Only answers of this node among its last 1,024 tasks are matched; ratings of other models are ignored.
+- **Code checks:** if a request brings code checks, the result of the final answer counts with full weight.
 
 **Response time:** with `cooperation.selection: bandit` and a target such as `cooperation.targets.general.latency_p90_s: 20`, the node measures the time to the final answer of every task and keeps its p90 near the target. It first lets the verifier answer without thinking, then synthesis and planner, and only then limits the effort down to `single`; the quality target always comes first. `swarmainet.speed_level` in the answer names the level (0 to 5), steps without thinking carry `thinking: "off"`, and the thinking section adds "ohne Nachdenken" / "without thinking". `GET /api/profile` shows the state under `controls.<category>.latency`. Switching off thinking works with vLLM and llama.cpp; Ollama's OpenAI API ignores it ([cooperation](../spec/cooperation.md) § 4.3).
 

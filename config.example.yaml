@@ -149,7 +149,8 @@ tasks:
 
 # Wahl des Musters, wenn eine Anfrage keines nennt (spec/cooperation.md § 3).
 cooperation:
-  selection: rules                  # rules: tasks.pattern | bandit: nach Kompetenzprofil (Opt-in)
+  selection: bandit                 # bandit: nach Kompetenzprofil (Standard) | rules: immer tasks.pattern
+  min_feedback: 20                  # Rückmeldungen je Kategorie, bevor der Bandit das Muster wählt (spec/cooperation.md § 3.5)
   # router_agent: ollama/llama3.1:8b  # kleines Modell ordnet Anfragen ein, die die Regeln nicht erkennen (Code, Mathe); ohne Angabe nur Regeln
   exploration: 0.05                 # Anteil zufälliger Wahl
   canary_rate: 0.05                 # mit bandit: Kanarienaufgaben je Agent (bekannte Lösung), nur eigene/vertraute
@@ -160,6 +161,13 @@ cooperation:
   #   code: { quality: 0.9, cascade_error: 0.05 }   # cascade_error: Fehlerquote der günstigen Kaskadenstufe
   #   math: { quality: 0.95 }
   #   general: { latency_p90_s: 20 }  # Latenz-Regler: p90-Antwortzeit in s (spec/cooperation.md § 4.3)
+
+# Rückmeldungen aus dem Alltag für die gelernte Auswahl (spec/cooperation.md § 2.6).
+feedback:
+  regenerate: true                  # dieselbe Unterhaltung binnen 10 min noch einmal: vorige Antwort gilt als schlecht
+  # openwebui:                      # Bewertungen (Daumen) aus Open WebUI übernehmen
+  #   url: http://127.0.0.1:3000
+  #   api_key_file: ~/.swarmainet/openwebui.key   # API-Schlüssel eines Admin-Kontos
 
 # Gegenseitiger Kredit (spec/credit.md): Konten je Peer aus den Quittungen.
 # Konten in GET /api/credit und der Weboberfläche; mit enforce gilt die Kreditgrenze.

@@ -59,6 +59,7 @@ func TestCanaryRecordsObjectiveSignal(t *testing.T) {
 		idA, _ := identity.New()
 		idB, _ := identity.New()
 		a := newTestNodeWith(t, ctx, idA, "eigen", "mistral", []string{"code.go"}, 32000, false, func(c *config.Config) {
+			c.Cooperation.Selection = "rules"
 			if bandit {
 				c.Cooperation.Selection = "bandit"
 			}

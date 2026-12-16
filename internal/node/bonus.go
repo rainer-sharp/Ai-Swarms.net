@@ -63,7 +63,7 @@ func (n *Node) rareSteps(ans *orchestrator.Answer, steps []profile.Step) []strin
 	}
 	var out []string
 	for i, s := range ans.Steps {
-		if s.SubtaskID == "" || s.PeerID == "" || s.Status == protocol.StatusFailed ||
+		if s.SubtaskID == "" || s.PeerID == "" || s.Status == protocol.StatusFailed || s.Status == orchestrator.StepCancelled ||
 			(s.Role != protocol.RoleSpecialist && s.Role != protocol.RoleSynthesizer) {
 			continue
 		}

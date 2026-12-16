@@ -62,7 +62,7 @@ Details: [network types](networks.md), [P2P layer](../spec/p2p-layer.md), [membe
 
 ![Architecture: a node with six modules and its connection to the network](concept-architecture.svg)
 
-The node does not compute itself: it accepts requests via the gateway, chooses pattern and effort, distributes subtasks to other nodes via libp2p and uses the local backends for its own inference. The resource manager (REM) limits how much foreign work its own hardware takes on. DHT, peer exchange, start nodes and helpers only provide contacts and references, no control and no trust. Selection follows fixed rules today; bandit and controllers come in phase 3. Packages and modules: [architecture](architecture.md).
+The node does not compute itself: it accepts requests via the gateway, chooses pattern and effort, distributes subtasks to other nodes via libp2p and uses the local backends for its own inference. The resource manager (REM) limits how much foreign work its own hardware takes on. DHT, peer exchange, start nodes and helpers only provide contacts and references, no control and no trust. By default, the competence profile casts the agents, and a bandit chooses the pattern per kind of task once there is enough feedback; before that, fixed rules apply (`cooperation.selection: rules` keeps them throughout). Packages and modules: [architecture](architecture.md).
 
 ## Capabilities and competence measurement
 
@@ -104,7 +104,7 @@ Roles are dynamic: the same node can be a specialist for one task and a verifier
 | Specialist | Solve a subtask in its domain | domain model |
 | Verifier | Check a result, run tests, name errors | model of another family, tool node |
 | Synthesiser | Merge verified partial results, name open risks | strong generalist, preferably local |
-| Tool node | Embeddings, reranking, OCR and transcription (implemented), running code in a sandbox | special models, also weak hardware |
+| Tool node | Embeddings, reranking, OCR, transcription and speech output (implemented), running code in a sandbox | special models, also weak hardware |
 | Network helper | Entry, DHT server, relay; later storing the canary pool | reachable nodes without a GPU, e.g. a VPS |
 
 | Pattern | Flow | Use | Status |
@@ -162,7 +162,7 @@ Every message carries protocol version, task ID, sender, expiry time, nonce and 
 
 ## Selection and control
 
-Today the orchestrator selects by rules: skill, on a tie load balancing, verifier by family and model strength. Since stage 2 of phase 3, a bandit can choose the pattern instead (opt-in, `cooperation.selection: bandit`); the competence profile then casts creator and verifier, and PI controllers decide how much effort is used. Planner and synthesis still go to the strongest model. Selection is a discrete decision and therefore not a task for a PID controller. Details: [cooperation](../spec/cooperation.md).
+Without data, the orchestrator selects by rules: skill, on a tie load balancing, verifier by family and model strength. Since stage 2 of phase 3, the competence profile casts creator and verifier, PI controllers decide how much effort is used, and a bandit chooses the pattern; since December 2026 this is the default, and the bandit only chooses the pattern of a kind of task once enough feedback has come in, also from everyday use such as "Regenerate" and the ratings in Open WebUI ([cooperation](../spec/cooperation.md) § 2.6, § 3.5). Planner and synthesis still go to the strongest model; the coordinator checks the plan against the competence profile and only hands over parts that another model is proven to do better ([cooperation](../spec/cooperation.md) § 6.3). Selection is a discrete decision and therefore not a task for a PID controller. Details: [cooperation](../spec/cooperation.md).
 
 **Selection (bandit over recipes):** not all model combinations are rated, but recipes made of pattern and role casting, e.g. "coder family A + verifier of another family". Hard filters apply first: modality, privacy class, availability, licence, allowed tools. Among the rest, Thompson sampling per task category chooses the cheapest recipe that is expected to reach the quality target. A small share goes to new agents (exploration); diversity of model families is deliberately preferred for reviews.
 
@@ -172,7 +172,7 @@ Today the orchestrator selects by rules: skill, on a tie load balancing, verifie
 |---|---|---|---|
 | Quality (outer) | filtered success rate: tests, verifier verdict, feedback | task-dependent, e.g. 90 % | effort budget: number of models, review rounds |
 | Cascade | error rate of the cheap stage | e.g. ≤ 5 % | confidence threshold for escalation |
-| Latency | p90 response time | e.g. 20 s | parallelism, fallback timeout |
+| Latency | p90 response time | e.g. 20 s | thinking of verifier, synthesis and planner, maximum effort (implemented, [cooperation](../spec/cooperation.md) § 4.3); a hedged request when a provider stays silent (§ 4.4); later parallelism |
 | Own load | swarm load on your own hardware | strictest limit of the resource policy | accepted jobs, slots |
 
 **Control rules:**
@@ -327,8 +327,8 @@ The node is a single Go program; in the normal case it works without router sett
 
 **Platform:** the node does not compute itself but addresses existing backends via an OpenAI-compatible interface: Ollama, llama.cpp, vLLM, LM Studio, MLX. Only the node has to be portable, not the GPU control.
 
-- Today: Linux, built from source; service via systemd, container image for helpers. macOS and Windows have not been tested.
-- Goal (phase 4): release matrix `linux/amd64`, `linux/arm64`, `darwin/arm64`, `darwin/amd64`, `windows/amd64`, `windows/arm64`; background service via systemd, launchd and Windows service; distribution as .deb/.rpm/AppImage, Homebrew, signed MSI/winget; signed updates that can be switched off.
+- Today: prebuilt archives for `linux/amd64`, `linux/arm64`, `darwin/arm64`, `darwin/amd64`, `windows/amd64` and `windows/arm64`, installation with one command (`install.sh`, `install.ps1`); service via systemd or, on Windows, a scheduled task; container image for helpers. Windows tested on a VM, macOS not yet on hardware.
+- Goal (phase 4): background service via launchd and as a Windows service; distribution as .deb/.rpm/AppImage, Homebrew, signed MSI/winget; signed updates that can be switched off.
 - Operation via a local web UI and `swarmainet status`; hardware measurement today via `nvidia-smi`, later ROCm SMI and macOS interfaces.
 
 **Identity and reachability are separate:** the peer ID is generated locally from a key pair and stays the same when the IP changes; every network gets its own by default. The node publishes its current addresses itself; a fixed IP and DynDNS are not needed. Only the P2P port faces outwards, never the backend's port.
@@ -407,8 +407,8 @@ The P2P layer was made robust in phase 2 before swarm intelligence was added in 
 | 1 · Router | recognise the kind of task in German and English; optionally with a small model of your own | implemented ([cooperation](../spec/cooperation.md) § 3.4) |
 | 2 · Planner with competence profile | `decompose` hands over only what another model has been proven to do better or what the planning model cannot do | implemented with `cooperation.selection: bandit` ([cooperation](../spec/cooperation.md) § 6.3) |
 | 3 · More specialists | embeddings, reranking, OCR, speech output | embeddings, reranking ([retrieval](../spec/retrieval.md)), OCR ([OCR](../spec/ocr.md)) and speech output ([speech output](../spec/speech.md)) implemented |
-| 4 · Latency control | keep the response time per kind of task at a target value | implemented with `cooperation.selection: bandit` ([cooperation](../spec/cooperation.md) § 4.3) |
-| 5 · Learned selection as default | cascade and bandit without opt-in | only once measurements show the benefit |
+| 4 · Latency control | keep the response time per kind of task at a target value; do not wait for providers that stay silent | implemented: latency loop with `cooperation.selection: bandit` ([cooperation](../spec/cooperation.md) § 4.3), hedged request always ([cooperation](../spec/cooperation.md) § 4.4) |
+| 5 · Learned selection as default | cascade and bandit without opt-in | implemented: default, the pattern per kind of task only once there is enough feedback, also from everyday use; the cascade becomes the default where it reaches the target at lower cost ([cooperation](../spec/cooperation.md) § 2.6, § 3.5) |
 | 6 · Mixture of Agents, debate | improve answers in layers, weigh opposing positions | idea, only on request |
 
 Detailed status: [development status](status.md).

@@ -62,7 +62,7 @@ Einzelheiten: [Netzarten](networks.md), [P2P-Schicht](../../spec/de/p2p-layer.md
 
 ![Architektur: Ein Knoten mit sechs Modulen und seine Verbindung ins Netz](concept-architecture.svg)
 
-Der Knoten rechnet nicht selbst: Er nimmt Anfragen über das Gateway an, wählt Muster und Aufwand, verteilt Teilaufträge über libp2p an andere Knoten und nutzt für eigene Inferenz die lokalen Backends. Der Ressourcenmanager (REM) begrenzt, wie viel fremde Arbeit die eigene Hardware übernimmt. DHT, Peer-Austausch, Startknoten und Helfer liefern nur Kontakte und Verweise, keine Steuerung und kein Vertrauen. Die Auswahl folgt heute festen Regeln; Bandit und Regler kommen in Phase 3. Pakete und Module: [Aufbau](architecture.md).
+Der Knoten rechnet nicht selbst: Er nimmt Anfragen über das Gateway an, wählt Muster und Aufwand, verteilt Teilaufträge über libp2p an andere Knoten und nutzt für eigene Inferenz die lokalen Backends. Der Ressourcenmanager (REM) begrenzt, wie viel fremde Arbeit die eigene Hardware übernimmt. DHT, Peer-Austausch, Startknoten und Helfer liefern nur Kontakte und Verweise, keine Steuerung und kein Vertrauen. Standardmäßig besetzt das Kompetenzprofil die Agenten, und ein Bandit wählt das Muster je Aufgabenart, sobald genug Rückmeldungen vorliegen; bis dahin gelten feste Regeln (`cooperation.selection: rules` behält sie durchgehend). Pakete und Module: [Aufbau](architecture.md).
 
 ## Fähigkeiten und Kompetenzmessung
 
@@ -104,7 +104,7 @@ Rollen sind dynamisch: Derselbe Knoten kann bei einer Aufgabe Spezialist sein un
 | Spezialist | Teilaufgabe in seiner Domäne lösen | Fachmodell |
 | Prüfer | Ergebnis prüfen, Tests ausführen, Fehler benennen | Modell anderer Familie, Werkzeug-Knoten |
 | Synthesizer | Geprüfte Teilergebnisse zusammenführen, offene Risiken nennen | starker Generalist, bevorzugt lokal |
-| Werkzeug-Knoten | Embeddings, Reranking, OCR und Transkription (umgesetzt), Code in Sandbox ausführen | Spezialmodelle, auch schwache Hardware |
+| Werkzeug-Knoten | Embeddings, Reranking, OCR, Transkription und Sprachausgabe (umgesetzt), Code in Sandbox ausführen | Spezialmodelle, auch schwache Hardware |
 | Netzwerkhelfer | Einstieg, DHT-Server, Relay; später Kanarien-Pool speichern | erreichbare Knoten ohne GPU, z. B. ein VPS |
 
 | Muster | Ablauf | Einsatz | Stand |
@@ -162,7 +162,7 @@ Jede Nachricht trägt Protokollversion, Task-ID, Absender, Ablaufzeit, Nonce und
 
 ## Auswahl und Regelung
 
-Heute wählt der Orchestrator nach Regeln: Fähigkeit, bei Gleichstand Lastverteilung, Prüfer nach Familie und Modellstärke. Seit Stufe 2 von Phase 3 kann stattdessen ein Bandit das Muster wählen (Opt-in, `cooperation.selection: bandit`); das Kompetenzprofil besetzt dann Ersteller und Prüfer, und PI-Regler entscheiden, wie viel Aufwand eingesetzt wird. Planer und Synthese gehen weiter an das stärkste Modell. Die Auswahl ist eine diskrete Entscheidung und daher keine Aufgabe für einen PID-Regler. Einzelheiten: [Kooperation](../../spec/de/cooperation.md).
+Ohne Daten wählt der Orchestrator nach Regeln: Fähigkeit, bei Gleichstand Lastverteilung, Prüfer nach Familie und Modellstärke. Seit Stufe 2 von Phase 3 besetzt das Kompetenzprofil Ersteller und Prüfer, PI-Regler entscheiden, wie viel Aufwand eingesetzt wird, und ein Bandit wählt das Muster; seit Dezember 2026 ist das Standard, und das Muster einer Aufgabenart wählt der Bandit erst, wenn genug Rückmeldungen vorliegen, auch aus dem Alltag wie „Neu generieren“ und den Bewertungen in Open WebUI ([Kooperation](../../spec/de/cooperation.md) § 2.6, § 3.5). Planer und Synthese gehen weiter an das stärkste Modell; der Koordinator prüft den Plan am Kompetenzprofil und gibt nur Teile ab, die ein anderes Modell nachweislich besser kann ([Kooperation](../../spec/de/cooperation.md) § 6.3). Die Auswahl ist eine diskrete Entscheidung und daher keine Aufgabe für einen PID-Regler. Einzelheiten: [Kooperation](../../spec/de/cooperation.md).
 
 **Auswahl (Bandit über Rezepte):** Bewertet werden nicht alle Modellkombinationen, sondern Rezepte aus Muster und Rollenbesetzung, z. B. „Coder-Familie A + Prüfer anderer Familie“. Zuerst gelten harte Filter: Modalität, Freigabeklasse, Verfügbarkeit, Lizenz, erlaubte Werkzeuge. Unter den übrigen wählt Thompson Sampling pro Aufgabenkategorie das günstigste Rezept, das den Qualitäts-Sollwert voraussichtlich erreicht. Ein kleiner Anteil geht an neue Agenten (Exploration); Vielfalt der Modellfamilien wird bei Prüfungen bewusst bevorzugt.
 
@@ -172,7 +172,7 @@ Heute wählt der Orchestrator nach Regeln: Fähigkeit, bei Gleichstand Lastverte
 |---|---|---|---|
 | Qualität (außen) | gefilterte Erfolgsquote: Tests, Prüferurteil, Feedback | aufgabenabhängig, z. B. 90 % | Aufwandsbudget: Zahl der Modelle, Prüfrunden |
 | Kaskade | Fehlerquote der günstigen Stufe | z. B. ≤ 5 % | Konfidenzschwelle für Eskalation |
-| Latenz | p90-Antwortzeit | z. B. 20 s | Parallelität, Fallback-Timeout |
+| Latenz | p90-Antwortzeit | z. B. 20 s | Nachdenken von Prüfer, Synthese und Planer, Höchstaufwand (umgesetzt, [Kooperation](../../spec/de/cooperation.md) § 4.3); Ersatzanfrage, wenn ein Anbieter stumm bleibt (§ 4.4); später Parallelität |
 | Eigene Last | Schwarmlast auf der eigenen Hardware | strengste Grenze der Ressourcen-Policy | angenommene Jobs, Slots |
 
 **Regelungsregeln:**
@@ -327,8 +327,8 @@ Der Knoten ist ein einzelnes Go-Programm; er funktioniert im Normalfall ohne Rou
 
 **Plattform:** Der Knoten rechnet nicht selbst, sondern spricht vorhandene Backends über eine OpenAI-kompatible Schnittstelle an: Ollama, llama.cpp, vLLM, LM Studio, MLX. Nur der Knoten muss portabel sein, nicht die GPU-Ansteuerung.
 
-- Heute: Linux, gebaut aus den Quellen; Dienst über systemd, Container-Image für Helfer. macOS und Windows sind nicht geprüft.
-- Ziel (Phase 4): Release-Matrix `linux/amd64`, `linux/arm64`, `darwin/arm64`, `darwin/amd64`, `windows/amd64`, `windows/arm64`; Hintergrunddienst über systemd, launchd und Windows-Dienst; Verteilung als .deb/.rpm/AppImage, Homebrew, signiertes MSI/winget; signierte, abschaltbare Updates.
+- Heute: fertige Archive für `linux/amd64`, `linux/arm64`, `darwin/arm64`, `darwin/amd64`, `windows/amd64` und `windows/arm64`, Installation mit einem Befehl (`install.sh`, `install.ps1`); Dienst über systemd oder unter Windows als geplante Aufgabe; Container-Image für Helfer. Windows auf einer VM geprüft, macOS noch nicht auf Hardware.
+- Ziel (Phase 4): Hintergrunddienst über launchd und als Windows-Dienst; Verteilung als .deb/.rpm/AppImage, Homebrew, signiertes MSI/winget; signierte, abschaltbare Updates.
 - Bedienung über eine lokale Web-Oberfläche und `swarmainet status`; Hardware-Messung heute über `nvidia-smi`, später ROCm SMI und macOS-Schnittstellen.
 
 **Identität und Erreichbarkeit sind getrennt:** Die Peer-ID wird lokal aus einem Schlüsselpaar erzeugt und bleibt bei IP-Wechsel gleich; jedes Netz bekommt standardmäßig eine eigene. Die aktuellen Adressen veröffentlicht der Knoten selbst; feste IP und DynDNS sind nicht nötig. Nach außen geht nur der P2P-Port, nie der Port des Backends.
@@ -407,8 +407,8 @@ Die P2P-Schicht wurde in Phase 2 robust gemacht, bevor in Phase 3 die Schwarmint
 | 1 · Router | Aufgabenart in Deutsch und Englisch erkennen, auf Wunsch mit einem kleinen eigenen Modell | umgesetzt ([Kooperation](../../spec/de/cooperation.md) § 3.4) |
 | 2 · Planer mit Kompetenzprofil | `decompose` gibt nur ab, was ein anderes Modell nachweislich besser kann oder was dem planenden Modell fehlt | umgesetzt mit `cooperation.selection: bandit` ([Kooperation](../../spec/de/cooperation.md) § 6.3) |
 | 3 · Weitere Spezialisten | Embeddings, Reranking, OCR, Sprachausgabe | Embeddings, Reranking ([Retrieval](../../spec/de/retrieval.md)), OCR ([OCR](../../spec/de/ocr.md)) und Sprachausgabe ([Sprachausgabe](../../spec/de/speech.md)) umgesetzt |
-| 4 · Latenzregler | Antwortzeit je Aufgabenart auf einem Sollwert halten | umgesetzt mit `cooperation.selection: bandit` ([Kooperation](../../spec/de/cooperation.md) § 4.3) |
-| 5 · Gelernte Auswahl als Standard | Kaskade und Bandit ohne Opt-in | erst, wenn Messungen den Nutzen zeigen |
+| 4 · Latenzregler | Antwortzeit je Aufgabenart auf einem Sollwert halten; nicht auf Anbieter warten, die stumm bleiben | umgesetzt: Latenz-Regler mit `cooperation.selection: bandit` ([Kooperation](../../spec/de/cooperation.md) § 4.3), Ersatzanfrage immer ([Kooperation](../../spec/de/cooperation.md) § 4.4) |
+| 5 · Gelernte Auswahl als Standard | Kaskade und Bandit ohne Opt-in | umgesetzt: Standard, das Muster je Aufgabenart erst mit genug Rückmeldungen, auch aus dem Alltag; die Kaskade wird Standard, wo sie den Sollwert günstiger erreicht ([Kooperation](../../spec/de/cooperation.md) § 2.6, § 3.5) |
 | 6 · Mixture of Agents, Debatte | Antworten schichtweise verbessern, Gegenpositionen abwägen | Idee, nur auf Wunsch |
 
 Stand im Einzelnen: [Stand der Entwicklung](status.md).

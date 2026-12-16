@@ -305,10 +305,12 @@ func TestDNSSeedsApplyToAllNetworks(t *testing.T) {
 	}
 }
 
-// TestCooperationValidation: Standard ist die bisherige Regel; ungültige
-// Werte für Auswahl, Erkundung und Sollwerte werden abgewiesen.
+// TestCooperationValidation: Standard ist die gelernte Auswahl mit
+// Mindestzahl an Rückmeldungen (spec/cooperation.md § 3.5); ungültige Werte
+// für Auswahl, Erkundung und Sollwerte werden abgewiesen.
 func TestCooperationValidation(t *testing.T) {
-	if d := Default(); d.Cooperation.Selection != "rules" || d.Cooperation.CanaryTimeoutS != 180 || d.Validate() != nil {
+	if d := Default(); d.Cooperation.Selection != "bandit" || d.Cooperation.MinFeedback != 20 || !d.Feedback.Regenerate ||
+		d.Cooperation.CanaryTimeoutS != 180 || d.Validate() != nil {
 		t.Fatalf("standard: %+v", d.Cooperation)
 	}
 	for name, mod := range map[string]func(*Config){
@@ -319,6 +321,9 @@ func TestCooperationValidation(t *testing.T) {
 		"image_ocr":            func(c *Config) { c.Tasks.ImageOCR = "manchmal" },
 		"kanarienzeit":         func(c *Config) { c.Cooperation.CanaryTimeoutS = -1 },
 		"kanarienzeit zu lang": func(c *Config) { c.Cooperation.CanaryTimeoutS = 7200 },
+		"min_feedback":         func(c *Config) { c.Cooperation.MinFeedback = -1 },
+		"openwebui ohne url":   func(c *Config) { c.Feedback.OpenWebUI = &OpenWebUIFeedback{URL: "localhost:3000", APIKeyFile: "k"} },
+		"openwebui ohne key":   func(c *Config) { c.Feedback.OpenWebUI = &OpenWebUIFeedback{URL: "http://127.0.0.1:3000"} },
 	} {
 		c := Default()
 		mod(&c)

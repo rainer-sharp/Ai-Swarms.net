@@ -60,8 +60,8 @@
   <text x="522" y="506.5" font-size="12" font-weight="normal" fill="#1f2328" text-anchor="start">limits hold under load</text>
   <rect x="20" y="542" width="470" height="76" rx="8" fill="#dbe8f7" stroke="#2f6fbf" stroke-width="1.8"/>
   <text x="32" y="564" font-size="14" font-weight="bold" fill="#1f2328" text-anchor="start">Models working together</text>
-  <text x="32" y="583" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">router, planner with competence profile, embeddings, reranking, OCR</text>
-  <text x="32" y="600" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">latency control, cascade as default, Mixture of Agents</text>
+  <text x="32" y="583" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">done: router, planner, specialists, latency, learned selection</text>
+  <text x="32" y="600" font-size="12" font-weight="normal" fill="#59636e" text-anchor="start">open: Mixture of Agents, debate</text>
   <text x="478" y="564" font-size="12" font-weight="bold" fill="#2f6fbf" text-anchor="end">in progress</text>
   <line x1="490" y1="580" x2="498" y2="580" stroke="#b8bcc2" stroke-width="1.2"/>
   <path d="M506,572 L514,580 L506,588 L498,580 z" fill="#2f6fbf" stroke="#2f6fbf" stroke-width="1.5"/>
