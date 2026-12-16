@@ -17,6 +17,7 @@ var english = map[string]string{
 	"Entwurf":           "Draft",
 	"Prüfung":           "Review",
 	"ohne Nachdenken":   "without thinking",
+	"Ersatzanfrage":     "hedged request",
 	"Überarbeitung":     "Revision",
 	"Synthese":          "Synthesis",
 	"Eskalation":        "Escalation",

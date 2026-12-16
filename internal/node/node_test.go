@@ -73,6 +73,14 @@ func fakeBackend(t *testing.T, model string, calls *atomic.Int32) *httptest.Serv
 			fakeSpeech(w, model, r)
 		case "/v1/chat/completions":
 			calls.Add(1)
+			if strings.HasPrefix(model, "cold") {
+				// Modell wird erst geladen (Ersatzanfrage, spec/cooperation.md § 4.4)
+				select {
+				case <-time.After(4 * time.Second):
+				case <-r.Context().Done():
+					return
+				}
+			}
 			body, _ := io.ReadAll(r.Body)
 			if bytes.Contains(body, []byte(`"image_url"`)) && bytes.Contains(body, []byte(`"enable_thinking"`)) {
 				fakeOCR(w, model, body)

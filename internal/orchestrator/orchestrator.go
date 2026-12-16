@@ -332,8 +332,14 @@ type Orchestrator struct {
 	// SpeechVoices ordnet Stimmennamen der Anwendungen Stimmen der
 	// Sprachmodelle zu (tasks.speech_voices, spec/speech.md § 2).
 	SpeechVoices map[string]string
+	// FirstToken: Wartezeit auf das erste Token eines Schritts, bevor eine
+	// Ersatzanfrage an den nächsten Kandidaten geht, solange für den Agenten
+	// keine Messwerte vorliegen (spec/cooperation.md § 4.4); 0: keine
+	// Ersatzanfragen.
+	FirstToken time.Duration
 
 	load     loadTracker
+	ttft     ttftBook
 	router   routerState
 	embeds   partBook
 	reranks  partBook
@@ -984,153 +990,100 @@ func (r *run) exec(ctx context.Context, role protocol.Role, cands []Agent, msgs 
 	}
 }
 
+// errBudget: Das Budget an Teilaufträgen ist erschöpft.
+var errBudget = errors.New("budget")
+
 // tryCandidates probiert die Kandidaten einmal der Reihe nach. Der Fehler
 // trägt ErrBusy, wenn alle nur ausgelastet waren; solche Absagen zählen
-// nicht gegen das Budget und erscheinen nicht als Schritt.
+// nicht gegen das Budget und erscheinen nicht als Schritt. Bleibt ein
+// Kandidat stumm, bekommt der nächste eine Ersatzanfrage (hedge.go).
 func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Agent, msgs prompt, schema string, o out) (protocol.Result, Agent, error) {
 	var lastErr error
 	allBusy := true
-	allRetry := true // alle nur ausgelastet oder vorübergehend nicht erreichbar
-	for _, a := range cands {
+	allRetry := true          // alle nur ausgelastet oder vorübergehend nicht erreichbar
+	used := map[string]bool{} // schon als Ersatzanfrage versucht
+	for i, a := range cands {
+		if used[a.key()] {
+			continue
+		}
 		if ctx.Err() != nil {
 			return protocol.Result{}, Agent{}, ctx.Err()
 		}
-		if lim := r.req.Limits.MaxSubtasks; !r.budget.take(lim) {
-			return protocol.Result{}, Agent{}, fmt.Errorf("budget: maximal %d teilaufträge", lim)
+		rc := newRace()
+		tr, err := r.prepare(ctx, rc, role, a, msgs, schema, o, false)
+		if errors.Is(err, errBudget) {
+			return protocol.Result{}, Agent{}, err
 		}
-
-		tools, choice := toolsFor(a, r.req)
-		t := Task{TaskID: r.taskID, SubtaskID: newID(), Role: role, Skill: r.req.Skill, Limits: r.req.Limits, JSONSchema: schema,
-			Tools: tools, ToolChoice: choice, Audio: r.req.Audio, ImageGen: r.req.ImageGen, Embed: r.req.Embed, Rerank: r.req.Rerank, OCR: r.req.OCR, Speech: r.req.Speech, Job: r.req.Job}
-		// reduced: für fremde Agenten erst Minimierung und Pseudonymisierung
-		// (vor der Überschrift des Schritts, denn beides sind eigene Schritte).
-		// Sie bekommen den Teilauftrag aus dem gekürzten Gespräch.
-		conv := r.req.Messages
-		var pz *pseudo.Mapping
-		if r.needsPseudo(a) {
-			m, min, err := r.pseudonymizer(ctx)
-			if err != nil {
-				r.budget.give() // keine Arbeit angefallen
-				lastErr, allBusy, allRetry = err, false, false
-				continue
-			}
-			pz, conv = m, min
-		}
-		t.Messages = msgs(conv)
-		if r.thinkingOff(role) {
-			t.Limits.Thinking = protocol.ThinkingOff
-		}
-		if m := o.maxTokens; m > 0 && (t.Limits.MaxTokens == 0 || t.Limits.MaxTokens > m) {
-			t.Limits.MaxTokens = m
-		}
-		var view *pseudo.View
-		if pz != nil {
-			var err error
-			if view, err = pseudoTask(pz, &t); err != nil {
-				// nicht sicher zu ersetzen: nicht an diesen Fremden
-				r.budget.give()
-				r.limit("teilauftrag nicht pseudonymisierbar, nicht an fremde knoten: " + err.Error())
-				lastErr, allBusy, allRetry = fmt.Errorf("%w: %v", ErrNotPseudonymized, err), false, false
-				continue
-			}
-		}
-		streamed := false // schon Antworttext gestreamt
-		if r.streaming() {
-			if o.label != "" {
-				head := r.tr(o.label) + " · " + agentName(a)
-				if t.Limits.Thinking == protocol.ThinkingOff {
-					head += " · " + r.tr("ohne Nachdenken")
-				}
-				r.note("**" + head + "**\n\n")
-			}
-			switch o.to {
-			case toReasoning:
-				t.OnDelta = func(c, _ string) { r.emit(EventReasoning, c) }
-			case toContent:
-				thinking := false // Nachdenken des Modells als eigener Absatz
-				t.OnDelta = func(c, rs string) {
-					if rs != "" && !thinking {
-						thinking = true
-						r.note(rs)
-						rs = ""
-					}
-					r.emit(EventReasoning, rs)
-					if c != "" {
-						streamed = true
-						r.emit(EventContent, c)
-					}
-				}
-			}
-		}
-		if view != nil {
-			pseudoStream(view, &t)
-		}
-		start := time.Now()
-		done := r.o.load.begin(a)
-		res, err := r.o.Exec.Execute(ctx, a, t)
-		done()
-		if t.flush != nil {
-			t.flush()
-		}
-		if err == nil && view != nil {
-			revertResult(view, &res)
-		}
-		if err == nil && res.Result.Status == protocol.StatusFailed {
-			err = fmt.Errorf("agent meldet fehler: %s", res.Result.Summary)
-		}
-		// Eine leere Seite hat keinen Text; bei OCR ist das kein Fehlschlag.
-		if err == nil && r.req.OCR == nil && r.req.Speech == nil && strings.TrimSpace(res.Result.Content) == "" && len(res.Result.ToolCalls) == 0 && len(res.Result.Images) == 0 && len(res.Result.Vectors) == 0 && len(res.Result.Scores) == 0 {
-			err = errors.New("leere antwort")
-		}
-		if err == nil && r.req.Speech != nil {
-			err = checkSpeech(r.req.Speech, res.Result.Audio)
-		}
-		if err == nil {
-			err = checkToolCalls(a, r.req, res.Result.ToolCalls)
-		}
-		if err == nil && r.req.ImageGen != nil && len(res.Result.Images) == 0 {
-			err = errors.New("kein bild erzeugt")
-		}
-		if err == nil && !a.Local && r.req.Audio == nil && looksLikeInjection(res.Result.Content) {
-			err = errors.New("ergebnis enthält anweisungsmuster, verworfen")
-		}
-		if err != nil && streamed {
-			r.emit(EventRestart, "")
-		}
-		if err != nil && o.label != "" {
-			r.note(r.tr("*nicht verwendet: %s*", shortErr(err)))
-		}
-		if errors.Is(err, ErrBusy) {
-			r.budget.give() // keine Arbeit angefallen
-			slog.Info("anbieter ausgelastet", "role", role, "agent", a.ID, "peer", short(a.PeerID))
-			lastErr = err
-			continue
-		}
-		allBusy = false
-		step := Step{Role: role, AgentID: a.ID, PeerID: a.PeerID, Family: a.Family, DurationMs: time.Since(start).Milliseconds(), SubtaskID: t.SubtaskID,
-			Thinking: t.Limits.Thinking}
 		if err != nil {
-			if errors.Is(err, ErrUnavailable) {
-				r.budget.give() // kein Ergebnis; der neue Versuch soll das Budget nicht aufzehren
-			} else {
-				allRetry = false
-			}
-			step.Status, step.Error = protocol.StatusFailed, err.Error()
-			r.addStep(step)
-			slog.Info("teilauftrag fehlgeschlagen, nächster kandidat", "role", role, "agent", a.ID, "peer", short(a.PeerID), "err", err)
-			lastErr = err
+			lastErr, allBusy, allRetry = err, false, false
 			continue
 		}
-		step.Status = res.Result.Status
-		step.PromptTokens, step.CompletionTokens = res.Usage.PromptTokens, res.Usage.CompletionTokens
-		if r.req.Trace {
-			step.Output = res.Result.Content
+		var spare func() *try
+		if r.hedgeable() {
+			spare = func() *try {
+				for _, b := range cands[i+1:] {
+					if used[b.key()] || ctx.Err() != nil {
+						continue
+					}
+					used[b.key()] = true
+					tb, err := r.prepare(ctx, rc, role, b, msgs, schema, o, true)
+					if err == nil {
+						return tb
+					}
+				}
+				return nil
+			}
 		}
-		if r.checkStep(role) {
-			step.Check = r.runCheck(ctx, res.Result.Content)
+		var won *try
+		var wonRes protocol.Result
+		for _, f := range r.race(ctx, rc, tr, spare) {
+			if f.cancelled {
+				// Kein give: Der Platz im Budget deckt nun den Gewinner (die
+				// Ersatzanfrage belegt keinen eigenen).
+				allBusy = false
+				if f.hedge {
+					delete(used, f.a.key()) // nicht wirklich versucht
+				}
+				r.addStep(Step{Role: role, AgentID: f.a.ID, PeerID: f.a.PeerID, Family: f.a.Family, DurationMs: time.Since(f.start).Milliseconds(),
+					SubtaskID: f.t.SubtaskID, Thinking: f.t.Limits.Thinking, Status: StepCancelled, Error: "abgebrochen: anderer versuch schneller"})
+				continue
+			}
+			res, err := r.settle(f, o)
+			if errors.Is(err, ErrBusy) {
+				f.give() // keine Arbeit angefallen
+				slog.Info("anbieter ausgelastet", "role", role, "agent", f.a.ID, "peer", short(f.a.PeerID))
+				lastErr = err
+				continue
+			}
+			allBusy = false
+			step := Step{Role: role, AgentID: f.a.ID, PeerID: f.a.PeerID, Family: f.a.Family, DurationMs: time.Since(f.start).Milliseconds(), SubtaskID: f.t.SubtaskID,
+				Thinking: f.t.Limits.Thinking}
+			if err != nil {
+				if errors.Is(err, ErrUnavailable) {
+					f.give() // kein Ergebnis; der neue Versuch soll das Budget nicht aufzehren
+				} else {
+					allRetry = false
+				}
+				step.Status, step.Error = protocol.StatusFailed, err.Error()
+				r.addStep(step)
+				slog.Info("teilauftrag fehlgeschlagen, nächster kandidat", "role", role, "agent", f.a.ID, "peer", short(f.a.PeerID), "err", err)
+				lastErr = err
+				continue
+			}
+			step.Status = res.Result.Status
+			step.PromptTokens, step.CompletionTokens = res.Usage.PromptTokens, res.Usage.CompletionTokens
+			if r.req.Trace {
+				step.Output = res.Result.Content
+			}
+			if r.checkStep(role) {
+				step.Check = r.runCheck(ctx, res.Result.Content)
+			}
+			r.addStep(step)
+			won, wonRes = f, res
 		}
-		r.addStep(step)
-		return res, a, nil
+		if won != nil {
+			return wonRes, won.a, nil
+		}
 	}
 	if allBusy {
 		return protocol.Result{}, Agent{}, fmt.Errorf("alle kandidaten für %s ausgelastet: %w", role, lastErr)
@@ -1142,6 +1095,137 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 		return protocol.Result{}, Agent{}, fmt.Errorf("alle kandidaten für %s nicht erreichbar: %w", role, lastErr)
 	}
 	return protocol.Result{}, Agent{}, fmt.Errorf("alle kandidaten für %s fehlgeschlagen: %w", role, lastErr)
+}
+
+// prepare legt den Teilauftrag für einen Agenten an: Budget, bei reduced
+// Kürzung und Pseudonymisierung, Überschrift und Streaming. Ein Fehler mit
+// errBudget beendet den Schritt, andere überspringen nur diesen Agenten.
+func (r *run) prepare(ctx context.Context, rc *race, role protocol.Role, a Agent, msgs prompt, schema string, o out, hedge bool) (*try, error) {
+	// Die Ersatzanfrage belegt keinen Platz im Budget: Je Schritt gibt es
+	// höchstens eine, und einer der beiden Versuche wird abgebrochen.
+	if lim := r.req.Limits.MaxSubtasks; !hedge && !r.budget.take(lim) {
+		return nil, fmt.Errorf("%w: maximal %d teilaufträge", errBudget, lim)
+	}
+	give := func() {
+		if !hedge {
+			r.budget.give()
+		}
+	}
+	tools, choice := toolsFor(a, r.req)
+	t := Task{TaskID: r.taskID, SubtaskID: newID(), Role: role, Skill: r.req.Skill, Limits: r.req.Limits, JSONSchema: schema,
+		Tools: tools, ToolChoice: choice, Audio: r.req.Audio, ImageGen: r.req.ImageGen, Embed: r.req.Embed, Rerank: r.req.Rerank, OCR: r.req.OCR, Speech: r.req.Speech, Job: r.req.Job}
+	// reduced: für fremde Agenten erst Minimierung und Pseudonymisierung
+	// (vor der Überschrift des Schritts, denn beides sind eigene Schritte).
+	// Sie bekommen den Teilauftrag aus dem gekürzten Gespräch.
+	conv := r.req.Messages
+	var pz *pseudo.Mapping
+	if r.needsPseudo(a) {
+		m, min, err := r.pseudonymizer(ctx)
+		if err != nil {
+			give() // keine Arbeit angefallen
+			return nil, err
+		}
+		pz, conv = m, min
+	}
+	t.Messages = msgs(conv)
+	if r.thinkingOff(role) {
+		t.Limits.Thinking = protocol.ThinkingOff
+	}
+	if m := o.maxTokens; m > 0 && (t.Limits.MaxTokens == 0 || t.Limits.MaxTokens > m) {
+		t.Limits.MaxTokens = m
+	}
+	var view *pseudo.View
+	if pz != nil {
+		var err error
+		if view, err = pseudoTask(pz, &t); err != nil {
+			// nicht sicher zu ersetzen: nicht an diesen Fremden
+			give()
+			r.limit("teilauftrag nicht pseudonymisierbar, nicht an fremde knoten: " + err.Error())
+			return nil, fmt.Errorf("%w: %v", ErrNotPseudonymized, err)
+		}
+	}
+	tr := &try{a: a, view: view, hedge: hedge, rc: rc, give: give}
+	if r.streaming() {
+		if o.label != "" {
+			head := r.tr(o.label) + " · " + agentName(a)
+			if t.Limits.Thinking == protocol.ThinkingOff {
+				head += " · " + r.tr("ohne Nachdenken")
+			}
+			if hedge {
+				head += " · " + r.tr("Ersatzanfrage")
+			}
+			r.note("**" + head + "**\n\n")
+		}
+		switch o.to {
+		case toReasoning:
+			t.OnDelta = func(c, _ string) { r.emit(EventReasoning, c) }
+		case toContent:
+			thinking := false // Nachdenken des Modells als eigener Absatz
+			t.OnDelta = func(c, rs string) {
+				if rs != "" && !thinking {
+					thinking = true
+					r.note(rs)
+					rs = ""
+				}
+				r.emit(EventReasoning, rs)
+				if c != "" {
+					tr.streamed.Store(true)
+					r.emit(EventContent, c)
+				}
+			}
+		}
+	}
+	if view != nil {
+		pseudoStream(view, &t)
+	}
+	// Erstes Token: Lebenszeichen für die Ersatzanfrage; Text eines
+	// Versuchs, der nicht gewonnen hat, geht nicht an die Anwendung.
+	if deliver := t.OnDelta; deliver != nil || r.hedgeable() {
+		t.OnDelta = func(c, rs string) {
+			if c == "" && rs == "" || !tr.claim() {
+				return
+			}
+			if deliver != nil {
+				deliver(c, rs)
+			}
+		}
+	}
+	tr.t = t
+	return tr, nil
+}
+
+// settle prüft das Ergebnis eines beendeten Versuchs; nil: verwendbar.
+func (r *run) settle(f *try, o out) (protocol.Result, error) {
+	res, err := f.res, f.err
+	if err == nil && f.view != nil {
+		revertResult(f.view, &res)
+	}
+	if err == nil && res.Result.Status == protocol.StatusFailed {
+		err = fmt.Errorf("agent meldet fehler: %s", res.Result.Summary)
+	}
+	// Eine leere Seite hat keinen Text; bei OCR ist das kein Fehlschlag.
+	if err == nil && r.req.OCR == nil && r.req.Speech == nil && strings.TrimSpace(res.Result.Content) == "" && len(res.Result.ToolCalls) == 0 && len(res.Result.Images) == 0 && len(res.Result.Vectors) == 0 && len(res.Result.Scores) == 0 {
+		err = errors.New("leere antwort")
+	}
+	if err == nil && r.req.Speech != nil {
+		err = checkSpeech(r.req.Speech, res.Result.Audio)
+	}
+	if err == nil {
+		err = checkToolCalls(f.a, r.req, res.Result.ToolCalls)
+	}
+	if err == nil && r.req.ImageGen != nil && len(res.Result.Images) == 0 {
+		err = errors.New("kein bild erzeugt")
+	}
+	if err == nil && !f.a.Local && r.req.Audio == nil && looksLikeInjection(res.Result.Content) {
+		err = errors.New("ergebnis enthält anweisungsmuster, verworfen")
+	}
+	if err != nil && f.streamed.Load() {
+		r.emit(EventRestart, "")
+	}
+	if err != nil && o.label != "" {
+		r.note(r.tr("*nicht verwendet: %s*", shortErr(err)))
+	}
+	return res, err
 }
 
 func (r *run) addStep(s Step) {
@@ -1156,7 +1240,7 @@ func (r *run) markVerdict(a Agent, verdict string) {
 	defer r.mu.Unlock()
 	for i := len(r.ans.Steps) - 1; i >= 0; i-- {
 		s := &r.ans.Steps[i]
-		if s.Role == protocol.RoleVerifier && s.AgentID == a.ID && s.PeerID == a.PeerID && s.Status != protocol.StatusFailed {
+		if s.Role == protocol.RoleVerifier && s.AgentID == a.ID && s.PeerID == a.PeerID && s.Status != protocol.StatusFailed && s.Status != StepCancelled {
 			s.Verdict = verdict
 			return
 		}

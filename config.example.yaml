@@ -136,6 +136,8 @@ tasks:
   deadline_s: 300
   decompose_deadline_s: 900         # Frist für decompose (Planer, Teilaufgaben in Wellen, Synthese)
   job_deadline_s: 3600              # Frist asynchroner Aufträge (POST /v1/jobs)
+  first_token_timeout_s: 60         # bleibt ein Anbieter so lange stumm, geht der Schritt zusätzlich an den
+                                    # nächsten Kandidaten; 0 = aus (spec/cooperation.md § 4.4)
   max_subtasks: 8
   # Bei privacy_class reduced für fremde Knoten immer ersetzt, zusätzlich zur
   # Erkennung durch das eigene Modell (spec/privacy-classes.md, Regel 9).

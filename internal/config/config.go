@@ -531,6 +531,11 @@ type Tasks struct {
 	// OpenAI-Stimmen alloy, nova), Stimmen der Sprachmodelle zu
 	// (spec/speech.md § 2).
 	SpeechVoices map[string]string `yaml:"speech_voices,omitempty"`
+	// FirstTokenTimeoutS: Sekunden bis zum ersten Token eines Schritts, nach
+	// denen eine Ersatzanfrage an den nächsten Kandidaten geht, solange für
+	// den Agenten keine Messwerte vorliegen; 0: keine Ersatzanfragen
+	// (spec/cooperation.md § 4.4).
+	FirstTokenTimeoutS int `yaml:"first_token_timeout_s"`
 }
 
 // Default liefert die Werte aus dem Gesamtkonzept; fremde Aufträge sind aus (Opt-in).
@@ -592,6 +597,7 @@ func Default() Config {
 			DecomposeDeadlineS: 900,
 			JobDeadlineS:       3600,
 			MaxSubtasks:        8,
+			FirstTokenTimeoutS: 60,
 		},
 		Cooperation: Cooperation{Selection: "rules", Exploration: 0.05, CanaryRate: 0.05, CanaryNewcomerRate: 0.2, CanaryTimeoutS: 180},
 		Credit:      Credit{Enforce: true, HalfLifeD: 90, NewcomerUnits: 20, Growth: 2, MaxUnits: 2000, UnchokeShare: 0.1},
@@ -704,8 +710,8 @@ func (c Config) Validate() error {
 	if err := c.validateNetworks(); err != nil {
 		return err
 	}
-	if c.Tasks.DeadlineS < 0 || c.Tasks.DecomposeDeadlineS < 0 || c.Tasks.JobDeadlineS < 0 {
-		return fmt.Errorf("tasks: fristen (deadline_s, decompose_deadline_s, job_deadline_s) dürfen nicht negativ sein")
+	if c.Tasks.DeadlineS < 0 || c.Tasks.DecomposeDeadlineS < 0 || c.Tasks.JobDeadlineS < 0 || c.Tasks.FirstTokenTimeoutS < 0 {
+		return fmt.Errorf("tasks: fristen (deadline_s, decompose_deadline_s, job_deadline_s, first_token_timeout_s) dürfen nicht negativ sein")
 	}
 	if c.Resources.Hardware.MaxParallelJobs < 0 {
 		return fmt.Errorf("max_parallel_jobs < 0")

@@ -196,7 +196,8 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 	n.Orch = &orchestrator.Orchestrator{Dir: n, Exec: n, Parallel: 3,
 		Default: orchestrator.Pattern(cfg.Tasks.Pattern), Rate: n.rate, Check: n.checkCode,
 		RouterAgent: cfg.Cooperation.RouterAgent, Discover: n.discover, ImageOCR: cfg.Tasks.ImageOCR,
-		SpeechVoices: cfg.Tasks.SpeechVoices}
+		SpeechVoices: cfg.Tasks.SpeechVoices,
+		FirstToken:   time.Duration(cfg.Tasks.FirstTokenTimeoutS) * time.Second}
 	n.embeds = openEmbedRefs(cfg.Node.DataDir)
 	n.Orch.EmbedRef = n.embeds.accept
 	n.reranks = openRerankRefs(cfg.Node.DataDir)

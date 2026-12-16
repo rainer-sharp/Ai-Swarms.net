@@ -205,7 +205,7 @@ The model was asked 139 times, always with a usable answer, in a median of 0.16 
 |---|---|---|---|
 | Quality (outer) | filtered success rate per category | `q*`, e.g. 0.9 | effort budget: number of models, review rounds |
 | Cascade | error rate of the cheap stage | e.g. ≤ 5 % | confidence threshold `θ` for escalation |
-| Latency | p90 response time per category | e.g. 20 s | thinking of verifier, synthesiser and planner, maximum effort (§ 4.3); later parallelism, fallback timeout |
+| Latency | p90 response time per category | e.g. 20 s | thinking of verifier, synthesiser and planner, maximum effort (§ 4.3); hedged request after a time limit for the first token (§ 4.4); later parallelism |
 | Own load | swarm load on your own hardware | strictest limit of the resource policy | accepted jobs, slots (as in the REM so far) |
 
 ### 4.2 Control law and rules
@@ -283,7 +283,7 @@ Rules:
 7. **Switching on:** only with `cooperation.selection: bandit` and a `latency_p90_s` for the category; `quality` may then be left out (default).
 8. **Visible:** state in `GET /api/profile` (`controls.<category>.latency` with `level`, `p90`, `window`, `levels`); the answer names the level in `speed_level`, steps without thinking carry `thinking: "off"` in `steps[]`, and the thinking section says so.
 
-**Later:** hedging, i.e. a second copy of a slow step on another free agent after a delay set by the loop, for networks with queues (extra load at most 10 %, only free agents); the number of models in `parallel`; time to the first visible text for streamed answers.
+**Later:** hedging of slow steps after a delay set by the loop, for networks with queues (extra load at most 10 %, only free agents); for providers that stay silent there is the hedged request (§ 4.4); the number of models in `parallel`; time to the first visible text for streamed answers.
 
 **Acceptance: met on 15 Dec 2026**, except for the number of changes of level at the start of the general measurement window. Setup as in the measurement above, with `cooperation.selection: bandit` and the targets general 20 s and code 60 s; 400 tasks one after another, without feedback (the bandit therefore chose patterns freely within the limits).
 
@@ -311,6 +311,30 @@ Rules:
 1. Instead of switching off thinking: cast the fastest suitable verifier of another family? `llama3.1:8b` took 1.2 s as verifier; whether its verdicts are as good, the verifier rating (§ 2.2) shows.
 2. For streamed answers the user sees the thinking section at once; is the time to the first visible text the better actual value there?
 3. Default targets per category, or no default and the loop only on request?
+
+### 4.4 Hedged request
+
+Status: **implemented** on 16 Dec 2026 (unit and network tests; acceptance on hardware pending); discussion: [issue #13](https://github.com/rainer-sharp/Ai-Swarms.net/issues/13).
+
+A provider that has accepted a subtask but stays silent, because it has to load its model first or because the laptop it runs on went to sleep, would otherwise hold up the step until the deadline of the task (`tasks.deadline_s`), and with it every later step of the pattern. Failover (protocol § 5) only covers providers that refuse, cannot be reached, lose the connection or report an error.
+
+Rules:
+
+1. **Sign of life:** for chat steps the coordinator always asks the provider for progress (`stream`, [protocol](protocol-v0.1.md) § 4.2), also when the application does not stream. The first text of the answer or of the model's thinking counts as the first token, so that a reasoning model is not taken for a silent one. A provider that sends no progress (older version, backend without streaming) gives its first sign of life with the result.
+2. **Time limit:** as long as fewer than 5 measurements exist for the agent, `tasks.first_token_timeout_s` (default 60 s; 0 switches hedged requests off). After that, 3 × the p90 of its last 20 times to the first token, at least 15 s; the measurements stay in memory only. Always at most half the time left until the deadline; below 0.1 s there is no hedged request.
+3. **Hedged request:** if no first token has arrived by then, the coordinator sends the same subtask to the next candidate in its list. The first attempt with text wins, the other is cancelled with `TASK_CANCEL`. If the winner fails afterwards, the coordinator continues with the remaining candidates as before. At most one hedged request per step.
+4. **Same rules:** the hedged request only goes to candidates that may take the step anyway (privacy class, trust, minimisation and pseudonymisation with `reduced`). The application only sees the text of the winner.
+5. **Costs:** the hedged request takes no extra place in `max_subtasks`. The cancelled attempt gets no receipt and no credit; it appears in `steps[]` with `status: "cancelled"` and counts in the competence profile neither as success nor as failure.
+6. **Not for** steps with tools (a pure tool call sends no text before the result and would look silent), transcription, image generation, embeddings, reranking, OCR and speech output (their parts have spare copies of their own).
+7. **Visible:** the log names `kein erstes token, ersatzanfrage` and `ersatzanfrage: anderer versuch schneller, abgebrochen`; in a streamed answer the heading of the step names the hedged request.
+
+**Acceptance criteria:**
+
+- Unit tests (`internal/orchestrator/hedge_test.go`): the hedged request starts after the time limit, the faster attempt wins, the other is cancelled, the budget is not charged; none when the first answer is fast, with `first_token_timeout_s: 0` or with tools; a provider without progress counts with its result; streamed, the application only sees the winner; if the winner fails, the next candidate follows. Time limit from measurements and deadline.
+- Network test (`internal/node/hedge_test.go`): three nodes, one provider accepts and stays silent; the answer comes from the other after the time limit, only it gets a receipt.
+- **Hardware (pending):** two providers with the same model, one Ollama with the model unloaded; a step that lands on the cold provider finishes within time limit plus warm answer time instead of load time.
+
+**Open questions:** should a provider report a cheap status "loading", so that the coordinator can tell a cold start from a stalled node? Should providers announce which models are loaded, so that the router prefers warm ones from the start? Should the measurements go into the competence profile, so that they survive a restart?
 
 ## 5. Pattern: cascade
 

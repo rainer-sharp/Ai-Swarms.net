@@ -4,6 +4,7 @@
 package node
 
 import (
+	"slices"
 	"time"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/credit"
@@ -25,6 +26,14 @@ func (n *Node) recordProfile(ans *orchestrator.Answer, took time.Duration, laten
 	for _, a := range n.Agents() {
 		strength[profile.AgentKey(a.PeerID, a.ID)] = a.Strength
 	}
+	// Abgebrochene Versuche (Ersatzanfrage) zählen weder als Erfolg noch als
+	// Fehlschlag. Danach entsprechen sich ans.Steps und steps je Index
+	// (rareSteps, profile.Reviewed).
+	if slices.ContainsFunc(ans.Steps, cancelledStep) {
+		c := *ans
+		c.Steps = slices.DeleteFunc(slices.Clone(ans.Steps), cancelledStep)
+		ans = &c
+	}
 	steps := make([]profile.Step, 0, len(ans.Steps))
 	tokens := 0
 	for _, s := range ans.Steps {
@@ -44,6 +53,8 @@ func (n *Node) recordProfile(ans *orchestrator.Answer, took time.Duration, laten
 		n.bonus(sub, credit.BonusRarity)
 	}
 }
+
+func cancelledStep(s orchestrator.Step) bool { return s.Status == orchestrator.StepCancelled }
 
 // rate liefert dem Orchestrator die gemessene Bewertung eines Agenten (Kaskade).
 func (n *Node) rate(a orchestrator.Agent, skill string) (float64, bool) {

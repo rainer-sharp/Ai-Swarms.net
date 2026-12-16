@@ -494,7 +494,7 @@ func gradeSteps(ctx context.Context, t Task, steps []orchestrator.Step) []*bool 
 	graded := false
 	for _, s := range steps {
 		var v *bool
-		if s.Role != protocol.RoleVerifier && s.Status != protocol.StatusFailed && strings.TrimSpace(s.Output) != "" {
+		if s.Role != protocol.RoleVerifier && s.Status != protocol.StatusFailed && s.Status != orchestrator.StepCancelled && strings.TrimSpace(s.Output) != "" {
 			var discard Result
 			ok := solved(ctx, t, s.Output, &discard, nil)
 			v, graded = &ok, true

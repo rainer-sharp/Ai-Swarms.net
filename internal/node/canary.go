@@ -135,7 +135,7 @@ func (n *Node) canaryAfter(ans *orchestrator.Answer) {
 	agents := n.Agents()
 	for _, s := range ans.Steps {
 		verifier := s.Role == protocol.RoleVerifier
-		if s.Status == protocol.StatusFailed || !verifier && s.Role != protocol.RoleSpecialist {
+		if s.Status == protocol.StatusFailed || s.Status == orchestrator.StepCancelled || !verifier && s.Role != protocol.RoleSpecialist {
 			continue
 		}
 		i := slices.IndexFunc(agents, func(a orchestrator.Agent) bool { return a.ID == s.AgentID && a.PeerID == s.PeerID })

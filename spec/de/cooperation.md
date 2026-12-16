@@ -205,7 +205,7 @@ Das Modell wurde 139-mal gefragt, immer mit brauchbarer Antwort, im Median in 0,
 |---|---|---|---|
 | Qualität (außen) | gefilterte Erfolgsquote je Kategorie | `q*`, z. B. 0,9 | Aufwandsbudget: Zahl der Modelle, Prüfrunden |
 | Kaskade | Fehlerquote der günstigen Stufe | z. B. ≤ 5 % | Konfidenzschwelle `θ` für die Eskalation |
-| Latenz | p90-Antwortzeit je Kategorie | z. B. 20 s | Nachdenken von Prüfer, Synthese und Planer, Höchstaufwand (§ 4.3); später Parallelität, Fallback-Timeout |
+| Latenz | p90-Antwortzeit je Kategorie | z. B. 20 s | Nachdenken von Prüfer, Synthese und Planer, Höchstaufwand (§ 4.3); Ersatzanfrage nach einem Zeitlimit für das erste Token (§ 4.4); später Parallelität |
 | Eigene Last | Schwarmlast auf der eigenen Hardware | strengste Grenze der Ressourcen-Policy | angenommene Jobs, Slots (wie bisher im REM) |
 
 ### 4.2 Regelgesetz und Regeln
@@ -283,7 +283,7 @@ Regeln:
 7. **Einschalten:** nur mit `cooperation.selection: bandit` und einem `latency_p90_s` für die Kategorie; `quality` darf dann fehlen (Vorgabe).
 8. **Sichtbar:** Zustand in `GET /api/profile` (`controls.<kategorie>.latency` mit `level`, `p90`, `window`, `levels`); die Antwort nennt die Stufe in `speed_level`, Schritte ohne Nachdenken tragen `thinking: "off"` in `steps[]`, und der Denkbereich sagt es.
 
-**Später:** Hedging, also eine zweite Kopie eines langsamen Schritts bei einem anderen freien Agenten nach einer Verzögerung, die der Regelkreis einstellt, für Netze mit Warteschlangen (Mehrlast höchstens 10 %, nur freie Agenten); die Zahl der Modelle bei `parallel`; die Zeit bis zum ersten sichtbaren Text bei gestreamten Antworten.
+**Später:** Hedging langsamer Schritte nach einer Verzögerung, die der Regelkreis einstellt, für Netze mit Warteschlangen (Mehrlast höchstens 10 %, nur freie Agenten); für Anbieter, die stumm bleiben, gibt es die Ersatzanfrage (§ 4.4); die Zahl der Modelle bei `parallel`; die Zeit bis zum ersten sichtbaren Text bei gestreamten Antworten.
 
 **Abnahme: erfüllt am 15.12.2026**, bis auf die Zahl der Stufenwechsel am Anfang des Messfensters bei allgemeinen Aufgaben. Aufbau wie bei der Messung oben, mit `cooperation.selection: bandit` und den Sollwerten allgemein 20 s und Code 60 s; 400 Aufträge nacheinander, ohne Rückmeldungen (der Bandit wählte die Muster deshalb frei innerhalb der Grenzen).
 
@@ -311,6 +311,30 @@ Regeln:
 1. Statt das Nachdenken abzuschalten: den schnellsten geeigneten Prüfer einer anderen Familie besetzen? `llama3.1:8b` brauchte als Prüfer 1,2 s; ob seine Urteile so gut sind, zeigt die Prüferbewertung (§ 2.2).
 2. Bei gestreamten Antworten sieht der Nutzer den Denkbereich sofort; ist dort die Zeit bis zum ersten sichtbaren Text die bessere Ist-Größe?
 3. Vorgabe-Sollwerte je Kategorie, oder keine Vorgabe und der Regelkreis nur auf Wunsch?
+
+### 4.4 Ersatzanfrage
+
+Stand: **umgesetzt** am 16.12.2026 (Unit- und Netztests; Abnahme auf Hardware steht aus); Diskussion: [Issue #13](https://github.com/rainer-sharp/Ai-Swarms.net/issues/13).
+
+Ein Anbieter, der einen Teilauftrag angenommen hat, aber stumm bleibt, weil er sein Modell erst laden muss oder weil der Laptop, auf dem er läuft, eingeschlafen ist, hielte sonst den Schritt bis zur Frist des Auftrags auf (`tasks.deadline_s`) und mit ihm alle späteren Schritte des Musters. Das Ausweichen (Protokoll § 5) greift nur bei Anbietern, die ablehnen, nicht erreichbar sind, die Verbindung verlieren oder einen Fehler melden.
+
+Regeln:
+
+1. **Lebenszeichen:** Bei Chat-Schritten fordert der Koordinator beim Anbieter immer Zwischenstände an (`stream`, [Protokoll](protocol-v0.1.md) § 4.2), auch wenn die Anwendung nicht streamt. Der erste Text der Antwort oder des Nachdenkens des Modells gilt als erstes Token, damit ein Reasoning-Modell nicht für stumm gehalten wird. Ein Anbieter ohne Zwischenstände (ältere Version, Backend ohne Streaming) gibt sein erstes Lebenszeichen mit dem Ergebnis.
+2. **Zeitlimit:** Solange für den Agenten weniger als 5 Messungen vorliegen, `tasks.first_token_timeout_s` (Vorgabe 60 s; 0 schaltet Ersatzanfragen ab). Danach das Dreifache des p90 seiner letzten 20 Zeiten bis zum ersten Token, mindestens 15 s; die Messungen liegen nur im Speicher. Immer höchstens die halbe Restzeit bis zur Frist; unter 0,1 s gibt es keine Ersatzanfrage.
+3. **Ersatzanfrage:** Ist bis dahin kein erstes Token gekommen, schickt der Koordinator denselben Teilauftrag an den nächsten Kandidaten seiner Liste. Der erste Versuch mit Text gewinnt, der andere wird mit `TASK_CANCEL` abgebrochen. Scheitert der Gewinner danach, geht es wie bisher mit den übrigen Kandidaten weiter. Höchstens eine Ersatzanfrage je Schritt.
+4. **Gleiche Regeln:** Die Ersatzanfrage geht nur an Kandidaten, die den Schritt ohnehin nehmen dürften (Freigabeklasse, Vertrauen, Minimierung und Pseudonymisierung bei `reduced`). Die Anwendung sieht nur den Text des Gewinners.
+5. **Kosten:** Die Ersatzanfrage belegt keinen zusätzlichen Platz in `max_subtasks`. Der abgebrochene Versuch bekommt keine Quittung und keinen Kredit; er steht in `steps[]` mit `status: "cancelled"` und zählt im Kompetenzprofil weder als Erfolg noch als Fehlschlag.
+6. **Nicht bei** Schritten mit Werkzeugen (ein reiner Werkzeug-Aufruf schickt vor dem Ergebnis keinen Text und sähe stumm aus), Transkription, Bilderzeugung, Embeddings, Reranking, OCR und Sprachausgabe (deren Teile haben eigene Ersatzkopien).
+7. **Sichtbar:** Das Log nennt `kein erstes token, ersatzanfrage` und `ersatzanfrage: anderer versuch schneller, abgebrochen`; in einer gestreamten Antwort nennt die Überschrift des Schritts die Ersatzanfrage.
+
+**Abnahmekriterien:**
+
+- Unit-Tests (`internal/orchestrator/hedge_test.go`): Die Ersatzanfrage startet nach dem Zeitlimit, der schnellere Versuch gewinnt, der andere wird abgebrochen, das Budget wird nicht belastet; keine, wenn die erste Antwort schnell kommt, mit `first_token_timeout_s: 0` oder mit Werkzeugen; ein Anbieter ohne Zwischenstände zählt mit seinem Ergebnis; gestreamt sieht die Anwendung nur den Gewinner; scheitert der Gewinner, folgt der nächste Kandidat. Zeitlimit aus Messungen und Frist.
+- Netztest (`internal/node/hedge_test.go`): drei Knoten, ein Anbieter nimmt an und bleibt stumm; die Antwort kommt nach dem Zeitlimit vom anderen, nur er bekommt eine Quittung.
+- **Hardware (steht aus):** zwei Anbieter mit demselben Modell, einer davon Ollama mit entladenem Modell; ein Schritt, der beim kalten Anbieter landet, ist nach Zeitlimit plus warmer Antwortzeit fertig statt nach der Ladezeit.
+
+**Offene Fragen:** Soll ein Anbieter einen günstigen Status „lädt“ melden, damit der Koordinator einen Kaltstart von einem hängenden Knoten unterscheiden kann? Sollen Anbieter melden, welche Modelle geladen sind, damit der Router von Anfang an warme bevorzugt? Sollen die Messungen ins Kompetenzprofil, damit sie einen Neustart überdauern?
 
 ## 5. Muster: Kaskade
 
