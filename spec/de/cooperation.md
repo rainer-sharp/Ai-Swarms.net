@@ -314,14 +314,14 @@ Regeln:
 
 ### 4.4 Ersatzanfrage
 
-Stand: **umgesetzt** am 16.12.2026 (Unit- und Netztests; Abnahme auf Hardware steht aus); Diskussion: [Issue #13](https://github.com/rainer-sharp/Ai-Swarms.net/issues/13).
+Stand: **umgesetzt** am 16.12.2026, Abnahme unten; Diskussion: [Issue #13](https://github.com/rainer-sharp/Ai-Swarms.net/issues/13).
 
 Ein Anbieter, der einen Teilauftrag angenommen hat, aber stumm bleibt, weil er sein Modell erst laden muss oder weil der Laptop, auf dem er läuft, eingeschlafen ist, hielte sonst den Schritt bis zur Frist des Auftrags auf (`tasks.deadline_s`) und mit ihm alle späteren Schritte des Musters. Das Ausweichen (Protokoll § 5) greift nur bei Anbietern, die ablehnen, nicht erreichbar sind, die Verbindung verlieren oder einen Fehler melden.
 
 Regeln:
 
 1. **Lebenszeichen:** Bei Chat-Schritten fordert der Koordinator beim Anbieter immer Zwischenstände an (`stream`, [Protokoll](protocol-v0.1.md) § 4.2), auch wenn die Anwendung nicht streamt. Der erste Text der Antwort oder des Nachdenkens des Modells gilt als erstes Token, damit ein Reasoning-Modell nicht für stumm gehalten wird. Ein Anbieter ohne Zwischenstände (ältere Version, Backend ohne Streaming) gibt sein erstes Lebenszeichen mit dem Ergebnis.
-2. **Zeitlimit:** Solange für den Agenten weniger als 5 Messungen vorliegen, `tasks.first_token_timeout_s` (Vorgabe 60 s; 0 schaltet Ersatzanfragen ab). Danach das Dreifache des p90 seiner letzten 20 Zeiten bis zum ersten Token, mindestens 15 s; die Messungen liegen nur im Speicher. Immer höchstens die halbe Restzeit bis zur Frist; unter 0,1 s gibt es keine Ersatzanfrage.
+2. **Zeitlimit:** Solange für den Agenten weniger als 5 Messungen vorliegen, `tasks.first_token_timeout_s` (Vorgabe 20 s; 0 schaltet Ersatzanfragen ab). Danach das Dreifache des p90 seiner letzten 20 Zeiten bis zum ersten Token, mindestens 15 s; die Messungen liegen nur im Speicher. Immer höchstens die halbe Restzeit bis zur Frist; unter 0,1 s gibt es keine Ersatzanfrage.
 3. **Ersatzanfrage:** Ist bis dahin kein erstes Token gekommen, schickt der Koordinator denselben Teilauftrag an den nächsten Kandidaten seiner Liste. Der erste Versuch mit Text gewinnt, der andere wird mit `TASK_CANCEL` abgebrochen. Scheitert der Gewinner danach, geht es wie bisher mit den übrigen Kandidaten weiter. Höchstens eine Ersatzanfrage je Schritt.
 4. **Gleiche Regeln:** Die Ersatzanfrage geht nur an Kandidaten, die den Schritt ohnehin nehmen dürften (Freigabeklasse, Vertrauen, Minimierung und Pseudonymisierung bei `reduced`). Die Anwendung sieht nur den Text des Gewinners.
 5. **Kosten:** Die Ersatzanfrage belegt keinen zusätzlichen Platz in `max_subtasks`. Der abgebrochene Versuch bekommt keine Quittung und keinen Kredit; er steht in `steps[]` mit `status: "cancelled"` und zählt im Kompetenzprofil weder als Erfolg noch als Fehlschlag.
@@ -332,7 +332,23 @@ Regeln:
 
 - Unit-Tests (`internal/orchestrator/hedge_test.go`): Die Ersatzanfrage startet nach dem Zeitlimit, der schnellere Versuch gewinnt, der andere wird abgebrochen, das Budget wird nicht belastet; keine, wenn die erste Antwort schnell kommt, mit `first_token_timeout_s: 0` oder mit Werkzeugen; ein Anbieter ohne Zwischenstände zählt mit seinem Ergebnis; gestreamt sieht die Anwendung nur den Gewinner; scheitert der Gewinner, folgt der nächste Kandidat. Zeitlimit aus Messungen und Frist.
 - Netztest (`internal/node/hedge_test.go`): drei Knoten, ein Anbieter nimmt an und bleibt stumm; die Antwort kommt nach dem Zeitlimit vom anderen, nur er bekommt eine Quittung.
-- **Hardware (steht aus):** zwei Anbieter mit demselben Modell, einer davon Ollama mit entladenem Modell; ein Schritt, der beim kalten Anbieter landet, ist nach Zeitlimit plus warmer Antwortzeit fertig statt nach der Ladezeit.
+- **Hardware:** zwei Anbieter, einer davon mit entladenem Modell; ein Schritt, der beim kalten Anbieter landet, ist nach Zeitlimit plus warmer Antwortzeit fertig statt nach der Ladezeit.
+
+**Abnahme: erfüllt am 16.12.2026.** Drei Testknoten auf einem Rechner, der Koordinator ohne eigene Modelle; Anbieter 1 mit `llama3.1:8b`, Anbieter 2 mit `gemma3:4b`, beide in Ollama auf einem GPU-Server; Muster `single` mit beiden Agenten zugelassen, Anbieter 1 als erster Kandidat. Vor jedem Lauf wurde `llama3.1:8b` entladen (`keep_alive: 0`); `gemma3:4b` blieb geladen.
+
+| Fall | Ohne Ersatzanfrage | Mit Ersatzanfrage |
+|---|---|---|
+| Modell entladen, Zeitlimit 1 s | 3,1–3,2 s (2 Läufe; das Laden dauerte etwa 3 s) | **1,1–1,2 s** (4 Läufe) |
+| Modell entladen, Zeitlimit 3 s | wie oben | 3,1–3,2 s (2 von 3 Läufen), 7,1 s im ersten, in dem der warme Anbieter selbst 4,1 s brauchte; kein Gewinn, weil das Laden so lange dauerte wie das Zeitlimit |
+| Anbieter eingefroren (`SIGSTOP`, wie ein eingeschlafener Laptop), Zeitlimit 1 s | **36,1 s**, bis die Verbindung als verloren galt, dann der andere Anbieter | **1,1 s** (2 Läufe) |
+| Beide Modelle geladen | – | keine Ersatzanfrage, 0,1–0,3 s (3 Läufe) |
+| Gestreamte Anfrage | – | die Anwendung bekam nur den Text des Gewinners; der abgebrochene Versuch steht in `steps[]` als `cancelled` |
+
+**Befunde:**
+
+- Ollama lädt das Modell nach dem Abbruch weiter, die nächste Anfrage findet es also geladen vor.
+- Ein eingefrorener Anbieter hielt den Schritt ohne Ersatzanfrage 36 s auf, nicht bis zur Frist: Dann galt die Verbindung als verloren. Mit der ersten Vorgabe von 60 s für `first_token_timeout_s` hätte diesen Fall nicht die Ersatzanfrage, sondern der Verbindungsverlust gefangen; die Vorgabe ist deshalb 20 s. Ein warmes Modell schickte sein erstes Token meist in weniger als 2 s.
+- `gemma3:4b` brauchte beim ersten Laden von der Platte 11,8 s, `llama3.1:8b` kam in etwa 3 s aus dem Seitencache. Wie lange ein Kaltstart dauert, hängt also davon ab, ob die Modelldatei noch im Cache liegt.
 
 **Offene Fragen:** Soll ein Anbieter einen günstigen Status „lädt“ melden, damit der Koordinator einen Kaltstart von einem hängenden Knoten unterscheiden kann? Sollen Anbieter melden, welche Modelle geladen sind, damit der Router von Anfang an warme bevorzugt? Sollen die Messungen ins Kompetenzprofil, damit sie einen Neustart überdauern?
 

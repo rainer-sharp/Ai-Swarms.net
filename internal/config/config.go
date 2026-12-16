@@ -597,7 +597,7 @@ func Default() Config {
 			DecomposeDeadlineS: 900,
 			JobDeadlineS:       3600,
 			MaxSubtasks:        8,
-			FirstTokenTimeoutS: 60,
+			FirstTokenTimeoutS: 20,
 		},
 		Cooperation: Cooperation{Selection: "rules", Exploration: 0.05, CanaryRate: 0.05, CanaryNewcomerRate: 0.2, CanaryTimeoutS: 180},
 		Credit:      Credit{Enforce: true, HalfLifeD: 90, NewcomerUnits: 20, Growth: 2, MaxUnits: 2000, UnchokeShare: 0.1},
