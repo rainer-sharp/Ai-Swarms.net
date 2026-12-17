@@ -13,6 +13,9 @@ node:
   network_key_file: ""             # wird von join eingetragen
   mdns: false
   helper: true
+  # Relay je Verbindung: Standard 8 MiB / 10 min; Aufnahmen und lange Antworten
+  # von unterwegs (z. B. Transkription über das Relay) brauchen mehr.
+  relay_limits: {data_mib: 64, duration_s: 1800}
   dns_seeds: [none]
 
 backends: []

@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Changed
+
+- **VPS helper of the private network:** the template `deploy/vps/private.yaml` raises the relay limits to 64 MiB and 30 minutes per connection (`node.relay_limits`, previously 8 MiB / 10 minutes), so that recordings for transcription and long answers also get through from on the road. Existing installations: add the line to `data-private/config.yaml` and restart the container.
+
 ## [0.23.0] – 2026-12-16
 
 The node now learns by default which models and patterns work: the competence profile casts creators and verifiers from the start, and once enough feedback has come in for a kind of task, the node also chooses the pattern there, for example the cheaper cascade where it is good enough. Feedback now also comes without extra work, from "Regenerate" and, if you like, from the thumbs in Open WebUI. The protocol stays at version 0.1; nodes with 0.23.0 and 0.13.x to 0.22.0 work together, and existing configurations keep working.

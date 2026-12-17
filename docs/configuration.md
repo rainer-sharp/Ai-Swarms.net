@@ -63,7 +63,7 @@ Accounts per peer from the signed receipts ([credit](../spec/credit.md)), shown 
 | `allowed_tools` | PSK all, otherwise none | Tools that models of this network may see |
 | `pex` | `true` | Peer exchange with connected nodes |
 | `relay_service` | `auto` | Relay connections of others: `auto` in the open network when publicly reachable, `true` always (helper), `false` never |
-| `relay_limits` | – | Relay limits: `reservations`, `circuits_per_peer`, `data_mib`, `duration_s` |
+| `relay_limits` | – | Relay limits: `reservations`, `circuits_per_peer`, `data_mib`, `duration_s`; per relayed connection 8 MiB and 10 minutes by default. Helpers of a private network that carry recordings or long answers for members on the road need more, e.g. `{data_mib: 64, duration_s: 1800}` (`deploy/vps/private.yaml`) |
 | `helper` | `false` | Only carry the network (relay, DHT server), no models, no tasks |
 | `dht_server` | `auto` | `auto`: open network when publicly reachable, private with its own listen address or as a relay; `true`/`false` to force |
 | `dns_seeds` | open: `seed.ai-swarms.net` | Domains with `_dnsaddr` records for entry; `[none]` disables. Also applies to the networks under `networks` unless they specify their own; membership networks use none |

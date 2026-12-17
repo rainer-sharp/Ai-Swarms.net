@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- **VPS-Helfer des privaten Netzes:** Die Vorlage `deploy/vps/private.yaml` hebt die Relay-Grenzen auf 64 MiB und 30 Minuten je Verbindung an (`node.relay_limits`, bisher 8 MiB / 10 Minuten), damit Aufnahmen zur Transkription und lange Antworten auch von unterwegs durchkommen. Bestehende Installationen: die Zeile in `data-private/config.yaml` ergänzen und den Container neu starten.
+
 ## [0.23.0] – 2026-12-16
 
 Der Knoten lernt jetzt standardmäßig, welche Modelle und Muster sich bewähren: Das Kompetenzprofil besetzt Ersteller und Prüfer von Anfang an, und sobald für eine Aufgabenart genug Rückmeldungen vorliegen, wählt der Knoten dort auch das Muster, etwa die günstigere Kaskade, wo sie genügt. Rückmeldungen kommen jetzt auch ohne Zusatzaufwand, aus „Neu generieren“ und auf Wunsch aus den Daumen in Open WebUI. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.23.0 und 0.13.x bis 0.22.0 arbeiten zusammen, und bestehende Konfigurationen laufen weiter.
