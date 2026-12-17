@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+## [0.23.1] – 2026-12-17
+
+Der Helfer eines privaten Netzes auf einem VPS trägt jetzt Aufnahmen und lange Antworten für Mitglieder unterwegs: In einem Test nutzte eine Anwendung in einem Docker-Container einen Notebook-Knoten für Transkription und Bewertung statt fester Server, und längere Aufnahmen könnten die bisherige Relay-Grenze von 8 MiB je Verbindung überschreiten. Das Programm selbst ist unverändert; neu sind nur die Vorlage für den VPS-Helfer und die Dokumentation. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.23.1 und 0.13.x bis 0.23.0 arbeiten zusammen.
+
 ### Geändert
 
 - **VPS-Helfer des privaten Netzes:** Die Vorlage `deploy/vps/private.yaml` hebt die Relay-Grenzen auf 64 MiB und 30 Minuten je Verbindung an (`node.relay_limits`, bisher 8 MiB / 10 Minuten), damit Aufnahmen zur Transkription und lange Antworten auch von unterwegs durchkommen. Bestehende Installationen: die Zeile in `data-private/config.yaml` ergänzen und den Container neu starten.
@@ -525,6 +529,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.23.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.20.0...v0.21.0

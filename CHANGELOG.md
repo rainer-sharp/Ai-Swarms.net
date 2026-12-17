@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.23.1] – 2026-12-17
+
+The helper of a private network on a VPS now carries recordings and long answers for members on the road: in a test, an application in a Docker container used a notebook node for transcription and evaluation instead of fixed servers, and longer recordings could exceed the previous relay limit of 8 MiB per connection. The program itself is unchanged; only the template for the VPS helper and the documentation are new. The protocol stays at version 0.1; nodes with 0.23.1 and 0.13.x to 0.23.0 work together.
+
 ### Changed
 
 - **VPS helper of the private network:** the template `deploy/vps/private.yaml` raises the relay limits to 64 MiB and 30 minutes per connection (`node.relay_limits`, previously 8 MiB / 10 minutes), so that recordings for transcription and long answers also get through from on the road. Existing installations: add the line to `data-private/config.yaml` and restart the container.
@@ -524,6 +528,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.23.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.20.0...v0.21.0
