@@ -74,6 +74,8 @@ URL everywhere `http://127.0.0.1:7711/v1` or the remote address with the client 
 - **Behind a reverse proxy** (e.g. nginx for HTTPS), Open WebUI needs WebSocket forwarding; without it, the interface loads but no answer arrives (Nginx Proxy Manager: *Websockets Support*).
 - **Voice mode:** the browser only releases the microphone over HTTPS or on `localhost`.
 
+For Open WebUI on the same computer as a node, e.g. a notebook on the road, [`deploy/openwebui/compose.yaml`](../deploy/openwebui/README.md) presets all of this.
+
 ## Remote access from the local network
 
 Devices, containers and agents in the local network can use a node without running a node of their own: the node becomes a **hub**, every client gets its own API key. Only the OpenAI API (`/v1`) is reachable; status, pause, stop, credit and the web UI stay on `127.0.0.1:7711` of the hub. Details and rules: [remote access](../spec/remote-access.md).

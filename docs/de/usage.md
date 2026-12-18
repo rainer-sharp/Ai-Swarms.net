@@ -74,6 +74,8 @@ URL überall `http://127.0.0.1:7711/v1` oder die Fernzugriffsadresse mit dem Cli
 - **Hinter einem Reverse Proxy** (etwa nginx für HTTPS) braucht Open WebUI die Weiterleitung von WebSockets; ohne sie lädt die Oberfläche, aber es kommt keine Antwort an (Nginx Proxy Manager: *Websockets Support*).
 - **Sprachmodus:** Der Browser gibt das Mikrofon nur über HTTPS oder auf `localhost` frei.
 
+Für Open WebUI auf demselben Rechner wie ein Knoten, etwa einem Notebook unterwegs, stellt [`deploy/openwebui/compose.yaml`](../../deploy/openwebui/de/README.md) all das voreingestellt bereit.
+
 ## Fernzugriff aus dem lokalen Netz
 
 Geräte, Container und Agenten im lokalen Netz können einen Knoten nutzen, ohne einen eigenen Knoten zu betreiben: Der Knoten wird zum **Hub**, jeder Client bekommt einen eigenen API-Schlüssel. Erreichbar ist nur die OpenAI-API (`/v1`); Status, Pause, Stopp, Kredit und Weboberfläche bleiben auf `127.0.0.1:7711` des Hubs. Einzelheiten und Regeln: [Fernzugriff](../../spec/de/remote-access.md).

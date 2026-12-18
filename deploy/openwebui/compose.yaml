@@ -1,0 +1,64 @@
+# Open WebUI auf demselben Rechner wie ein AI-Swarms.net-Knoten, z. B. einem
+# Notebook ohne eigene Modelle (deploy/openwebui/README.md). Alle Dienste –
+# Chat, Spracheingabe, Vorlesen, Bilder, OCR, Embeddings – gehen an den Knoten.
+# Aufruf im Browser: http://localhost:3000  (localhost gilt als sicher -> Mikrofon geht)
+#
+# Netzwerk "host": Open WebUI erreicht das Gateway des Knotens direkt auf
+# 127.0.0.1:7711, ohne Fernzugriff und ohne Client-Schlüssel. HOST=127.0.0.1
+# sorgt dafür, dass Open WebUI im fremden WLAN nicht von außen erreichbar ist.
+#
+# Hinweis: Open WebUI übernimmt diese Werte nur beim ersten Start in seine
+# Datenbank; spätere Änderungen hier wirken erst mit ENABLE_PERSISTENT_CONFIG=False
+# oder nach Änderung im Administrationsbereich.
+
+services:
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      HOST: 127.0.0.1
+      PORT: "3000"
+
+      # Chat über den Schwarm
+      ENABLE_OLLAMA_API: "false"
+      OPENAI_API_BASE_URL: http://127.0.0.1:7711/v1
+      OPENAI_API_KEY: swarm               # auf localhost beliebig
+
+      # Spracheingabe (Transkription über den Schwarm)
+      AUDIO_STT_ENGINE: openai
+      AUDIO_STT_OPENAI_API_BASE_URL: http://127.0.0.1:7711/v1
+      AUDIO_STT_OPENAI_API_KEY: swarm
+      AUDIO_STT_MODEL: swarmainet
+
+      # Vorlesen (Sprachausgabe über den Schwarm)
+      AUDIO_TTS_ENGINE: openai
+      AUDIO_TTS_OPENAI_API_BASE_URL: http://127.0.0.1:7711/v1
+      AUDIO_TTS_OPENAI_API_KEY: swarm
+      AUDIO_TTS_MODEL: swarmainet
+      AUDIO_TTS_VOICE: vivian             # eine Stimme Ihres Sprachmodells
+      AUDIO_TTS_SPLIT_ON: punctuation
+
+      # Bilderzeugung
+      ENABLE_IMAGE_GENERATION: "true"
+      IMAGE_GENERATION_ENGINE: openai
+      IMAGES_OPENAI_API_BASE_URL: http://127.0.0.1:7711/v1
+      IMAGES_OPENAI_API_KEY: swarm
+      IMAGE_GENERATION_MODEL: swarmainet
+      IMAGE_SIZE: 512x512
+
+      # Dokumente: Embeddings (Modellname muss genau stimmen) und OCR
+      RAG_EMBEDDING_ENGINE: openai
+      RAG_OPENAI_API_BASE_URL: http://127.0.0.1:7711/v1
+      RAG_OPENAI_API_KEY: swarm
+      RAG_EMBEDDING_MODEL: qwen3-embedding:0.6b-fp16   # Name aus der Weboberfläche des Knotens (Embedding-Modelle)
+      CONTENT_EXTRACTION_ENGINE: mistral_ocr
+      MISTRAL_OCR_API_BASE_URL: http://127.0.0.1:7711/v1
+      MISTRAL_OCR_API_KEY: swarm
+      MISTRAL_OCR_USE_BASE64: "true"
+    volumes:
+      - open-webui-notebook:/app/backend/data
+
+volumes:
+  open-webui-notebook:
