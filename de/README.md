@@ -58,6 +58,8 @@ Noch nicht gezeigt ist, ob ein Team von Chat-Modellen bei Text, Code und Rechnen
 
 ## Was es kann
 
+<p align="center"><img src="../docs/assets/openwebui-image-demo.gif" width="800" alt="Open WebUI mit dem Modell swarmainet: eine Bitte um einen Schmetterling auf einem Gartentisch mit Teegedeck, der Schwarm erzeugt das Bild, danach ein Tagpfauenauge auf dem Unterteller; Wartezeiten beschleunigt"></p>
+
 - **Ein Endpunkt für alle Modelle:** OpenAI-kompatible API auf `http://127.0.0.1:7711/v1` für Open WebUI, IDEs und Coding-Agenten, auch mit Werkzeug-Aufrufen.
 - **Ein Hub für das ganze lokale Netz:** Andere Geräte, Container und Agenten nutzen einen Knoten mit je eigenem Schlüssel, auf Wunsch über TLS, ohne selbst einen Knoten zu betreiben ([Fernzugriff](../docs/de/usage.md#fernzugriff-aus-dem-lokalen-netz)).
 - **Zusammenarbeit nach Muster:** bester Spezialist, mehrere Modelle parallel mit Synthese oder Entwurf mit Prüfung durch eine andere Modellfamilie. Die Antwort zeigt, welches Modell was beigetragen hat.

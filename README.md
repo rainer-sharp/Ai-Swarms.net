@@ -59,6 +59,8 @@ What has not been shown yet: whether a team of chat models gives better answers 
 
 ## What it does
 
+<p align="center"><img src="docs/assets/openwebui-image-demo.gif" width="800" alt="Open WebUI with the model swarmainet: a prompt for a butterfly on a garden table with a tea set, the swarm generates the image, then a peacock butterfly on the saucer; waiting times sped up"></p>
+
 - **One endpoint for all models:** OpenAI-compatible API at `http://127.0.0.1:7711/v1` for Open WebUI, IDEs and coding agents, including tool calls.
 - **One hub for the whole local network:** other devices, containers and agents use a node with a key of their own each, optionally over TLS, without running a node themselves ([remote access](docs/usage.md#remote-access-from-the-local-network)).
 - **Collaboration by pattern:** best specialist, several models in parallel with synthesis, or a draft reviewed by a different model family. The response shows which model contributed what.
