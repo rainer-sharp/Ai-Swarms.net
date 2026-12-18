@@ -58,6 +58,22 @@ Mit `reduced` kommen auch fremde Knoten im offenen Netz in Frage, sie sehen aber
 
 Läuft Open WebUI in Docker oder auf einem anderen Rechner, den [Fernzugriff](#fernzugriff-aus-dem-lokalen-netz) mit einem eigenen Schlüssel nutzen.
 
+**Alle Dienste über einen Knoten.** Außer dem Chat kann Open WebUI Spracheingabe, Vorlesen, Bilderzeugung, OCR und Dokumentensuche an den Knoten schicken; die Anwendung braucht dann nur die Adresse des Knotens und einen Schlüssel. Die Engines stehen im *Administrationsbereich → Einstellungen*, nicht in den persönlichen Einstellungen, die nur Browser und Kokoro.js anbieten (dort *Standard* lassen):
+
+| Open WebUI | Einstellung | Einzelheiten |
+|---|---|---|
+| *Audio → Sprache-zu-Text* | Engine *OpenAI*, Modell `swarmainet` | [Transkription](#transkription) |
+| *Audio → Text-zu-Sprache* | Engine *OpenAI*, Modell `swarmainet`, eine Stimme Ihres Sprachmodells | [Sprachausgabe](#sprachausgabe) |
+| *Bilder* | Engine *OpenAI*, beliebiges Modell | [Bilderzeugung](#bilderzeugung) |
+| *Dokumente → Content Extraction Engine* | *Mistral OCR*, *Base64 verwenden* an | [OCR](#texterkennung-ocr) |
+| *Dokumente → Embedding* | Engine *OpenAI*, als Modell der Name aus der Weboberfläche des Knotens | [Embeddings](#embeddings) |
+
+URL überall `http://127.0.0.1:7711/v1` oder die Fernzugriffsadresse mit dem Client-Schlüssel. Getestet am 18.12.2026 mit Open WebUI 0.14.0 in Docker über den Fernzugriff mit TLS: alle fünf Dienste über einen Knoten, eine Frage zu einer hochgeladenen PDF richtig beantwortet.
+
+- **Embedding-Modell:** Open WebUI schlägt `text-embedding-3-small` vor; der Knoten antwortet mit 404 und den verfügbaren Namen, und das Dokument wird nicht erfasst. Den Namen des eigenen Modells eintragen und Open WebUI den Index neu aufbauen lassen.
+- **Hinter einem Reverse Proxy** (etwa nginx für HTTPS) braucht Open WebUI die Weiterleitung von WebSockets; ohne sie lädt die Oberfläche, aber es kommt keine Antwort an (Nginx Proxy Manager: *Websockets Support*).
+- **Sprachmodus:** Der Browser gibt das Mikrofon nur über HTTPS oder auf `localhost` frei.
+
 ## Fernzugriff aus dem lokalen Netz
 
 Geräte, Container und Agenten im lokalen Netz können einen Knoten nutzen, ohne einen eigenen Knoten zu betreiben: Der Knoten wird zum **Hub**, jeder Client bekommt einen eigenen API-Schlüssel. Erreichbar ist nur die OpenAI-API (`/v1`); Status, Pause, Stopp, Kredit und Weboberfläche bleiben auf `127.0.0.1:7711` des Hubs. Einzelheiten und Regeln: [Fernzugriff](../../spec/de/remote-access.md).

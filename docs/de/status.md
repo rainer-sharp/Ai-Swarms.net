@@ -31,6 +31,7 @@ AI-Swarms.net ist ein **Prototyp in aktiver Entwicklung**. Die Netzschicht ist a
 - **Mitgliedsnetz über Standorte:** Aussteller im Heimnetz, Helfer auf einem VPS, neues Mitglied am Mobilfunk-Router. Beitritt per Einladung und Auftrag über das Relay gelangen; ein gesperrtes Mitglied verlor seine Zulassung nach 0,4 s. Einzelheiten: [`spec/de/membership.md`](../../spec/de/membership.md) § 11.
 - **Offenes Netz über Standorte:** VM hinter einer FritzBox und Notebook im Mobilfunknetz fanden sich allein über den DNS-Seed und einen Startknoten auf einem VPS, ohne Einladung. Ein öffentlicher Auftrag lief, ein vertraulicher blieb auf dem Notebook. Hole Punching über IPv6/QUIC gelang, die Verbindung lief direkt. Fremde Modelle sahen nur die mit `allowed_tools` freigegebenen Werkzeuge. Einzelheiten: [`spec/de/p2p-layer.md`](../../spec/de/p2p-layer.md) § 15.
 - **Werkzeuge:** Open WebUI mit Open Terminal über den Schwarm, Werkzeug-Aufrufe und Streaming.
+- **Open WebUI mit allen Diensten:** Chat, Spracheingabe, Vorlesen, Bilderzeugung, OCR und Dokumentensuche aus Open WebUI 0.14.0 in Docker über einen Knoten mit Fernzugriff und TLS (18.12.2026; [Nutzung](usage.md#open-webui)).
 
 ## Benchmark
 

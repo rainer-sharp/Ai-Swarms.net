@@ -58,6 +58,22 @@ With `reduced`, foreign nodes in the open network also come into question, but t
 
 If Open WebUI runs in Docker or on another computer, use [remote access](#remote-access-from-the-local-network) with a key of its own.
 
+**All services through one node.** Besides chat, Open WebUI can send speech input, reading aloud, image generation, OCR and document search to the node; its applications then only need the address of the node and one key. The engines are set in the *Admin Panel → Settings*, not in the personal settings, which offer only the browser and Kokoro.js (leave *Default* there):
+
+| Open WebUI | Setting | Details |
+|---|---|---|
+| *Audio → Speech-to-Text* | engine *OpenAI*, model `swarmainet` | [transcription](#transcription) |
+| *Audio → Text-to-Speech* | engine *OpenAI*, model `swarmainet`, a voice of your speech model | [speech output](#speech-output) |
+| *Images* | engine *OpenAI*, any model | [image generation](#image-generation) |
+| *Documents → Content Extraction Engine* | *Mistral OCR*, *use Base64* on | [OCR](#text-recognition-ocr) |
+| *Documents → Embedding* | engine *OpenAI*, as model the name from the web interface of the node | [embeddings](#embeddings) |
+
+URL everywhere `http://127.0.0.1:7711/v1` or the remote address with the client key. Tested on 18 Dec 2026 with Open WebUI 0.14.0 in Docker via remote access with TLS: all five services through one node, a question about an uploaded PDF answered correctly.
+
+- **Embedding model:** Open WebUI suggests `text-embedding-3-small`; the node answers 404 with the available names, and the document is not indexed. Enter the name of your model and let Open WebUI rebuild the index.
+- **Behind a reverse proxy** (e.g. nginx for HTTPS), Open WebUI needs WebSocket forwarding; without it, the interface loads but no answer arrives (Nginx Proxy Manager: *Websockets Support*).
+- **Voice mode:** the browser only releases the microphone over HTTPS or on `localhost`.
+
 ## Remote access from the local network
 
 Devices, containers and agents in the local network can use a node without running a node of their own: the node becomes a **hub**, every client gets its own API key. Only the OpenAI API (`/v1`) is reachable; status, pause, stop, credit and the web UI stay on `127.0.0.1:7711` of the hub. Details and rules: [remote access](../spec/remote-access.md).

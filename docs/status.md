@@ -31,6 +31,7 @@ AI-Swarms.net is a **prototype under active development**. The network layer is 
 - **Membership network across sites:** issuer in the home network, helper on a VPS, new member on a mobile router. Joining by invitation and a task via the relay succeeded; a revoked member lost its admission after 0.4 s. Details: [`spec/membership.md`](../spec/membership.md) § 11.
 - **Open network across sites:** a VM behind a FritzBox and a notebook on a mobile network found each other solely via the DNS seed and a start node on a VPS, without an invitation. A public task ran, a confidential one stayed on the notebook. Hole punching over IPv6/QUIC succeeded, the connection ran directly. Foreign models only saw the tools allowed with `allowed_tools`. Details: [`spec/p2p-layer.md`](../spec/p2p-layer.md) § 15.
 - **Tools:** Open WebUI with Open Terminal via the swarm, tool calls and streaming.
+- **Open WebUI with all services:** chat, speech input, reading aloud, image generation, OCR and document search from Open WebUI 0.14.0 in Docker through one node with remote access and TLS (18 Dec 2026; [usage](usage.md#open-webui)).
 
 ## Benchmark
 
