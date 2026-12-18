@@ -48,7 +48,28 @@ Ein privates Netz kann wegen des Schlüssels keine fremden Relays nutzen. Liegen
 - **Helfer hinter einer Portfreigabe:** etwa ein Raspberry Pi hinter einer FritzBox und einem zweiten Router, vom Heimnetz abgeschottet, erreichbar über einen DNS-Namen. Schritt-für-Schritt-Anleitung: [`deploy/raspberry-pi/`](../../deploy/raspberry-pi/de/README.md).
 - **Brückenknoten:** ein Knoten an einer Stelle, die beide Seiten **von sich aus** erreichen, z. B. eine VM mit VPN zum anderen Standort. Er muss selbst nicht erreichbar sein, kein Port wird geöffnet. Dort `node.helper: true` (nur Relay und DHT-Server, ohne Modelle) oder `node.relay_service: true` (zusätzlich zu eigenen Modellen) setzen und unter `node.static_peers` je mindestens einen Knoten beider Seiten eintragen.
 
-Die übrigen Knoten reservieren beim Helfer automatisch einen Relay-Platz, finden die andere Seite über den Peer-Austausch und erreichen sie über ihn. Sobald ein direkter Weg möglich ist, ersetzt der Knoten die Relay-Verbindung durch eine direkte. Abgelaufene Relay-Verbindungen (Grenze 10 min bzw. 8 MiB) baut jeder Knoten von selbst neu auf. Ein einzelner Helfer ist ein Single Point of Failure zwischen den Standorten; ein zweiter behebt das.
+Die übrigen Knoten reservieren beim Helfer automatisch einen Relay-Platz, finden die andere Seite über den Peer-Austausch und erreichen sie über ihn. Sobald ein direkter Weg möglich ist, ersetzt der Knoten die Relay-Verbindung durch eine direkte. Abgelaufene Relay-Verbindungen baut jeder Knoten von selbst neu auf (standardmäßig nach 10 min bzw. 8 MiB; ein Helfer eines privaten Netzes hebt das mit `node.relay_limits` an, etwa für Aufnahmen, siehe [`deploy/vps/private.yaml`](../../deploy/vps/private.yaml)). Ein einzelner Helfer ist ein Single Point of Failure zwischen den Standorten; ein zweiter behebt das.
+
+### Eigene Geräte zählen als fremd
+
+Für den Ressourcenmanager ist jeder Auftrag, der von einem anderen Knoten kommt, ein Fremdauftrag, auch einer vom eigenen Notebook im eigenen privaten Netz. Er durchläuft dieselben Grenzen unter `resources` wie ein Auftrag eines Fremden, in dieser Reihenfolge:
+
+1. **Eigene Nutzung hat Vorrang** (`prioritize_own_use`, Standard `true`): Solange der Knoten selbst eine Anfrage beantwortet, etwa aus einem Open WebUI auf demselben Rechner, sagt er Aufträgen der anderen Geräte ab.
+2. **Slots** (`hardware.max_parallel_jobs`, Standard **1**): höchstens so viele fremde Teilaufträge gleichzeitig. Alles darüber wird mit „keine freien slots“ abgelehnt; der anfragende Knoten schickt es kurz darauf erneut, es klappt also, aber langsamer.
+3. **Zeitfenster, GPU-Minuten, GPU-Auslastung, Temperatur, RAM-Reserve** (`schedule.windows`, `schedule.gpu_minutes_per_day`, `hardware.gpu_util_mean_max` …): In der Standardkonfiguration nimmt ein Knoten fremde Aufträge nur werktags von 22 bis 7 Uhr und am Wochenende an.
+
+Die Standardwerte schützen einen Rechner, der auch Fremde bedient. Ein Knoten, der nur die eigenen Geräte bedient, verträgt meist mehr: Server wie vLLM bearbeiten viele Anfragen gleichzeitig, und Ollama oder llama-swap reihen weitere selbst ein. Vorlesen Satz für Satz, OCR mit mehreren Seiten oder mehrere Geräte gleichzeitig warten dann nicht mehr auf den einen Slot. Für den Knoten des privaten Netzes auf einem solchen Server etwa:
+
+```yaml
+resources:
+  prioritize_own_use: false   # nur, wenn alle Anfragen von eigenen Geräten kommen
+  hardware:
+    max_parallel_jobs: 4
+  schedule:
+    windows: []               # keine Zeitfenster: eigene Geräte jederzeit
+```
+
+Die RAM-Reserve gilt weiter: Ein Fremdauftrag lässt den Knoten kein großes Modell laden, wenn der Speicher knapp ist. Solche Einstellungen gehören nur in die Konfiguration des privaten Netzes; ein Knoten im offenen Netz oder einem Gruppennetz hat seine eigene Konfiguration und behält seine eigenen Grenzen ([mehrere Netze](#mehrere-netze-gleichzeitig)).
 
 ## Mitgliedsnetz: Gruppen und Firmen
 

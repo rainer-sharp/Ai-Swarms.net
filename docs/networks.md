@@ -48,7 +48,28 @@ Because of the key, a private network cannot use foreign relays. If the devices 
 - **Helper behind a port forwarding:** e.g. a Raspberry Pi behind a FritzBox and a second router, isolated from the home network, reachable via a DNS name. Step-by-step guide: [`deploy/raspberry-pi/`](../deploy/raspberry-pi/README.md).
 - **Bridge node:** a node at a place that both sides can reach **on their own**, e.g. a VM with a VPN to the other site. It does not need to be reachable itself, no port is opened. There set `node.helper: true` (only relay and DHT server, without models) or `node.relay_service: true` (in addition to its own models) and enter at least one node of each side under `node.static_peers`.
 
-The other nodes automatically reserve a relay slot at the helper, find the other side via peer exchange and reach it through the helper. As soon as a direct path is possible, the node replaces the relay connection with a direct one. Every node re-establishes expired relay connections (limit 10 min or 8 MiB) on its own. A single helper is a single point of failure between the sites; a second one fixes that.
+The other nodes automatically reserve a relay slot at the helper, find the other side via peer exchange and reach it through the helper. As soon as a direct path is possible, the node replaces the relay connection with a direct one. Every node re-establishes expired relay connections on its own (by default after 10 min or 8 MiB; a helper of a private network raises this with `node.relay_limits`, e.g. for recordings, see [`deploy/vps/private.yaml`](../deploy/vps/private.yaml)). A single helper is a single point of failure between the sites; a second one fixes that.
+
+### Own devices count as foreign
+
+For the resource manager, every task that comes from another node is a foreign task, also one from your own notebook in your own private network. It goes through the same limits under `resources` as a task from a stranger, in this order:
+
+1. **Own use takes priority** (`prioritize_own_use`, default `true`): while the node itself answers a request, e.g. from an Open WebUI on the same computer, it refuses tasks from your other devices.
+2. **Slots** (`hardware.max_parallel_jobs`, default **1**): at most this many foreign subtasks at a time. Everything beyond is refused with "keine freien slots" (no free slots); the requesting node sends it again a little later, so it works, but slower.
+3. **Time windows, GPU minutes, GPU utilisation, temperature, RAM reserve** (`schedule.windows`, `schedule.gpu_minutes_per_day`, `hardware.gpu_util_mean_max` …): in the default configuration, foreign tasks are only accepted on weekdays from 22:00 to 07:00 and at weekends.
+
+The defaults protect a computer that also serves strangers. A node that only serves your own devices can usually take more: servers such as vLLM process many requests at the same time, and Ollama or llama-swap queue additional ones themselves. Reading an answer aloud sentence by sentence, OCR with several pages or several devices at once then no longer wait for the one slot. For the node of the private network on such a server, for example:
+
+```yaml
+resources:
+  prioritize_own_use: false   # only if all requests come from your own devices
+  hardware:
+    max_parallel_jobs: 4
+  schedule:
+    windows: []               # no time windows: own devices at any time
+```
+
+The RAM reserve still applies: a foreign task does not make the node load a large model when memory is short. Settings like these belong only in the configuration of the private network; a node in the open network or a group network has its own configuration and keeps its own limits ([several networks](#several-networks-at-once)).
 
 ## Membership network: groups and companies
 
