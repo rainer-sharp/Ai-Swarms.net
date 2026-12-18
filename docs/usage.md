@@ -208,7 +208,7 @@ With `model` empty, `swarmainet` or an OpenAI name such as `tts-1`, the swarm ch
 
 Longer texts are split at sentence ends into parts of at most 600 characters, spoken at the same time by providers of the same model and joined; if a provider fails, another provider of the same model takes over, never another model. 3,825 characters took 36 s instead of 123 s one after another. Long texts in `opus`, `aac` or `flac` need `ffmpeg` on the node with the gateway (otherwise 501); `mp3`, `wav` and `pcm` work without it. Speech output follows the privacy class like chat text, because only text is sent; `reduced` counts as `trusted`, because placeholders would be read aloud.
 
-In Open WebUI: *Admin Settings → Audio*, text-to-speech engine *OpenAI*, API base URL `http://127.0.0.1:7711/v1` (or the [remote address](#remote-access-from-the-local-network) with a client key), any key, model `tts-1` or `swarmainet`, voice e.g. `vivian`, *Response splitting* by punctuation.
+In Open WebUI: *Admin Settings → Audio*, text-to-speech engine *OpenAI*, API base URL `http://127.0.0.1:7711/v1` (or the [remote address](#remote-access-from-the-local-network) with a client key), any key, model `tts-1` or `swarmainet`, voice e.g. `vivian`, *Response splitting* by punctuation. The engine *OpenAI* is only offered in the admin panel; the personal settings offer only the browser and Kokoro.js, there leave *Default*. For voice mode, the browser only releases the microphone to Open WebUI over HTTPS or on `localhost`.
 
 A speech model is entered with this skill and its voices; the first is its default. `speech_language: true` for servers that take the field `language` (vLLM-Omni); the provider then sets German or English from the text:
 
@@ -221,7 +221,7 @@ A speech model is entered with this skill and its voices; the first is its defau
   offer: true
 ```
 
-Numbers, amounts and dates are read as the model reads them; in a test, amounts came back wrong when transcribed again ([speech output](../spec/speech.md) § 7).
+Numbers, amounts, dates and abbreviations are read as the model reads them; in a test, amounts came back wrong when transcribed again, and “354 n. Chr.” was read badly. Because Open WebUI sends every sentence on its own, voice and loudness can vary from sentence to sentence even with the same model and voice; a fixed `seed` does not change that ([speech output](../spec/speech.md) § 4, § 7, § 8).
 
 ## Embeddings
 

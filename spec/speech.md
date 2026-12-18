@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/speech.md)
 
-Status: **implemented** on 16 Dec 2026; acceptance met with one speech model on two providers, the same voice across two different models only tested in unit tests (§ 8); measurements in § 7; discussion: [issue #9](https://github.com/rainer-sharp/Ai-Swarms.net/issues/9).
+Status: **implemented** on 16 Dec 2026; acceptance met with one speech model on two providers, the same voice across two different models only tested in unit tests; tested in Open WebUI on 18 Dec 2026 (§ 8); measurements in § 7; discussion: [issue #9](https://github.com/rainer-sharp/Ai-Swarms.net/issues/9).
 
 Speech output reads text aloud: answers in Open WebUI, notifications, a voice assistant. Speech models such as Qwen3-TTS, Kokoro or Piper cannot chat: they turn text into audio and nothing else. In the swarm they are a tool node, like transcription, OCR, embedding and reranking models. Together with transcription (`/v1/audio/transcriptions`), this makes a voice assistant whose parts may run on different computers: one hears, one thinks, one speaks.
 
@@ -47,7 +47,7 @@ Open WebUI does not send an answer as a whole, but sentence by sentence (*Respon
 3. If the model is no longer reachable, the node chooses another one and says so once in the log; the voice then changes, because there is no other way.
 4. A named model (§ 1.3) needs no memory: it is used as named.
 
-The same model with the same voice name sounds the same on every provider: the voices of Qwen3-TTS (CustomVoice) are fixed in the model. The prosody varies from request to request (the same sentence lasted 24.6 to 29.4 s, § 7); a fixed `seed` makes the result repeatable, but is not needed for the same voice.
+The same model with the same voice name is the same speaker on every provider: the voices of Qwen3-TTS (CustomVoice) are fixed in the model. Sentence by sentence, however, the sound varies: the prosody, the loudness and, audibly, the timbre change from request to request (the same sentence lasted 24.6 to 29.4 s, § 7; in Open WebUI the voice and loudness changed within an answer, § 8). A fixed `seed` does not help: it makes the same sentence repeatable byte for byte, but different sentences vary just as much (loudness 3.3 to 4.0 dB from sentence to sentence with and without `seed`). The node therefore sends no `seed` and does not adjust the loudness; an even sound within an answer needs the whole answer in one request or a model that keeps it.
 
 ## 5. Privacy and protocol
 
@@ -119,6 +119,8 @@ Measured on 16 Dec 2026 with Qwen3-TTS (`Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`) 
 | Latency | one sentence (64 characters) 20 times directly and through the node: 6 ms more per request, after taking out the length of the audio, which varies by up to 1.5 s from request to request |
 | Formats | 1,300 characters in 3 parts as `wav`, `opus`, `flac` and `pcm` (24 kHz in `X-SwarmAiNet-Sample-Rate`): all decode without errors |
 | Errors | empty text and more than 4,096 characters 400, unknown model 404 with the available names, unknown format 400 |
+
+**Open WebUI (18 Dec 2026):** Open WebUI 0.14.0 with the engine *OpenAI* for speech to text and text to speech, both at the remote address of a node with a client key, model `swarmainet`, voice `vivian`. Speech input: transcribed by Nemotron Transcribe through the swarm in 266 ms. Read aloud: an answer of 1,596 characters as 19 requests, one per sentence, sent one after another; all from the same model with the voice `vivian`, no errors, 66.6 s of computing for about 150 s of speech, the first sentence after 3.3 s. Heard: the voice and the loudness changed from sentence to sentence (see § 4), and abbreviations such as “354 n. Chr.” were read badly; the model does not expand them (as with numbers and amounts, § 7). Voice mode needs a secure origin in the browser (HTTPS or `localhost`) for the microphone.
 
 **What the acceptance changed:** `X-SwarmAiNet-Agents` named the two providers as one, because both have the same agent ID; it now names agent and peer (§ 2).
 

@@ -2,7 +2,7 @@
 
 [English](../speech.md) · **Deutsch**
 
-Stand: **umgesetzt** am 16.12.2026; Abnahme mit einem Sprachmodell auf zwei Anbietern erfüllt, dieselbe Stimme über zwei verschiedene Modelle nur in Unit-Tests geprüft (§ 8); Messungen in § 7; Diskussion: [Issue #9](https://github.com/rainer-sharp/Ai-Swarms.net/issues/9).
+Stand: **umgesetzt** am 16.12.2026; Abnahme mit einem Sprachmodell auf zwei Anbietern erfüllt, dieselbe Stimme über zwei verschiedene Modelle nur in Unit-Tests geprüft; in Open WebUI am 18.12.2026 getestet (§ 8); Messungen in § 7; Diskussion: [Issue #9](https://github.com/rainer-sharp/Ai-Swarms.net/issues/9).
 
 Sprachausgabe liest Text vor: Antworten in Open WebUI, Benachrichtigungen, einen Sprachassistenten. Sprachmodelle wie Qwen3-TTS, Kokoro oder Piper können nicht chatten: Sie machen aus Text Audio und sonst nichts. Im Schwarm sind sie ein Werkzeugknoten, wie Transkriptions-, OCR-, Embedding- und Reranking-Modelle. Zusammen mit der Transkription (`/v1/audio/transcriptions`) ergibt das einen Sprachassistenten, dessen Teile auf verschiedenen Rechnern laufen dürfen: einer hört, einer denkt, einer spricht.
 
@@ -47,7 +47,7 @@ Open WebUI schickt eine Antwort nicht im Ganzen, sondern Satz für Satz (*Respon
 3. Ist das Modell nicht mehr erreichbar, wählt der Knoten ein anderes und sagt das einmal im Log; die Stimme wechselt dann, weil es nicht anders geht.
 4. Ein genanntes Modell (§ 1.3) braucht kein Gedächtnis: Es wird genommen, wie genannt.
 
-Dasselbe Modell mit demselben Stimmennamen klingt bei jedem Anbieter gleich: Die Stimmen von Qwen3-TTS (CustomVoice) sind im Modell festgelegt. Die Sprechmelodie schwankt von Anfrage zu Anfrage (derselbe Satz dauerte 24,6 bis 29,4 s, § 7); ein fester `seed` macht das Ergebnis wiederholbar, ist für dieselbe Stimme aber nicht nötig.
+Dasselbe Modell mit demselben Stimmennamen ist bei jedem Anbieter derselbe Sprecher: Die Stimmen von Qwen3-TTS (CustomVoice) sind im Modell festgelegt. Von Satz zu Satz schwankt der Klang aber: Sprechmelodie, Lautstärke und hörbar auch die Klangfarbe ändern sich von Anfrage zu Anfrage (derselbe Satz dauerte 24,6 bis 29,4 s, § 7; in Open WebUI wechselten Stimme und Lautstärke innerhalb einer Antwort, § 8). Ein fester `seed` hilft nicht: Er macht denselben Satz Byte für Byte wiederholbar, verschiedene Sätze schwanken aber genauso (Lautheit 3,3 bis 4,0 dB von Satz zu Satz, mit und ohne `seed`). Der Knoten schickt deshalb keinen `seed` und gleicht die Lautstärke nicht an; ein gleichmäßiger Klang innerhalb einer Antwort braucht die ganze Antwort in einer Anfrage oder ein Modell, das ihn hält.
 
 ## 5. Datenschutz und Protokoll
 
@@ -119,6 +119,8 @@ Gemessen am 16.12.2026 mit Qwen3-TTS (`Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`) in
 | Latenz | ein Satz (64 Zeichen) je 20-mal direkt und über den Knoten: 6 ms mehr je Anfrage, nachdem die Länge des Audios herausgerechnet ist, die von Anfrage zu Anfrage um bis zu 1,5 s schwankt |
 | Formate | 1.300 Zeichen in 3 Teilen als `wav`, `opus`, `flac` und `pcm` (24 kHz in `X-SwarmAiNet-Sample-Rate`): alle ohne Fehler dekodierbar |
 | Fehler | leerer Text und mehr als 4.096 Zeichen 400, unbekanntes Modell 404 mit den verfügbaren Namen, unbekanntes Format 400 |
+
+**Open WebUI (18.12.2026):** Open WebUI 0.14.0 mit der Engine *OpenAI* für Sprache zu Text und Text zu Sprache, beide an der Fernzugriffsadresse eines Knotens mit Client-Schlüssel, Modell `swarmainet`, Stimme `vivian`. Spracheingabe: von Nemotron Transcribe über den Schwarm in 266 ms transkribiert. Vorlesen: eine Antwort mit 1.596 Zeichen als 19 Anfragen, eine je Satz, nacheinander geschickt; alle vom selben Modell mit der Stimme `vivian`, ohne Fehler, 66,6 s Rechenzeit für etwa 150 s Sprache, der erste Satz nach 3,3 s. Gehört: Stimme und Lautstärke wechselten von Satz zu Satz (siehe § 4), und Abkürzungen wie „354 n. Chr.“ wurden schlecht gelesen; das Modell schreibt sie nicht aus (wie bei Zahlen und Beträgen, § 7). Der Sprachmodus braucht im Browser eine sichere Herkunft (HTTPS oder `localhost`) für das Mikrofon.
 
 **Was die Abnahme geändert hat:** `X-SwarmAiNet-Agents` nannte die beiden Anbieter als einen, weil beide dieselbe Agent-ID tragen; jetzt nennt es Agent und Peer (§ 2).
 

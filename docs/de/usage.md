@@ -208,7 +208,7 @@ Mit leerem `model`, `swarmainet` oder einem OpenAI-Namen wie `tts-1` wählt der 
 
 Längere Texte werden an Satzenden in Teile von höchstens 600 Zeichen geteilt, von Anbietern desselben Modells gleichzeitig gesprochen und zusammengefügt; fällt ein Anbieter aus, übernimmt ein anderer Anbieter desselben Modells, nie ein anderes Modell. 3.825 Zeichen brauchten 36 s statt 123 s nacheinander. Lange Texte in `opus`, `aac` oder `flac` brauchen `ffmpeg` auf dem Knoten mit dem Gateway (sonst 501); `mp3`, `wav` und `pcm` gehen ohne. Die Sprachausgabe folgt der Freigabeklasse wie Chat-Text, weil nur Text gesendet wird; `reduced` zählt als `trusted`, weil Platzhalter vorgelesen würden.
 
-In Open WebUI: *Admin-Einstellungen → Audio*, Text-zu-Sprache-Engine *OpenAI*, API-Basis-URL `http://127.0.0.1:7711/v1` (oder die [Fernzugriffsadresse](#fernzugriff-aus-dem-lokalen-netz) mit Client-Schlüssel), beliebiger Schlüssel, Modell `tts-1` oder `swarmainet`, Stimme etwa `vivian`, *Response splitting* nach Satzzeichen.
+In Open WebUI: *Admin-Einstellungen → Audio*, Text-zu-Sprache-Engine *OpenAI*, API-Basis-URL `http://127.0.0.1:7711/v1` (oder die [Fernzugriffsadresse](#fernzugriff-aus-dem-lokalen-netz) mit Client-Schlüssel), beliebiger Schlüssel, Modell `tts-1` oder `swarmainet`, Stimme etwa `vivian`, *Response splitting* nach Satzzeichen. Die Engine *OpenAI* gibt es nur im Administrationsbereich; die persönlichen Einstellungen bieten nur Browser und Kokoro.js, dort *Standard* lassen. Für den Sprachmodus gibt der Browser das Mikrofon nur über HTTPS oder auf `localhost` an Open WebUI frei.
 
 Ein Sprachmodell wird mit dieser Fähigkeit und seinen Stimmen eingetragen; die erste ist seine Standardstimme. `speech_language: true` für Server, die das Feld `language` annehmen (vLLM-Omni); der Anbieter setzt dann Deutsch oder Englisch aus dem Text:
 
@@ -221,7 +221,7 @@ Ein Sprachmodell wird mit dieser Fähigkeit und seinen Stimmen eingetragen; die 
   offer: true
 ```
 
-Zahlen, Beträge und Daten liest das Modell, wie es sie liest; in einem Test kamen Beträge beim Wiederabschreiben falsch zurück ([Sprachausgabe](../../spec/de/speech.md) § 7).
+Zahlen, Beträge, Daten und Abkürzungen liest das Modell, wie es sie liest; in einem Test kamen Beträge beim Wiederabschreiben falsch zurück, und „354 n. Chr.“ wurde schlecht gelesen. Weil Open WebUI jeden Satz einzeln schickt, können Stimme und Lautstärke auch bei gleichem Modell und gleicher Stimme von Satz zu Satz schwanken; ein fester `seed` ändert daran nichts ([Sprachausgabe](../../spec/de/speech.md) § 4, § 7, § 8).
 
 ## Embeddings
 
