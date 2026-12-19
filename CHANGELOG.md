@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.24.0] – 2026-12-19
+
+The management of a node is now protected against web pages open in the operator's browser: until now, such a page could pause or stop the node or make it connect to a peer. Own scripts that call the management need a token from now on (see the upgrade notes). In addition, an example shows Open WebUI next to a node, using chat, speech, images, OCR and document search through the swarm, and a draft specifies settings in the web UI. The protocol stays at version 0.1; nodes with 0.24.0 and 0.13.x to 0.23.1 work together.
+
 ### Security
 
 - **Management address protected against foreign web pages (CSRF):** a web page open in the browser of the operator could send simple `POST` requests to `127.0.0.1:7711` and so pause or stop the node or make it connect to a peer; it could not read the answer. Changing requests to `/api/` now have to be JSON, come from the node's own page or from no browser, and carry a token that the node creates at every start (`X-SwarmAiNet-Token`, file `gateway.token` in the data directory). The web UI and the commands `pause`, `resume`, `stop` and `ping` send it themselves; the OpenAI API under `/v1` is unchanged. ([web UI settings](spec/settings.md) § 6)
@@ -13,6 +17,12 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 ### Upgrade notes
 
 - **Own scripts** that call `/api/pause`, `/api/resume`, `/api/stop`, `/api/connect` or `/api/ping` need `Content-Type: application/json` and the header `X-SwarmAiNet-Token` with the content of `<data_dir>/gateway.token`; otherwise they get `403`. Commands of an older version get `403` from an updated node; update the program file and the running node together, as `install.sh` does.
+
+### Added
+
+- **Open WebUI next to a node:** `deploy/openwebui/compose.yaml` runs Open WebUI on the same computer as a node, for example a laptop without models of its own, with chat, speech input and output, image generation, OCR and document search through the swarm; the usage guide lists the settings of every service, tested with Open WebUI 0.14.0. ([Open WebUI](deploy/openwebui/README.md), [usage](docs/usage.md#open-webui))
+- **Draft: settings in the web UI:** frequent settings changed in the web UI on localhost and written back to `config.yaml` with its comments, live where possible, otherwise a restart from the page; stage 1 is the protection above. ([web UI settings](spec/settings.md))
+- **Own devices count as foreign:** the network guide explains why requests from your own other devices are subject to the resource limits of the providing node, and how to raise `max_parallel_jobs` for a server that only serves your own devices. ([network types](docs/networks.md#own-devices-count-as-foreign))
 
 ## [0.23.1] – 2026-12-17
 
@@ -536,6 +546,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.24.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.21.0...v0.22.0

@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+## [0.24.0] – 2026-12-19
+
+Die Verwaltung eines Knotens ist jetzt gegen Webseiten geschützt, die im Browser des Betreibers offen sind: Bisher konnte eine solche Seite den Knoten pausieren, stoppen oder mit einem Peer verbinden lassen. Eigene Skripte, die die Verwaltung aufrufen, brauchen ab jetzt ein Token (siehe Hinweise zum Umstieg). Außerdem zeigt ein Beispiel Open WebUI neben einem Knoten, mit Chat, Sprache, Bildern, OCR und Dokumentensuche über den Schwarm, und ein Entwurf beschreibt Einstellungen in der Weboberfläche. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.24.0 und 0.13.x bis 0.23.1 arbeiten zusammen.
+
 ### Sicherheit
 
 - **Verwaltungsadresse gegen fremde Webseiten geschützt (CSRF):** Eine im Browser des Betreibers geöffnete Webseite konnte einfache `POST`-Anfragen an `127.0.0.1:7711` schicken und so den Knoten pausieren, stoppen oder mit einem Peer verbinden lassen; die Antwort konnte sie nicht lesen. Ändernde Anfragen an `/api/` müssen jetzt JSON sein, aus der eigenen Seite oder ohne Browser kommen und ein Token tragen, das der Knoten bei jedem Start erzeugt (`X-SwarmAiNet-Token`, Datei `gateway.token` im Datenverzeichnis). Weboberfläche und die Befehle `pause`, `resume`, `stop` und `ping` schicken es selbst; die OpenAI-API unter `/v1` bleibt unverändert. ([Einstellungen in der Weboberfläche](../spec/de/settings.md) § 6)
@@ -13,6 +17,12 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 ### Hinweise zum Umstieg
 
 - **Eigene Skripte**, die `/api/pause`, `/api/resume`, `/api/stop`, `/api/connect` oder `/api/ping` aufrufen, brauchen `Content-Type: application/json` und den Header `X-SwarmAiNet-Token` mit dem Inhalt von `<data_dir>/gateway.token`; sonst bekommen sie `403`. Befehle einer älteren Version bekommen von einem aktualisierten Knoten `403`; Programmdatei und laufenden Knoten zusammen aktualisieren, wie es `install.sh` tut.
+
+### Hinzugefügt
+
+- **Open WebUI neben einem Knoten:** `deploy/openwebui/compose.yaml` startet Open WebUI auf demselben Rechner wie einen Knoten, etwa einem Notebook ohne eigene Modelle, mit Chat, Spracheingabe und Vorlesen, Bilderzeugung, OCR und Dokumentensuche über den Schwarm; die Nutzungsanleitung nennt die Einstellungen jedes Dienstes, getestet mit Open WebUI 0.14.0. ([Open WebUI](../deploy/openwebui/de/README.md), [Nutzung](../docs/de/usage.md#open-webui))
+- **Entwurf: Einstellungen in der Weboberfläche:** häufige Einstellungen in der Weboberfläche auf localhost ändern und mit ihren Kommentaren in `config.yaml` zurückschreiben, live wo möglich, sonst Neustart aus der Seite; Stufe 1 ist der Schutz oben. ([Einstellungen in der Weboberfläche](../spec/de/settings.md))
+- **Eigene Geräte zählen als fremd:** Die Anleitung zu den Netzarten erklärt, warum Anfragen der eigenen anderen Geräte den Ressourcengrenzen des anbietenden Knotens unterliegen und wie man `max_parallel_jobs` für einen Server anhebt, der nur die eigenen Geräte bedient. ([Netzarten](../docs/de/networks.md#eigene-geräte-zählen-als-fremd))
 
 ## [0.23.1] – 2026-12-17
 
@@ -537,6 +547,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.24.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.21.0...v0.22.0
