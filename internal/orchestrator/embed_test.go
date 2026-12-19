@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"testing"
@@ -22,6 +23,21 @@ type embedExec struct {
 	calls map[string]int
 	fail  map[string]bool
 	dims  int
+}
+
+// n: Aufrufe eines Anbieters; auch nach dem Ende laufen zweite Kopien noch
+// nach, deshalb nur unter der Sperre lesen.
+func (e *embedExec) n(id string) int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.calls[id]
+}
+
+// snapshot: Kopie aller Aufrufe für Fehlermeldungen.
+func (e *embedExec) snapshot() map[string]int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return maps.Clone(e.calls)
 }
 
 func (e *embedExec) Execute(_ context.Context, a Agent, t Task) (protocol.Result, error) {
@@ -84,8 +100,8 @@ func TestEmbedOrderAndFailover(t *testing.T) {
 		}
 	}
 	// Ausweichen nur auf dasselbe Modell, nie auf Fremde oder ein anderes Modell.
-	if ex.calls["zwei"] != 3 || ex.calls["anderes"] != 0 || ex.calls["fremd"] != 0 || ex.calls["chat"] != 0 {
-		t.Fatalf("aufrufe: %v", ex.calls)
+	if ex.n("zwei") != 3 || ex.n("anderes") != 0 || ex.n("fremd") != 0 || ex.n("chat") != 0 {
+		t.Fatalf("aufrufe: %v", ex.snapshot())
 	}
 	// Fällt auch der zweite aus, scheitert die ganze Anfrage.
 	ex.fail["zwei"] = true
@@ -112,8 +128,8 @@ func TestEmbedFingerprint(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if ex.calls["anders"] != 0 || ex.calls["eigen"] != 5 {
-		t.Fatalf("aufrufe: %v", ex.calls)
+	if ex.n("anders") != 0 || ex.n("eigen") != 5 {
+		t.Fatalf("aufrufe: %v", ex.snapshot())
 	}
 	// Bleibt nur das andere Modell, scheitert die Anfrage mit klarer Meldung.
 	o.Dir = staticDir{embedAgent("anders", false, true, "emb", 0, 1, -0.5)}
@@ -201,8 +217,8 @@ func TestEmbedRequeue(t *testing.T) {
 			t.Fatalf("vektor %d fehlt oder falsch", i)
 		}
 	}
-	if ex.calls["zwei"] < 8 {
-		t.Fatalf("aufrufe: %v", ex.calls)
+	if ex.n("zwei") < 8 {
+		t.Fatalf("aufrufe: %v", ex.snapshot())
 	}
 }
 
