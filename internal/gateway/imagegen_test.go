@@ -13,7 +13,7 @@ import (
 
 func TestImageGenerationAPI(t *testing.T) {
 	fb := &fakeBackend{}
-	h := Handler(fb)
+	h := Handler(fb, testToken)
 	post := func(body string, hdr ...string) (int, map[string]any) {
 		req := httptest.NewRequest(http.MethodPost, "/v1/images/generations", strings.NewReader(body))
 		req.RemoteAddr, req.Host = "127.0.0.1:5000", "127.0.0.1:7711" // das Gateway nimmt nur localhost an

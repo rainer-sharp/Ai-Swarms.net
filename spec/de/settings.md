@@ -2,7 +2,7 @@
 
 [English](../settings.md) · **Deutsch**
 
-Stand: **Entwurf**, nicht umgesetzt. Teil des Ein-Klick-Clients aus Phase 4 ([Stand](../../docs/de/status.md)): Die häufigsten Änderungen an einem Knoten werden in seiner Weboberfläche gemacht statt in `config.yaml`, und der Knoten startet sich selbst neu, wo eine Änderung das braucht. Die Verwaltung bleibt auf localhost.
+Stand: **Entwurf**, Stufe 1 umgesetzt (§ 9: Schutz der Verwaltungsadresse). Teil des Ein-Klick-Clients aus Phase 4 ([Stand](../../docs/de/status.md)): Die häufigsten Änderungen an einem Knoten werden in seiner Weboberfläche gemacht statt in `config.yaml`, und der Knoten startet sich selbst neu, wo eine Änderung das braucht. Die Verwaltung bleibt auf localhost.
 
 Heute schreibt `swarmainet setup` die Konfiguration einmal; jede spätere Änderung heißt YAML von Hand bearbeiten und den Dienst neu starten, etwa um `resources.hardware.max_parallel_jobs` anzuheben, ein Sprachmodell mit seinen Stimmen hinzuzufügen oder ein Modell dem offenen Netz anzubieten. Fehler bei Einrückung oder Schlüsselnamen zeigen sich erst beim nächsten Start, und dann ist der Knoten aus.
 
@@ -85,14 +85,15 @@ Bleiben bei `setup`, den Befehlen oder in der Datei: Identität und Datenverzeic
 
 Die Einstellungsseite ändert, was der Knoten anderen anbietet und wohin er Anfragen schickt. Heute prüft die Verwaltungsadresse nur, dass eine Anfrage von localhost kommt und einen lokalen `Host`-Header trägt. Eine Webseite im Browser des Nutzers kann trotzdem einfache `POST`-Anfragen an `127.0.0.1:7711` schicken (ein Formular oder `fetch` mit `no-cors`); die Antwort kann sie nicht lesen, aber die Aktion geschieht. Für Einstellungen reicht das nicht.
 
-1. Jede ändernde Anfrage an die Verwaltungsadresse (`POST`, `PUT`, `PATCH`, `DELETE`), auch die bestehenden (`/api/pause`, `/api/resume`, `/api/stop`, `/api/connect`, `/api/ping`), MUSS:
+1. Jede ändernde Anfrage (`POST`, `PUT`, `PATCH`, `DELETE`) an `/api/` auf der Verwaltungsadresse, auch die bestehenden (`/api/pause`, `/api/resume`, `/api/stop`, `/api/connect`, `/api/ping`), MUSS:
    - `Content-Type: application/json` tragen, den eine fremde Seite nicht ohne Preflight schicken kann, den das Gateway nicht beantwortet;
    - wenn der Browser `Origin` schickt, den Ursprung der Verwaltungsadresse haben; wenn er `Sec-Fetch-Site` schickt, den Wert `same-origin` oder `none`;
    - den Header `X-SwarmAiNet-Token` mit einem Zufallswert tragen, den der Knoten bei jedem Start erzeugt und nur in die Seite schreibt, die er selbst ausliefert.
 2. Anfragen ohne Browser schicken kein `Origin`. Die Befehle `swarmainet pause`, `resume` und `stop` und eigene Skripte lesen das Token aus der Datei `gateway.token` im Datenverzeichnis, die nur der Eigentümer lesen kann.
 3. Die Einstellungs-API schickt keine CORS-Header.
-4. Jede Änderung wird mit den geänderten Schlüsseln protokolliert, nie mit Werten von Geheimnissen.
-5. **Mehrere Benutzer auf einem Rechner:** Jeder lokale Benutzer erreicht `127.0.0.1`. Die Token-Datei kann nur der Eigentümer lesen, die Seite mit dem Token wird aber jedem lokalen Prozess ausgeliefert. Auf Rechnern, die man mit anderen teilt, schaltet `node.web_settings: false` die Einstellungsseite ab; die Statusseite bleibt.
+4. Die OpenAI-API unter `/v1` bleibt für Anwendungen auf demselben Rechner ohne Token nutzbar; sie ändert keine Einstellungen.
+5. Jede Änderung wird mit den geänderten Schlüsseln protokolliert, nie mit Werten von Geheimnissen.
+6. **Mehrere Benutzer auf einem Rechner:** Jeder lokale Benutzer erreicht `127.0.0.1`. Die Token-Datei kann nur der Eigentümer lesen, die Seite mit dem Token wird aber jedem lokalen Prozess ausgeliefert. Auf Rechnern, die man mit anderen teilt, schaltet `node.web_settings: false` die Einstellungsseite ab; die Statusseite bleibt.
 
 ## 7. API
 
@@ -116,12 +117,12 @@ Alle Endpunkte nur auf der Verwaltungsadresse, alle Antworten JSON.
 | Zugriff aus dem Netz | Einstellungen nur auf der Verwaltungsadresse auf localhost; über den Fernzugriff nicht erreichbar ([Fernzugriff](remote-access.md) § 6) |
 | Ein falscher Wert legt den Knoten still | Prüfung vor dem Schreiben (§ 2.3) und vor dem Neustart (§ 4.3); Netz und Adressen nicht änderbar (§ 3.3) |
 | Eine Änderung überschreibt eine Bearbeitung von Hand | Revision, `409` (§ 2.6) |
-| Geheimnisse gelangen über die Seite oder das Log nach außen | nur schreibbar (§ 5), Protokoll ohne Werte (§ 6.4) |
-| Ein anderer lokaler Benutzer ändert Einstellungen | Token-Datei nur für den Eigentümer; `node.web_settings: false` auf geteilten Rechnern (§ 6.5) |
+| Geheimnisse gelangen über die Seite oder das Log nach außen | nur schreibbar (§ 5), Protokoll ohne Werte (§ 6.5) |
+| Ein anderer lokaler Benutzer ändert Einstellungen | Token-Datei nur für den Eigentümer; `node.web_settings: false` auf geteilten Rechnern (§ 6.6) |
 
 ## 9. Umsetzung in Stufen
 
-1. **Schutz der Verwaltungsadresse** (§ 6) für die bestehenden Endpunkte, unabhängig von der Einstellungsseite.
+1. ✅ **Schutz der Verwaltungsadresse** (§ 6) für die bestehenden Endpunkte, unabhängig von der Einstellungsseite: JSON, Ursprung und Token je Start für ändernde Anfragen an `/api/`; `gateway.token` für die Befehle; Tests für jede Regel.
 2. **Schreiben und Live-Einstellungen:** verschachtelte Änderungen mit erhaltenen Kommentaren, Revision, Sicherung; § 3.1 in der Weboberfläche, einschließlich der Clients des Fernzugriffs; der Ressourcenmanager übernimmt neue Grenzen.
 3. **Neustart-Einstellungen und Neustart:** Backends und Modelle mit Modellsuche (§ 3.2.1), Neustart (§ 4) unter Linux, macOS und Windows.
 4. **Dokumentation:** Nutzung, Konfiguration, beide Sprachen.

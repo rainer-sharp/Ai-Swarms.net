@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/settings.md)
 
-Status: **draft**, not implemented. Part of the one-click client of phase 4 ([status](../docs/status.md)): the most frequent changes to a node are made in its web UI instead of in `config.yaml`, and the node restarts itself where a change needs it. The management stays on localhost.
+Status: **draft**, stage 1 implemented (§ 9: protection of the management address). Part of the one-click client of phase 4 ([status](../docs/status.md)): the most frequent changes to a node are made in its web UI instead of in `config.yaml`, and the node restarts itself where a change needs it. The management stays on localhost.
 
 Today, `swarmainet setup` writes the configuration once; every later change means editing YAML by hand and restarting the service, for example to raise `resources.hardware.max_parallel_jobs`, to add a speech model with its voices or to offer a model to the open network. Mistakes in indentation or key names only show at the next start, and then the node is down.
 
@@ -85,14 +85,15 @@ Stay in `setup`, in the commands or in the file: identity and data directory, `n
 
 The settings page changes what the node offers to others and where it sends requests. Today the management address only checks that a request comes from localhost and carries a local `Host` header. A web page in the user's browser can still send simple `POST` requests to `127.0.0.1:7711` (a form or `fetch` with `no-cors`); it cannot read the answer, but the action happens. For settings that is not enough.
 
-1. Every changing request to the management address (`POST`, `PUT`, `PATCH`, `DELETE`), including the existing ones (`/api/pause`, `/api/resume`, `/api/stop`, `/api/connect`, `/api/ping`), MUST:
+1. Every changing request (`POST`, `PUT`, `PATCH`, `DELETE`) to `/api/` on the management address, including the existing ones (`/api/pause`, `/api/resume`, `/api/stop`, `/api/connect`, `/api/ping`), MUST:
    - carry `Content-Type: application/json`, which a foreign page cannot send without a preflight that the gateway does not answer;
    - if the browser sends `Origin`, have the origin of the management address; if it sends `Sec-Fetch-Site`, have the value `same-origin` or `none`;
    - carry the header `X-SwarmAiNet-Token` with a random value that the node creates at every start and puts only into the page it serves itself.
 2. Requests without a browser send no `Origin`. The commands `swarmainet pause`, `resume` and `stop` and own scripts read the token from the file `gateway.token` in the data directory, readable only by the owner.
 3. The settings API sends no CORS headers.
-4. Every change is logged with the keys changed, never with values of secrets.
-5. **Several users on one computer:** every local user can reach `127.0.0.1`. The token file is readable only by the owner, but the page that contains the token is served to every local process. On computers shared with others, `node.web_settings: false` switches the settings page off; the status page stays.
+4. The OpenAI API under `/v1` stays usable without a token for applications on the same computer; it changes no settings.
+5. Every change is logged with the keys changed, never with values of secrets.
+6. **Several users on one computer:** every local user can reach `127.0.0.1`. The token file is readable only by the owner, but the page that contains the token is served to every local process. On computers shared with others, `node.web_settings: false` switches the settings page off; the status page stays.
 
 ## 7. API
 
@@ -116,12 +117,12 @@ All endpoints only on the management address, all answers JSON.
 | Access from the network | settings only on the management address on localhost; not reachable through remote access ([remote access](remote-access.md) § 6) |
 | A wrong value stops the node | check before writing (§ 2.3) and before the restart (§ 4.3); network and addresses not editable (§ 3.3) |
 | A change overwrites a manual edit | revision, `409` (§ 2.6) |
-| Secrets leak through the page or the log | write-only (§ 5), logging without values (§ 6.4) |
-| Another local user changes settings | token file only for the owner; `node.web_settings: false` on shared computers (§ 6.5) |
+| Secrets leak through the page or the log | write-only (§ 5), logging without values (§ 6.5) |
+| Another local user changes settings | token file only for the owner; `node.web_settings: false` on shared computers (§ 6.6) |
 
 ## 9. Implementation in stages
 
-1. **Protection of the management address** (§ 6) for the existing endpoints, independent of the settings page.
+1. ✅ **Protection of the management address** (§ 6) for the existing endpoints, independent of the settings page: JSON, origin and token per start for changing requests to `/api/`; `gateway.token` for the commands; tests for every rule.
 2. **Writing and live settings:** nested comment-preserving updates, revision, backup; § 3.1 in the web UI, including remote access clients; the resource manager takes over new limits.
 3. **Restart settings and restart:** backends and models with discovery (§ 3.2.1), restart (§ 4) on Linux, macOS and Windows.
 4. **Documentation:** usage, configuration, both languages.

@@ -82,6 +82,7 @@ Konten je Peer aus den signierten Quittungen ([Kredit](../../spec/de/credit.md))
 | `peers-<network_id>.json` | zuletzt erfolgreich verbundene Peers |
 | `jobs.json` | asynchrone Aufträge und ihre Antworten, 24 Stunden lang |
 | `profile.json` | Kompetenzprofil der Agenten (siehe [Nutzung](usage.md#rückmeldungen-und-kompetenzprofil)) |
+| `gateway.token` | Token des laufenden Knotens für ändernde Verwaltungsanfragen (Pause, Fortsetzen, Stopp, Verbinden, Ping); bei jedem Start neu, siehe [Einstellungen in der Weboberfläche](../../spec/de/settings.md) § 6 |
 | Dateien je Mitgliedsnetz | Zertifikat, Sperrlisten, beim Aussteller dessen Schlüssel und das Register offener Einladungen |
 
 Schlüsseldateien nie weitergeben und nicht in ein Repository legen. Wer `identity.key` hat, tritt unter Ihrer Peer-ID auf.

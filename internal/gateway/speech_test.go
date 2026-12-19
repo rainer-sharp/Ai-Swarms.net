@@ -52,7 +52,7 @@ func postSpeech(t *testing.T, b Backend, body any, header ...string) *httptest.R
 		req.Header.Set(header[i], header[i+1])
 	}
 	rec := httptest.NewRecorder()
-	Handler(b).ServeHTTP(rec, req)
+	Handler(b, testToken).ServeHTTP(rec, req)
 	return rec
 }
 

@@ -68,6 +68,9 @@ func (f *fakeBackend) Ping(context.Context, string, string) (any, error) {
 	return map[string]bool{"ok": true}, nil
 }
 
+// testToken: Token eines Starts in den Tests (spec/settings.md § 6).
+const testToken = "test-token"
+
 func do(h http.Handler, method, path, body, remote, host string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
 	req.RemoteAddr, req.Host = remote, host
@@ -78,7 +81,7 @@ func do(h http.Handler, method, path, body, remote, host string) *httptest.Respo
 
 func TestChatCompletion(t *testing.T) {
 	fb := &fakeBackend{}
-	h := Handler(fb)
+	h := Handler(fb, testToken)
 	rec := do(h, "POST", "/v1/chat/completions", `{"model":"swarmainet/parallel","messages":[{"role":"user","content":"hi"}]}`, "127.0.0.1:5000", "127.0.0.1:7711")
 	if rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
@@ -105,7 +108,7 @@ func TestChatCompletion(t *testing.T) {
 }
 
 func TestLocalOnly(t *testing.T) {
-	h := Handler(&fakeBackend{})
+	h := Handler(&fakeBackend{}, testToken)
 	if rec := do(h, "GET", "/api/status", "", "192.168.1.5:5000", "127.0.0.1:7711"); rec.Code != http.StatusForbidden {
 		t.Fatalf("fremde adresse: %d", rec.Code)
 	}
@@ -124,7 +127,7 @@ func TestAgentsHeader(t *testing.T) {
 	req.Header.Set("X-SwarmAiNet-Agents", " vllm/qwen3.8-flash-next, ollama/gpt-oss:20b ,")
 	req.Header.Set("X-SwarmAiNet-Trace", "1")
 	rec := httptest.NewRecorder()
-	Handler(fb).ServeHTTP(rec, req)
+	Handler(fb, testToken).ServeHTTP(rec, req)
 	if rec.Code != 200 || strings.Join(fb.last.Agents, "|") != "vllm/qwen3.8-flash-next|ollama/gpt-oss:20b" || !fb.last.Trace {
 		t.Fatalf("%d agents %q trace %v", rec.Code, fb.last.Agents, fb.last.Trace)
 	}
@@ -136,7 +139,7 @@ func TestAgentsHeader(t *testing.T) {
 func TestToolsAndContentParts(t *testing.T) {
 	fb := &fakeBackend{calls: []protocol.ToolCall{{ID: "call_1", Type: "function",
 		Function: protocol.ToolFunction{Name: "read_file", Arguments: `{"path":"main.go"}`}}}}
-	h := Handler(fb)
+	h := Handler(fb, testToken)
 	body := `{"model":"swarmainet","messages":[
 		{"role":"system","content":"Du bist ein Agent."},
 		{"role":"user","content":[{"type":"text","text":"Lies"},{"type":"text","text":"main.go"}]},
@@ -190,7 +193,7 @@ func TestNoAgentStatus(t *testing.T) {
 		{orchestrator.ErrToolsNotAllowed, 400},
 		{orchestrator.ErrNoAgent, 502},
 	} {
-		h := Handler(&fakeBackend{err: tc.err})
+		h := Handler(&fakeBackend{err: tc.err}, testToken)
 		rec := do(h, "POST", "/v1/chat/completions", `{"model":"swarmainet","messages":[{"role":"user","content":"x"}]}`, "127.0.0.1:5000", "127.0.0.1:7711")
 		if rec.Code != tc.code {
 			t.Errorf("%v: %d, erwartet %d", tc.err, rec.Code, tc.code)
@@ -202,7 +205,7 @@ func TestNoAgentStatus(t *testing.T) {
 // keine fremden Felder und meldet unbekannte Aufträge mit 404.
 func TestFeedbackEndpoint(t *testing.T) {
 	fb := &fakeBackend{}
-	h := Handler(fb)
+	h := Handler(fb, testToken)
 	for _, tc := range []struct {
 		body string
 		code int
@@ -246,7 +249,7 @@ func audioForm(t *testing.T, data []byte, fields map[string]string) (string, str
 // als Audio-Auftrag durch und antwortet im OpenAI-Format.
 func TestTranscriptionEndpoint(t *testing.T) {
 	fb := &fakeBackend{}
-	h := Handler(fb)
+	h := Handler(fb, testToken)
 	post := func(body, ctype, privacy string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("POST", "/v1/audio/transcriptions", strings.NewReader(body))
 		req.RemoteAddr, req.Host = "127.0.0.1:5000", "127.0.0.1:7711"
@@ -361,7 +364,7 @@ func TestTranscriptionLong(t *testing.T) {
 		req.RemoteAddr, req.Host = "127.0.0.1:5000", "127.0.0.1:7711"
 		req.Header.Set("Content-Type", ct)
 		rec := httptest.NewRecorder()
-		Handler(cb).ServeHTTP(rec, req)
+		Handler(cb, testToken).ServeHTTP(rec, req)
 		return rec
 	}
 	cb := &chunkBackend{busy: map[int]int{1: 2}}
@@ -459,7 +462,7 @@ func TestChatStreaming(t *testing.T) {
 		{Kind: orchestrator.EventReasoning, Text: "**Entwurf · a**\n\nentwurf"},
 		{Kind: orchestrator.EventContent, Text: "Die Ant"},
 	}, ans: "Die Antwort."}
-	rec := postStream(Handler(sb), "")
+	rec := postStream(Handler(sb, testToken), "")
 	if rec.Code != 200 || rec.Header().Get("Content-Type") != "text/event-stream" {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
@@ -472,21 +475,21 @@ func TestChatStreaming(t *testing.T) {
 	sb.events = []orchestrator.Event{{Kind: orchestrator.EventContent, Text: "falsch"}, {Kind: orchestrator.EventRestart},
 		{Kind: orchestrator.EventContent, Text: "Neu"}}
 	sb.ans = "Ganz anders."
-	_, c, _, _ = sse(t, postStream(Handler(sb), "").Body.String())
+	_, c, _, _ = sse(t, postStream(Handler(sb, testToken), "").Body.String())
 	if c != "falsch"+restartNote+"Neu"+restartNote+"Ganz anders." {
 		t.Fatalf("%q", c)
 	}
 
 	// Fehler nach Beginn: im Text, Status 200.
 	sb.events, sb.err = sb.events[:1], errors.New("prüfer weg")
-	rec = postStream(Handler(sb), "")
+	rec = postStream(Handler(sb, testToken), "")
 	if _, c, _, _ = sse(t, rec.Body.String()); rec.Code != 200 || !strings.Contains(c, "**Fehler:** prüfer weg") {
 		t.Fatalf("%d %q", rec.Code, c)
 	}
 
 	// Fehler vor Beginn: echter HTTP-Fehler.
 	sb.events, sb.err = nil, orchestrator.ErrPrivacy
-	if rec = postStream(Handler(sb), "public"); rec.Code != 400 || !strings.Contains(rec.Body.String(), `"error"`) {
+	if rec = postStream(Handler(sb, testToken), "public"); rec.Code != 400 || !strings.Contains(rec.Body.String(), `"error"`) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 }
@@ -497,7 +500,7 @@ func TestChatStreamingTools(t *testing.T) {
 	sb := &streamBackend{events: []orchestrator.Event{{Kind: orchestrator.EventContent, Text: "Ich lese "}},
 		ans: "Ich lese ", calls: []protocol.ToolCall{{ID: "call_1", Type: "function",
 			Function: protocol.ToolFunction{Name: "read_file", Arguments: `{"path":"main.go"}`}}}}
-	body := postStream(Handler(sb), "").Body.String()
+	body := postStream(Handler(sb, testToken), "").Body.String()
 	_, c, fin, _ := sse(t, body)
 	if c != "Ich lese " || fin != "tool_calls" ||
 		!strings.Contains(body, `"tool_calls":[{"function":{"name":"read_file","arguments":"{\"path\":\"main.go\"}"},"id":"call_1","index":0,"type":"function"}]`) {
@@ -512,8 +515,10 @@ func TestControlNotSaved(t *testing.T) {
 	post := func(path string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest("POST", path, nil)
 		req.RemoteAddr, req.Host = "127.0.0.1:5000", "127.0.0.1:7711"
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set(TokenHeader, testToken)
 		rec := httptest.NewRecorder()
-		Handler(fb).ServeHTTP(rec, req)
+		Handler(fb, testToken).ServeHTTP(rec, req)
 		return rec
 	}
 	if rec := post("/api/stop"); rec.Code != 200 || !strings.Contains(rec.Body.String(), "sofort-stopp") {

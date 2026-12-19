@@ -50,7 +50,7 @@ func postRerank(t *testing.T, b Backend, body string, header ...string) (int, ma
 		req.Header.Set(header[i], header[i+1])
 	}
 	rec := httptest.NewRecorder()
-	Handler(b).ServeHTTP(rec, req)
+	Handler(b, testToken).ServeHTTP(rec, req)
 	var out map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &out)
 	return rec.Code, out

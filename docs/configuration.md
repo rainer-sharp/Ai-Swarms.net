@@ -82,6 +82,7 @@ Accounts per peer from the signed receipts ([credit](../spec/credit.md)), shown 
 | `peers-<network_id>.json` | Most recently connected peers |
 | `jobs.json` | Asynchronous jobs and their answers, kept for 24 hours |
 | `profile.json` | Competence profile of the agents (see [usage](usage.md#feedback-and-competence-profile)) |
+| `gateway.token` | Token of the running node for changing management requests (pause, resume, stop, connect, ping); new at every start, see [web UI settings](../spec/settings.md) § 6 |
 | Files per membership network | Certificate, revocation lists, on an issuer its key and the register of open invitations |
 
 Never pass on key files and do not put them in a repository. Whoever has `identity.key` appears under your peer ID.

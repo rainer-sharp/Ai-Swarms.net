@@ -6,6 +6,14 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Security
+
+- **Management address protected against foreign web pages (CSRF):** a web page open in the browser of the operator could send simple `POST` requests to `127.0.0.1:7711` and so pause or stop the node or make it connect to a peer; it could not read the answer. Changing requests to `/api/` now have to be JSON, come from the node's own page or from no browser, and carry a token that the node creates at every start (`X-SwarmAiNet-Token`, file `gateway.token` in the data directory). The web UI and the commands `pause`, `resume`, `stop` and `ping` send it themselves; the OpenAI API under `/v1` is unchanged. ([web UI settings](spec/settings.md) § 6)
+
+### Upgrade notes
+
+- **Own scripts** that call `/api/pause`, `/api/resume`, `/api/stop`, `/api/connect` or `/api/ping` need `Content-Type: application/json` and the header `X-SwarmAiNet-Token` with the content of `<data_dir>/gateway.token`; otherwise they get `403`. Commands of an older version get `403` from an updated node; update the program file and the running node together, as `install.sh` does.
+
 ## [0.23.1] – 2026-12-17
 
 The helper of a private network on a VPS now carries recordings and long answers for members on the road: in a test, an application in a Docker container used a notebook node for transcription and evaluation instead of fixed servers, and longer recordings could exceed the previous relay limit of 8 MiB per connection. The program itself is unchanged; only the template for the VPS helper and the documentation are new. The protocol stays at version 0.1; nodes with 0.23.1 and 0.13.x to 0.23.0 work together.

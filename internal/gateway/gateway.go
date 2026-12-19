@@ -6,6 +6,7 @@
 package gateway
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"crypto/rand"
@@ -52,19 +53,27 @@ var indexHTML []byte
 
 const modelPrefix = "swarmainet"
 
-// Handler: Verwaltungsadresse, nur von localhost (node.gateway).
-func Handler(b Backend) http.Handler { return localOnly(newMux(b)) }
+// Handler: Verwaltungsadresse, nur von localhost (node.gateway). token ist
+// der Zufallswert dieses Starts, den ändernde Anfragen an /api/ tragen
+// müssen (spec/settings.md § 6).
+func Handler(b Backend, token string) http.Handler {
+	return localOnly(guardAPI(token, newMux(b, token)))
+}
 
 // APIHandler: dieselben Endpunkte ohne die localhost-Prüfung, nur für den
 // Fernzugriff (internal/remote), der Schlüssel und erlaubte Pfade prüft
 // (spec/remote-access.md § 6).
-func APIHandler(b Backend) http.Handler { return newMux(b) }
+func APIHandler(b Backend) http.Handler { return newMux(b, "") }
 
-func newMux(b Backend) *http.ServeMux {
+func newMux(b Backend, token string) *http.ServeMux {
 	mux := http.NewServeMux()
+	// Das Token steht nur in der Seite, die das Gateway selbst ausliefert;
+	// eine fremde Seite kann sie nicht lesen (keine CORS-Header).
+	page := bytes.Replace(indexHTML, []byte(tokenPlaceholder), []byte(token), 1)
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write(indexHTML)
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write(page)
 	})
 	mux.HandleFunc("GET /v1/models", func(w http.ResponseWriter, _ *http.Request) {
 		var data []map[string]any

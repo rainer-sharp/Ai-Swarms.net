@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="swarmainet-token" content="{{SWARMAINET_TOKEN}}">
 <title>AI-Swarms.net Knoten</title>
 <style>
   :root { --bg:#fafaf7; --fg:#1d1d1b; --muted:#6b6b66; --line:#e2e1dc; --accent:#2f6fd6; --bad:#b3261e; --ok:#1e7a3c; color-scheme: light; }
@@ -67,9 +68,10 @@
 </main>
 <script>
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const token = document.querySelector('meta[name="swarmainet-token"]').content;
 const shortId = s => s ? '…' + s.slice(-8) : '';
 async function post(path, body) {
-  const r = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: body ? JSON.stringify(body) : undefined});
+  const r = await fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-SwarmAiNet-Token': token}, body: body ? JSON.stringify(body) : undefined});
   const j = await r.json(); if (!r.ok) alert(j.error?.message || r.status); refresh();
 }
 function connectPeer() { const a = document.getElementById('addr').value.trim(); if (a) post('/api/connect', {addr: a}); }

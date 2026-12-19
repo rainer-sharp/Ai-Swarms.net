@@ -73,7 +73,7 @@ func (f *fakeJobs) CancelJob(_ context.Context, id string) (jobs.Job, bool, erro
 
 func TestJobsAPI(t *testing.T) {
 	b := &fakeJobs{store: jobs.Open("")}
-	srv := httptest.NewServer(Handler(b))
+	srv := httptest.NewServer(Handler(b, testToken))
 	defer srv.Close()
 	call := func(method, path, body string, header map[string]string) (int, map[string]any) {
 		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
@@ -145,7 +145,7 @@ func TestJobsAPI(t *testing.T) {
 	}
 
 	// Ein Backend ohne Aufträge hat keine /v1/jobs.
-	plain := httptest.NewServer(Handler(&fakeBackend{}))
+	plain := httptest.NewServer(Handler(&fakeBackend{}, testToken))
 	defer plain.Close()
 	resp, err := http.Post(plain.URL+"/v1/jobs", "application/json", strings.NewReader(chat("x")))
 	if err != nil {

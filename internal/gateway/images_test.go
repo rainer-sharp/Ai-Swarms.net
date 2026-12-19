@@ -22,7 +22,7 @@ func TestChatImages(t *testing.T) {
 		return fmt.Sprintf(`{"model":"swarmainet","messages":[{"role":"user","content":[{"type":"text","text":"Was zeigt das?"},{"type":"image_url","image_url":{"url":%q}}]}]}`, url)
 	}
 	fb := &fakeBackend{}
-	h := Handler(fb)
+	h := Handler(fb, testToken)
 	rec := do(h, "POST", "/v1/chat/completions", part(url), "127.0.0.1:5000", "127.0.0.1:7711")
 	if rec.Code != 200 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)

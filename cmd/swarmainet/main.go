@@ -236,7 +236,15 @@ func cmdRun(path string) error {
 	if err != nil {
 		return err
 	}
-	srv := &http.Server{Addr: cfg.Node.Gateway, Handler: gateway.Handler(backend), ReadHeaderTimeout: 10 * time.Second}
+	// Token dieses Starts für ändernde Verwaltungsanfragen (spec/settings.md § 6).
+	token, err := gateway.NewToken()
+	if err != nil {
+		return err
+	}
+	if err := gateway.WriteToken(cfg.Node.DataDir, token); err != nil {
+		return fmt.Errorf("token der verwaltung nicht geschrieben: %w", err)
+	}
+	srv := &http.Server{Addr: cfg.Node.Gateway, Handler: gateway.Handler(backend, token), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -261,6 +269,9 @@ func cmdAPI(path, method, endpoint string) error {
 		return err
 	}
 	req, _ := http.NewRequest(method, "http://"+cfg.Node.Gateway+endpoint, nil)
+	if method != http.MethodGet {
+		setManagementHeaders(req, cfg.Node.DataDir)
+	}
 	resp, err := (&http.Client{Timeout: 10 * time.Second}).Do(req)
 	if err != nil {
 		return fmt.Errorf("knoten nicht erreichbar (%s): %w", cfg.Node.Gateway, err)
@@ -277,6 +288,13 @@ func cmdAPI(path, method, endpoint string) error {
 		return fmt.Errorf("%s", resp.Status)
 	}
 	return nil
+}
+
+// setManagementHeaders: ändernde Verwaltungsanfragen brauchen JSON und das
+// Token des laufenden Knotens aus seinem Datenverzeichnis (spec/settings.md § 6).
+func setManagementHeaders(req *http.Request, dataDir string) {
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(gateway.TokenHeader, gateway.ReadToken(dataDir))
 }
 
 // cmdPSK schreibt einen libp2p-PSK (Format /key/swarm/psk/1.0.0/).
@@ -305,7 +323,9 @@ func cmdPing(path, target, network string) error {
 		return err
 	}
 	body, _ := json.Marshal(map[string]string{"peer": target, "network": network})
-	resp, err := (&http.Client{Timeout: 70 * time.Second}).Post("http://"+cfg.Node.Gateway+"/api/ping", "application/json", bytes.NewReader(body))
+	req, _ := http.NewRequest(http.MethodPost, "http://"+cfg.Node.Gateway+"/api/ping", bytes.NewReader(body))
+	setManagementHeaders(req, cfg.Node.DataDir)
+	resp, err := (&http.Client{Timeout: 70 * time.Second}).Do(req)
 	if err != nil {
 		return fmt.Errorf("knoten nicht erreichbar (%s): %w", cfg.Node.Gateway, err)
 	}

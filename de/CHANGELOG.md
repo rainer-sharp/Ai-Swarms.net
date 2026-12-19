@@ -6,6 +6,14 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Sicherheit
+
+- **Verwaltungsadresse gegen fremde Webseiten geschützt (CSRF):** Eine im Browser des Betreibers geöffnete Webseite konnte einfache `POST`-Anfragen an `127.0.0.1:7711` schicken und so den Knoten pausieren, stoppen oder mit einem Peer verbinden lassen; die Antwort konnte sie nicht lesen. Ändernde Anfragen an `/api/` müssen jetzt JSON sein, aus der eigenen Seite oder ohne Browser kommen und ein Token tragen, das der Knoten bei jedem Start erzeugt (`X-SwarmAiNet-Token`, Datei `gateway.token` im Datenverzeichnis). Weboberfläche und die Befehle `pause`, `resume`, `stop` und `ping` schicken es selbst; die OpenAI-API unter `/v1` bleibt unverändert. ([Einstellungen in der Weboberfläche](../spec/de/settings.md) § 6)
+
+### Hinweise zum Umstieg
+
+- **Eigene Skripte**, die `/api/pause`, `/api/resume`, `/api/stop`, `/api/connect` oder `/api/ping` aufrufen, brauchen `Content-Type: application/json` und den Header `X-SwarmAiNet-Token` mit dem Inhalt von `<data_dir>/gateway.token`; sonst bekommen sie `403`. Befehle einer älteren Version bekommen von einem aktualisierten Knoten `403`; Programmdatei und laufenden Knoten zusammen aktualisieren, wie es `install.sh` tut.
+
 ## [0.23.1] – 2026-12-17
 
 Der Helfer eines privaten Netzes auf einem VPS trägt jetzt Aufnahmen und lange Antworten für Mitglieder unterwegs: In einem Test nutzte eine Anwendung in einem Docker-Container einen Notebook-Knoten für Transkription und Bewertung statt fester Server, und längere Aufnahmen könnten die bisherige Relay-Grenze von 8 MiB je Verbindung überschreiten. Das Programm selbst ist unverändert; neu sind nur die Vorlage für den VPS-Helfer und die Dokumentation. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.23.1 und 0.13.x bis 0.23.0 arbeiten zusammen.

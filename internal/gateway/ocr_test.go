@@ -56,7 +56,7 @@ func postOCR(t *testing.T, b Backend, body any, header ...string) (int, map[stri
 		req.Header.Set(header[i], header[i+1])
 	}
 	rec := httptest.NewRecorder()
-	Handler(b).ServeHTTP(rec, req)
+	Handler(b, testToken).ServeHTTP(rec, req)
 	var out map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &out)
 	return rec.Code, out

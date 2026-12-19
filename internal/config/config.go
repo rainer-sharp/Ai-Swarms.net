@@ -639,6 +639,9 @@ func Load(path string) (Config, error) {
 	c := Default()
 	data, err := os.ReadFile(path)
 	if err != nil {
+		// Befehle wie pause oder stop nutzen ohne Datei die Voreinstellungen,
+		// das Datenverzeichnis mit aufgelöstem ~ (Token, spec/settings.md § 6).
+		c.Node.DataDir = expandHome(c.Node.DataDir)
 		return c, err
 	}
 	if err := checkModelEntries(data); err != nil {
