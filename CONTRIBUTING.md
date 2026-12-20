@@ -29,7 +29,16 @@ git tag -a v0.4.0 -m "AI-Swarms.net 0.4.0"
 git push origin v0.4.0
 ```
 
-The [release workflow](.github/workflows/release.yml) then tests, builds the archives for all platforms with [`scripts/build-release.sh`](scripts/build-release.sh) and attaches them with `SHA256SUMS` to the GitHub release; it takes the release text from the changelog. If the release already exists, only the files are added. The script also runs locally (`scripts/build-release.sh v0.4.0` writes to `dist/`).
+The [release workflow](.github/workflows/release.yml) then tests, builds the archives for all platforms with [`scripts/build-release.sh`](scripts/build-release.sh) and attaches them with `SHA256SUMS` to the GitHub release; it takes the release text from the changelog. A new release is created as a draft; if the release already exists, only the files are added (and an existing `SHA256SUMS.sig` is removed, because it no longer fits). The script also runs locally (`scripts/build-release.sh v0.4.0` writes to `dist/`).
+
+Then sign and publish on your own computer, with the tag checked out and the Go version from `go.mod`:
+
+```sh
+git checkout v0.4.0
+scripts/sign-release.sh v0.4.0
+```
+
+The script rebuilds the archives, signs `SHA256SUMS` only if it is byte-identical with the one on GitHub, checks the signature with the key from `install.sh` on `main`, uploads `SHA256SUMS.sig` and, after a question, publishes the draft. `install.sh` and `install.ps1` refuse unsigned releases from 0.25.0 on. Once, before the first signed release: `scripts/sign-release.sh init` creates the key (`~/.config/swarmainet-release/release_ed25519`, with a passphrase) and enters the public key in `install.sh` and `install.ps1`; commit and push both. Keep a backup of the private key offline; for a new key, run `init` again with `SWARMAINET_SIGNING_KEY` pointing to it: the old key stays entered until you remove it.
 
 ## Conventions
 

@@ -1,7 +1,8 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Installiert oder aktualisiert AI-Swarms.net aus dem neuesten Release, ohne root
-# und ohne Go (docs/installation.md). Prüft die Prüfsumme, legt das Programm nach
+# und ohne Go (docs/installation.md). Prüft die Signatur der Prüfsummen (ab
+# 0.25.0, mit ssh-keygen) und die Prüfsumme, legt das Programm nach
 # ~/.local/bin und startet `swarmainet setup`. Ist schon ein Knoten eingerichtet,
 # startet es nur dessen laufende Dienste mit der neuen Fassung neu.
 #
@@ -16,9 +17,28 @@ set -eu
 repo=rainer-sharp/Ai-Swarms.net
 bin=${SWARMAINET_BIN:-$HOME/.local/bin}
 
+# Öffentliche Release-Schlüssel, einer je Zeile (scripts/sign-release.sh init).
+# Ab first_signed muss SHA256SUMS mit einem von ihnen signiert sein.
+first_signed=0.25.0
+release_keys='
+# release-keys-begin
+# release-keys-end
+'
+ns=swarmainet-release
+
 fehler() {
 	printf 'Fehler: %s\n' "$*" >&2
 	exit 1
+}
+
+# ver_ge A B: Version A ist mindestens B (ohne v; eine Vorabversion zählt wie
+# ihre Version).
+ver_ge() {
+	awk -v a="$1" -v b="$2" 'BEGIN {
+		sub(/-.*/, "", a); sub(/-.*/, "", b); split(a, x, "."); split(b, y, ".")
+		for (i = 1; i <= 3; i++) if (x[i] + 0 != y[i] + 0) exit !(x[i] + 0 > y[i] + 0)
+		exit 0
+	}'
 }
 
 for t in curl tar uname mktemp; do
@@ -56,6 +76,22 @@ trap 'rm -rf "$tmp"' EXIT INT TERM
 printf 'Lade AI-Swarms.net %s (%s/%s) …\n' "$version" "$os" "$arch"
 curl -fsSL -o "$tmp/$name.tar.gz" "$base/$name.tar.gz" || fehler "Download von $name.tar.gz fehlgeschlagen"
 curl -fsSL -o "$tmp/SHA256SUMS" "$base/SHA256SUMS" || fehler "Download von SHA256SUMS fehlgeschlagen"
+
+# Signatur der Prüfsummen: Ohne sie schützt SHA256SUMS nur vor kaputten
+# Downloads, nicht vor einem manipulierten Release.
+if ver_ge "${version#v}" "$first_signed"; then
+	command -v ssh-keygen >/dev/null 2>&1 ||
+		fehler "ssh-keygen fehlt (Paket openssh-client); es prüft die Signatur des Releases"
+	curl -fsSL -o "$tmp/SHA256SUMS.sig" "$base/SHA256SUMS.sig" ||
+		fehler "$version ist nicht signiert (SHA256SUMS.sig fehlt); nicht installiert"
+	printf '%s\n' "$release_keys" | awk -v ns="$ns" '/^ssh-ed25519 / { print ns " namespaces=\"" ns "\" " $0 }' > "$tmp/allowed_signers"
+	[ -s "$tmp/allowed_signers" ] || fehler "kein Release-Schlüssel in diesem Skript"
+	ssh-keygen -Y verify -f "$tmp/allowed_signers" -I "$ns" -n "$ns" -s "$tmp/SHA256SUMS.sig" < "$tmp/SHA256SUMS" >/dev/null 2>&1 ||
+		fehler "Signatur von SHA256SUMS ungültig; nicht installiert"
+	echo "Signatur in Ordnung."
+else
+	printf 'Hinweis: %s ist älter als %s und nicht signiert; geprüft wird nur die Prüfsumme.\n' "$version" "$first_signed" >&2
+fi
 
 want=$(awk -v f="$name.tar.gz" '$2 == f || $2 == "*" f { print $1 }' "$tmp/SHA256SUMS")
 [ -n "$want" ] || fehler "$name.tar.gz fehlt in SHA256SUMS"

@@ -29,7 +29,16 @@ git tag -a v0.4.0 -m "AI-Swarms.net 0.4.0"
 git push origin v0.4.0
 ```
 
-Der [Release-Workflow](../.github/workflows/release.yml) testet dann, baut mit [`scripts/build-release.sh`](../scripts/build-release.sh) die Archive für alle Plattformen und hängt sie mit `SHA256SUMS` an das GitHub-Release; den Text nimmt er aus dem englischen Changelog. Gibt es das Release schon, werden nur die Dateien ergänzt. Das Skript läuft auch lokal (`scripts/build-release.sh v0.4.0` schreibt nach `dist/`).
+Der [Release-Workflow](../.github/workflows/release.yml) testet dann, baut mit [`scripts/build-release.sh`](../scripts/build-release.sh) die Archive für alle Plattformen und hängt sie mit `SHA256SUMS` an das GitHub-Release; den Text nimmt er aus dem englischen Changelog. Ein neues Release entsteht als Entwurf; gibt es das Release schon, werden nur die Dateien ergänzt (und eine vorhandene `SHA256SUMS.sig` entfernt, weil sie nicht mehr passt). Das Skript läuft auch lokal (`scripts/build-release.sh v0.4.0` schreibt nach `dist/`).
+
+Danach auf dem eigenen Rechner signieren und veröffentlichen, mit ausgechecktem Tag und der Go-Version aus `go.mod`:
+
+```sh
+git checkout v0.4.0
+scripts/sign-release.sh v0.4.0
+```
+
+Das Skript baut die Archive nach, signiert `SHA256SUMS` nur, wenn sie Byte für Byte mit der auf GitHub übereinstimmt, prüft die Signatur mit dem Schlüssel aus `install.sh` auf `main`, lädt `SHA256SUMS.sig` hoch und veröffentlicht den Entwurf nach einer Rückfrage. `install.sh` und `install.ps1` lehnen unsignierte Releases ab 0.25.0 ab. Einmal vor dem ersten signierten Release: `scripts/sign-release.sh init` erzeugt den Schlüssel (`~/.config/swarmainet-release/release_ed25519`, mit Passphrase) und trägt den öffentlichen Schlüssel in `install.sh` und `install.ps1` ein; beide committen und pushen. Den privaten Schlüssel offline sichern; für einen neuen Schlüssel `init` noch einmal mit `SWARMAINET_SIGNING_KEY` auf ihn aufrufen: Der alte bleibt eingetragen, bis man ihn entfernt.
 
 ## Konventionen
 

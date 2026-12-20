@@ -16,7 +16,7 @@ On Linux and macOS, one command installs the latest release and sets up the node
 curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.sh | sh
 ```
 
-[`install.sh`](../install.sh) downloads the archive for the system, checks it against `SHA256SUMS`, puts the program into `~/.local/bin` and starts `swarmainet setup`. `setup` asks a few questions:
+[`install.sh`](../install.sh) downloads the archive for the system, checks the signature of `SHA256SUMS` (from version 0.25.0, with `ssh-keygen`, see [signed releases](#signed-releases)) and the archive against `SHA256SUMS`, puts the program into `~/.local/bin` and starts `swarmainet setup`. `setup` asks a few questions:
 
 1. **Network:** the open network, an own private network, or an invitation link (private network, group network or open network with an entry point).
 2. **Models:** it looks for Ollama, llama.cpp, LM Studio and vLLM on their usual ports, lists their models and asks which to use; further servers in the LAN can be added by URL. With Ollama it also takes over context length and whether a model handles tools and images. Without models, the node only submits tasks and carries the network.
@@ -39,7 +39,7 @@ In PowerShell (Windows PowerShell 5.1 or PowerShell 7):
 irm https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.ps1 | iex
 ```
 
-[`install.ps1`](../install.ps1) downloads the Windows archive, checks it against `SHA256SUMS`, puts the program into `%LOCALAPPDATA%\Programs\AI-Swarms.net`, adds that folder to the user's `PATH` and starts `swarmainet setup`. The installation itself needs no administrator rights.
+[`install.ps1`](../install.ps1) downloads the Windows archive, checks the signature of `SHA256SUMS` (from version 0.25.0, with `ssh-keygen` from the OpenSSH client of Windows, see [signed releases](#signed-releases)) and the archive against `SHA256SUMS`, puts the program into `%LOCALAPPDATA%\Programs\AI-Swarms.net`, adds that folder to the user's `PATH` and starts `swarmainet setup`. The installation itself needs no administrator rights.
 
 - **Start with the computer:** instead of a systemd service, `setup` creates a scheduled task in the folder `\AI-Swarms.net\` of the Task Scheduler. It starts the node at boot, as your user without a stored password and without a window, and restarts it if it fails. A firewall rule allows incoming connections in private and domain networks, not in public ones. Task and rule need one confirmation of User Account Control; without it, `setup` shows the start command instead.
 - **Log:** the task writes to `swarmainet.log` next to the configuration (`run -log FILE`; from 10 MiB, a start moves the old file to `.1`). Follow it with `Get-Content -Encoding UTF8 -Wait -Tail 20 "$HOME\.swarmainet\swarmainet.log"`.
@@ -65,9 +65,27 @@ swarmainet version
 
 - **macOS:** the archives are named `…_darwin_arm64.tar.gz` (Apple silicon) or `…_darwin_amd64.tar.gz` (Intel); check with `shasum -a 256 -c SHA256SUMS --ignore-missing`. The program is not signed; macOS blocks it until the quarantine flag is removed: `xattr -d com.apple.quarantine swarmainet`.
 - **Windows:** a ZIP archive with `swarmainet.exe`; check with `Get-FileHash swarmainet_….zip` in PowerShell and compare with `SHA256SUMS`. SmartScreen may warn about an unknown publisher.
+- **Signature:** from version 0.25.0, see [signed releases](#signed-releases).
 - **Reproducible:** the archives are built by [`scripts/build-release.sh`](../scripts/build-release.sh) on GitHub. Checking out the tag and running the script with the Go version from `go.mod` should produce byte-identical archives.
 
 `swarmainet version` shows the version; a running node also reports it in `swarmainet status` and at start-up. A build of your own reports the Git commit instead (`dev-1a2b3c4d`).
+
+### Signed releases
+
+From version 0.25.0, every release contains `SHA256SUMS.sig`, an SSH signature of `SHA256SUMS` (Ed25519, namespace `swarmainet-release`). The maintainer creates it on their own computer after rebuilding the archives and comparing them byte for byte with those on GitHub ([`scripts/sign-release.sh`](../scripts/sign-release.sh)); the private key is never on GitHub. Until it is signed, a new release stays a draft, so `/releases/latest` always points to a signed one.
+
+`install.sh` and `install.ps1` contain the public key and refuse to install a release from 0.25.0 on whose signature is missing or invalid; older releases are installed with a note after the checksum check. They need `ssh-keygen` (OpenSSH 8.1 or later): on Linux in the package `openssh-client`, on macOS and Windows 10/11 it is already there (on Windows under *Settings > System > Optional features > OpenSSH Client*, if it has been removed).
+
+Checking by hand, next to the downloaded `SHA256SUMS`:
+
+```sh
+curl -LO https://github.com/rainer-sharp/Ai-Swarms.net/releases/download/v$v/SHA256SUMS.sig
+curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/install.sh |
+  awk '/^ssh-ed25519 / { print "swarmainet-release namespaces=\"swarmainet-release\" " $0 }' > allowed_signers
+ssh-keygen -Y verify -f allowed_signers -I swarmainet-release -n swarmainet-release -s SHA256SUMS.sig < SHA256SUMS
+```
+
+**What the signature protects against:** release files replaced on GitHub, and a manipulated release workflow, because it cannot sign. It does not protect against a manipulated `install.sh` on `main`, which could carry another key. Whoever wants to notice that keeps `allowed_signers` from the first installation and uses it for later checks: a changed key then shows.
 
 ## Building from source
 

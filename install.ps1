@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Installiert oder aktualisiert AI-Swarms.net unter Windows aus dem neuesten Release,
-# ohne Go (docs/installation.md). Prüft die Prüfsumme, legt das Programm nach
+# ohne Go (docs/installation.md). Prüft die Signatur der Prüfsummen (ab 0.25.0,
+# mit ssh-keygen aus dem OpenSSH-Client von Windows) und die Prüfsumme, legt das Programm nach
 # %LOCALAPPDATA%\Programs\AI-Swarms.net, trägt es in den PATH des Benutzers ein und
 # startet `swarmainet setup`. Ist schon ein Knoten eingerichtet, startet es nur
 # dessen geplante Aufgaben mit der neuen Fassung neu.
@@ -19,6 +20,15 @@ $ProgressPreference = 'SilentlyContinue' # sonst lädt Invoke-WebRequest in Powe
 
 $repo = 'rainer-sharp/Ai-Swarms.net'
 $taskFolder = '\AI-Swarms.net\'
+
+# Öffentliche Release-Schlüssel, einer je Zeile (scripts/sign-release.sh init).
+# Ab $firstSigned muss SHA256SUMS mit einem von ihnen signiert sein.
+$firstSigned = [version]'0.25.0'
+$releaseKeys = @'
+# release-keys-begin
+# release-keys-end
+'@
+$ns = 'swarmainet-release'
 
 # throw statt exit: Über `irm | iex` liefe exit im Fenster des Benutzers und
 # schlösse es.
@@ -56,8 +66,39 @@ try {
 	} catch {
 		Fehler "Download fehlgeschlagen: $_"
 	}
+
+	# Signatur der Prüfsummen: Ohne sie schützt SHA256SUMS nur vor kaputten
+	# Downloads, nicht vor einem manipulierten Release.
+	$sums = Join-Path $tmp 'SHA256SUMS'
+	if ([version]($Version.TrimStart('v') -replace '-.*$', '') -ge $firstSigned) {
+		$sshKeygen = (Get-Command ssh-keygen.exe -ErrorAction SilentlyContinue).Source
+		if (-not $sshKeygen) {
+			Fehler ('ssh-keygen fehlt; es prüft die Signatur des Releases. Einrichten unter Einstellungen > System > Optionale Features > OpenSSH-Client, ' +
+				'oder als Administrator: Add-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0')
+		}
+		$sig = Join-Path $tmp 'SHA256SUMS.sig'
+		try {
+			Invoke-WebRequest -UseBasicParsing "$base/SHA256SUMS.sig" -OutFile $sig
+		} catch {
+			Fehler "$Version ist nicht signiert (SHA256SUMS.sig fehlt); nicht installiert"
+		}
+		$allowed = Join-Path $tmp 'allowed_signers'
+		$lines = @($releaseKeys -split "\r?\n" | Where-Object { $_ -match '^ssh-ed25519 ' } | ForEach-Object { "$ns namespaces=`"$ns`" $_" })
+		if ($lines.Count -eq 0) { Fehler 'kein Release-Schlüssel in diesem Skript' }
+		[IO.File]::WriteAllLines($allowed, [string[]]$lines) # UTF-8 ohne BOM
+		# Start-Process leitet die Datei unverändert auf stdin; eine Pipeline in
+		# PowerShell 5.1 würde sie umkodieren. Pfade in Anführungszeichen, weil
+		# Benutzerordner Leerzeichen enthalten können.
+		$p = Start-Process -FilePath $sshKeygen -NoNewWindow -Wait -PassThru `
+			-ArgumentList '-Y', 'verify', '-f', "`"$allowed`"", '-I', $ns, '-n', $ns, '-s', "`"$sig`"" `
+			-RedirectStandardInput $sums -RedirectStandardOutput (Join-Path $tmp 'verify.out') -RedirectStandardError (Join-Path $tmp 'verify.err')
+		if ($p.ExitCode -ne 0) { Fehler 'Signatur von SHA256SUMS ungültig; nicht installiert' }
+		Write-Host 'Signatur in Ordnung.'
+	} else {
+		Write-Host "Hinweis: $Version ist älter als $firstSigned und nicht signiert; geprüft wird nur die Prüfsumme."
+	}
 	$want = $null
-	foreach ($line in Get-Content (Join-Path $tmp 'SHA256SUMS')) {
+	foreach ($line in Get-Content $sums) {
 		$f = $line -split '\s+'
 		if ($f.Count -ge 2 -and $f[1].TrimStart('*') -eq "$name.zip") { $want = $f[0].ToLower() }
 	}

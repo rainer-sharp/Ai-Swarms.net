@@ -3,7 +3,10 @@ name: Release
 # Bei einem Tag v* (etwa v0.4.0): testen, Archive für alle Plattformen bauen
 # (scripts/build-release.sh) und mit SHA256SUMS an das GitHub-Release hängen.
 # Gibt es das Release schon (im Browser angelegt), werden nur die Dateien
-# ergänzt; sonst entsteht es mit dem Abschnitt der Version aus CHANGELOG.md.
+# ergänzt; sonst entsteht es als Entwurf mit dem Abschnitt der Version aus
+# CHANGELOG.md. Signiert und veröffentlicht wird lokal beim Maintainer
+# (scripts/sign-release.sh), damit der Release-Schlüssel nie bei GitHub liegt;
+# bis dahin zeigt /releases/latest auf das vorige Release.
 on:
   push:
     tags: ['v*']
@@ -35,9 +38,12 @@ jobs:
           tag="$GITHUB_REF_NAME"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" dist/* --clobber
+            # Neue SHA256SUMS: Eine vorhandene Signatur passt nicht mehr und
+            # muss neu erstellt werden (scripts/sign-release.sh).
+            gh release delete-asset "$tag" SHA256SUMS.sig --yes 2>/dev/null || true
           else
             pre=""
             case "$tag" in *-*) pre="--prerelease" ;; esac
-            gh release create "$tag" dist/* --verify-tag $pre \
+            gh release create "$tag" dist/* --verify-tag --draft $pre \
               --title "AI-Swarms.net ${tag#v}" --notes-file notes.md
           fi
