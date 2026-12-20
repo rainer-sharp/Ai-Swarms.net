@@ -7,9 +7,12 @@ package receipt
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -84,12 +87,22 @@ type Store struct {
 	subs []func(Receipt)
 }
 
+// maxLine: längste Zeile, die OpenStore noch einliest; eine Quittung ist
+// wenige hundert Byte groß.
+const maxLine = 1 << 20
+
+// OpenStore liest die Quittungen aus path. Es übernimmt nur vollständig
+// signierte Quittungen, jede einmal; andere Zeilen werden mit ihrer
+// Zeilennummer gemeldet und übersprungen. Ein unvollständiges Dateiende (etwa
+// nach einem Absturz mitten im Schreiben) wird nach path+".damaged" gesichert
+// und abgeschnitten, damit die nächste Quittung nicht daran hängt und mit ihm
+// verloren geht.
 func OpenStore(path string) (*Store, error) {
 	s := &Store{path: path, seen: make(map[string]bool)}
 	if path == "" {
 		return s, nil
 	}
-	f, err := os.Open(path)
+	f, err := os.OpenFile(path, os.O_RDWR, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return s, nil
 	}
@@ -97,16 +110,78 @@ func OpenStore(path string) (*Store, error) {
 		return nil, err
 	}
 	defer f.Close()
-	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 64*1024), 1024*1024)
-	for sc.Scan() {
-		var r Receipt
-		if json.Unmarshal(sc.Bytes(), &r) == nil {
-			s.seen[key(&r)] = true
-			s.all = append(s.all, r)
+	rd := bufio.NewReader(f)
+	var off int64 // Anfang der aktuellen Zeile
+	for n := 1; ; n++ {
+		line, err := rd.ReadBytes('\n')
+		if err == io.EOF {
+			if len(line) > 0 {
+				if err := s.repairTail(f, off, line, n); err != nil {
+					return nil, err
+				}
+			}
+			return s, nil
 		}
+		if err != nil {
+			return nil, err
+		}
+		off += int64(len(line))
+		s.load(line, n)
 	}
-	return s, sc.Err()
+}
+
+// load übernimmt eine Zeile der Datei, wenn sie eine gültige, noch nicht
+// bekannte Quittung enthält.
+func (s *Store) load(line []byte, n int) bool {
+	if len(bytes.TrimSpace(line)) == 0 {
+		return false
+	}
+	var r Receipt
+	reason := ""
+	if len(line) > maxLine {
+		reason = "zeile zu lang"
+	} else if err := json.Unmarshal(line, &r); err != nil {
+		reason = "kein gültiges json"
+	} else if err := r.Verify(); err != nil {
+		reason = "signatur ungültig: " + err.Error()
+	} else if s.seen[key(&r)] {
+		reason = "doppelt"
+	}
+	if reason != "" {
+		slog.Warn("quittungen: zeile übersprungen", "datei", s.path, "zeile", n, "grund", reason)
+		return false
+	}
+	s.seen[key(&r)] = true
+	s.all = append(s.all, r)
+	return true
+}
+
+// repairTail behandelt ein Dateiende ohne Zeilenumbruch: Ist es eine gültige
+// Quittung, fehlt nur der Umbruch; sonst wird es gesichert und abgeschnitten.
+func (s *Store) repairTail(f *os.File, off int64, tail []byte, n int) error {
+	if s.load(tail, n) {
+		_, err := f.WriteAt([]byte{'\n'}, off+int64(len(tail)))
+		return err
+	}
+	if len(bytes.TrimSpace(tail)) > 0 {
+		bak, err := os.OpenFile(s.path+".damaged", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		if err != nil {
+			return fmt.Errorf("quittungen: beschädigtes dateiende nicht gesichert: %w", err)
+		}
+		_, err = bak.Write(append(append([]byte(nil), tail...), '\n'))
+		if cerr := bak.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			return fmt.Errorf("quittungen: beschädigtes dateiende nicht gesichert: %w", err)
+		}
+		slog.Warn("quittungen: unvollständiges dateiende abgeschnitten", "datei", s.path, "zeile", n,
+			"bytes", len(tail), "gesichert_in", s.path+".damaged")
+	}
+	if err := f.Truncate(off); err != nil {
+		return fmt.Errorf("quittungen: beschädigtes dateiende nicht abgeschnitten: %w", err)
+	}
+	return nil
 }
 
 func key(r *Receipt) string { return r.TaskID + "/" + r.SubtaskID + "/" + r.Provider }
@@ -130,7 +205,13 @@ func (s *Store) Add(r Receipt) error {
 			return err
 		}
 		line, _ := json.Marshal(r)
+		st, serr := f.Stat()
 		_, err = f.Write(append(line, '\n'))
+		if err != nil && serr == nil {
+			// Keine halbe Zeile stehen lassen, an die die nächste anschließt;
+			// gelingt das nicht, repariert OpenStore beim nächsten Start.
+			_ = f.Truncate(st.Size())
+		}
 		if cerr := f.Close(); err == nil {
 			err = cerr
 		}

@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- **Quittungen überstehen einen Absturz beim Schreiben:** Endete der Knoten mitten im Schreiben einer Quittung (Stromausfall, volle Platte), blieb die unvollständige Zeile am Ende von `receipts.jsonl` stehen, die nächste Quittung wurde daran angehängt, und beide gingen beim nächsten Start verloren; der Kredit zählte dann weniger Arbeit, als geleistet war. Der Knoten sichert ein unvollständiges Dateiende jetzt nach `receipts.jsonl.damaged` und schneidet es ab, bevor er wieder schreibt, und ein gescheiterter Schreibvorgang hinterlässt keine halbe Zeile mehr. Beim Einlesen übernimmt er nur von beiden Seiten signierte Quittungen, jede einmal, sodass eine in der Datei doppelte Quittung im Kredit nicht mehr doppelt zählt; übersprungene Zeilen erscheinen mit Zeilennummer im Log.
+
 ## [0.24.0] – 2026-12-19
 
 Die Verwaltung eines Knotens ist jetzt gegen Webseiten geschützt, die im Browser des Betreibers offen sind: Bisher konnte eine solche Seite den Knoten pausieren, stoppen oder mit einem Peer verbinden lassen. Eigene Skripte, die die Verwaltung aufrufen, brauchen ab jetzt ein Token (siehe Hinweise zum Umstieg). Außerdem zeigt ein Beispiel Open WebUI neben einem Knoten, mit Chat, Sprache, Bildern, OCR und Dokumentensuche über den Schwarm, und ein Entwurf beschreibt Einstellungen in der Weboberfläche. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.24.0 und 0.13.x bis 0.23.1 arbeiten zusammen.

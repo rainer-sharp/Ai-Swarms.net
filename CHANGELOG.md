@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Fixed
+
+- **Receipts survive a crash while writing:** if the node stopped in the middle of writing a receipt (power loss, full disk), the incomplete line stayed at the end of `receipts.jsonl`, the next receipt was appended to it, and both were lost at the next start; the credit then counted less work than was done. The node now saves an incomplete end of the file to `receipts.jsonl.damaged` and cuts it off before writing again, and a failed write no longer leaves half a line. When loading, it only takes receipts signed by both sides, each once, so that a receipt duplicated in the file is no longer counted twice in the credit; skipped lines are logged with their line number.
+
 ## [0.24.0] – 2026-12-19
 
 The management of a node is now protected against web pages open in the operator's browser: until now, such a page could pause or stop the node or make it connect to a peer. Own scripts that call the management need a token from now on (see the upgrade notes). In addition, an example shows Open WebUI next to a node, using chat, speech, images, OCR and document search through the swarm, and a draft specifies settings in the web UI. The protocol stays at version 0.1; nodes with 0.24.0 and 0.13.x to 0.23.1 work together.
