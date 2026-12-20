@@ -49,6 +49,8 @@ balance(me, P) = units received from P  −  units given to P   (+ bonuses I gra
 - The account belongs to the **identity** (peer ID), not to the network. A node that takes part in several networks with its own key per network (P2P layer § 9) has separate accounts there; that is intended, so that open and private participation cannot be linked.
 - Old work fades: a unit loses half of its value after `credit.half_life_d` days (default 90), so that a peer cannot live forever on early contributions and the store does not need to keep everything.
 - Receipts are only kept locally (`receipts.jsonl`); accounts are never published.
+- The store does not grow without bound: receipts older than `credit.receipt_retention_d` days are dropped (default: eight half-lives, 720 days with `half_life_d` 90; after that a receipt counts for less than 0.4 % of its value; without fading there is no age limit), and above `credit.max_receipts` (default 100,000) the oldest are dropped. The node prunes at the start and once a day, and when the maximum is exceeded by a tenth; it then rewrites the file atomically. A running node keeps dropped receipts in its accounts until the next start.
+- When loading, the node only takes receipts signed by both sides, each once. Invalid lines and an incomplete end of the file (for example after a crash while writing) are saved to `receipts.jsonl.damaged` and removed from the store.
 
 ## 4. Credit limit and admission
 

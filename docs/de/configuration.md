@@ -44,6 +44,8 @@ Konten je Peer aus den signierten Quittungen ([Kredit](../../spec/de/credit.md))
 | `max_units` | `2000` | Höchste Kreditgrenze |
 | `unchoke_share` | `0.1` | Anteil der Slot-Zeit (`resources.hardware.max_parallel_jobs`), den sich Peers, die noch nichts geleistet haben, und Peers jenseits ihrer Grenze teilen; zugleich höchstens dieser Anteil der Slots (aufgerundet, mindestens einer), je Peer ein Teilauftrag; `0`: solche Peers bekommen keine Arbeit |
 | `members` | `false` | Die Grenze auch für Mitglieder eines Mitgliedsnetzes anwenden (große Gruppen) |
+| `receipt_retention_d` | `0` | So viele Tage bleiben Quittungen gespeichert; `0`: acht Halbwertszeiten (720 Tage bei `half_life_d` 90), ohne Verblassen ohne Altersgrenze |
+| `max_receipts` | `100000` | Höchstens so viele Quittungen; darüber fallen die ältesten weg; `0`: unbegrenzt |
 
 ## Netz-Schlüssel (`node.…`)
 

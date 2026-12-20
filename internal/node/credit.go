@@ -10,10 +10,22 @@ import (
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/config"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/credit"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/receipt"
 )
 
 func creditParams(c config.Credit) credit.Params {
 	return credit.Params{HalfLifeD: c.HalfLifeD, NewcomerUnits: c.NewcomerUnits, Growth: c.Growth, MaxUnits: c.MaxUnits}
+}
+
+// receiptRetention: was der Quittungsspeicher behält (spec/credit.md § 3).
+// Ohne Angabe acht Halbwertszeiten: danach zählt eine Quittung im Kredit
+// weniger als 0,4 %; ohne Verblassen ohne Altersgrenze.
+func receiptRetention(c config.Credit) receipt.Retention {
+	d := c.ReceiptRetentionD
+	if d == 0 {
+		d = 8 * c.HalfLifeD
+	}
+	return receipt.Retention{MaxAge: time.Duration(d * float64(24*time.Hour)), MaxCount: c.MaxReceipts}
 }
 
 // CreditJSON zeigt die Konten je Peer (GET /api/credit, spec/credit.md).

@@ -44,6 +44,8 @@ Accounts per peer from the signed receipts ([credit](../spec/credit.md)), shown 
 | `max_units` | `2000` | Highest credit limit |
 | `unchoke_share` | `0.1` | Share of the slot time (`resources.hardware.max_parallel_jobs`) that peers which have not provided anything yet and peers beyond their limit share; at the same time at most this share of the slots (rounded up, at least one), one subtask per peer; `0`: such peers get no work |
 | `members` | `false` | Also apply the limit to members of a membership network (large groups) |
+| `receipt_retention_d` | `0` | Days that receipts are kept; `0`: eight half-lives (720 days with `half_life_d` 90), without fading no age limit |
+| `max_receipts` | `100000` | At most this many receipts; above it the oldest are dropped; `0`: no limit |
 
 ## Network keys (`node.…`)
 

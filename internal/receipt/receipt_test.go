@@ -55,12 +55,15 @@ func TestTwoSidedReceipt(t *testing.T) {
 }
 
 // signed: eine von beiden Seiten signierte Quittung für den Teilauftrag sub.
-func signed(t *testing.T, sub string) Receipt {
+func signed(t *testing.T, sub string) Receipt { return signedAt(t, sub, time.Now()) }
+
+// signedAt wie signed, abgeschlossen zur Zeit at.
+func signedAt(t *testing.T, sub string, at time.Time) Receipt {
 	t.Helper()
 	coord, _ := identity.New()
 	prov, _ := identity.New()
 	r := Receipt{TaskID: "t", SubtaskID: sub, Coordinator: coord.ID.String(), Provider: prov.ID.String(),
-		Status: "ok", FinishedAt: time.Now(), DurationMs: 1200, PromptTokens: 10, CompletionTokens: 20}
+		Status: "ok", FinishedAt: at.UTC().Truncate(time.Millisecond), DurationMs: 1200, PromptTokens: 10, CompletionTokens: 20}
 	if err := r.SignAsCoordinator(coord); err != nil {
 		t.Fatal(err)
 	}
@@ -160,6 +163,13 @@ func TestStoreSkipsInvalidLines(t *testing.T) {
 	if s.Count() != 1 || len(got) != 1 || got[0].SubtaskID != "a" {
 		t.Fatalf("count=%d subscribe=%d, erwartet 1", s.Count(), len(got))
 	}
+	// Die Datei ist bereinigt, die ungültigen Zeilen sind gesichert.
+	if n := lines(t, path); n != 1 {
+		t.Fatalf("datei hat %d zeilen, erwartet 1", n)
+	}
+	if bak, _ := os.ReadFile(path + ".damaged"); !strings.Contains(string(bak), "kein json") || !strings.Contains(string(bak), "99999") {
+		t.Fatalf("ungültige zeilen nicht gesichert: %q", bak)
+	}
 	// Die übersprungenen Zeilen behindern weitere Quittungen nicht.
 	if err := s.Add(signed(t, "b")); err != nil {
 		t.Fatal(err)
@@ -189,5 +199,127 @@ func TestStoreStableAcrossRestarts(t *testing.T) {
 				t.Fatalf("quittung %d nach neustart verändert", i)
 			}
 		}
+	}
+}
+
+func lines(t *testing.T, path string) int {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.Count(string(b), "\n")
+}
+
+// Beim Start fallen abgelaufene Quittungen weg, auch aus der Datei, und
+// erreichen den Kredit nicht mehr (Prüfprotokoll B1).
+func TestStoreRetentionAgeOnOpen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "receipts.jsonl")
+	s, _ := OpenStore(path)
+	now := time.Now()
+	for i, age := range []time.Duration{800, 400, 10, 0} {
+		if err := s.Add(signedAt(t, fmt.Sprint(i), now.Add(-age*24*time.Hour))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := OpenStoreWith(path, Retention{MaxAge: 720 * 24 * time.Hour})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	s.Subscribe(func(r Receipt) { got = append(got, r.SubtaskID) })
+	if strings.Join(got, ",") != "1,2,3" {
+		t.Fatalf("behalten: %v, erwartet 1,2,3", got)
+	}
+	if n := lines(t, path); n != 3 {
+		t.Fatalf("datei hat %d zeilen, erwartet 3", n)
+	}
+	// Eine schon abgelaufene Quittung wird gar nicht erst gespeichert.
+	if err := s.Add(signedAt(t, "alt", now.Add(-1000*24*time.Hour))); err != nil || s.Count() != 3 {
+		t.Fatalf("abgelaufene quittung gespeichert: %v count=%d", err, s.Count())
+	}
+}
+
+// Über der Höchstzahl fallen die ältesten weg; im Betrieb erst, wenn sie um
+// ein Zehntel überschritten ist, damit nicht jede Quittung die Datei neu
+// schreibt.
+func TestStoreRetentionCount(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "receipts.jsonl")
+	s, err := OpenStoreWith(path, Retention{MaxCount: 20})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 22 {
+		if err := s.Add(signed(t, fmt.Sprint(i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s.Count() != 22 || lines(t, path) != 22 {
+		t.Fatalf("vor der schwelle: count=%d zeilen=%d, erwartet 22", s.Count(), lines(t, path))
+	}
+	if err := s.Add(signed(t, "22")); err != nil {
+		t.Fatal(err)
+	}
+	if s.Count() != 20 || lines(t, path) != 20 {
+		t.Fatalf("nach der schwelle: count=%d zeilen=%d, erwartet 20", s.Count(), lines(t, path))
+	}
+	if all := s.All(); all[0].SubtaskID != "3" || all[19].SubtaskID != "22" {
+		t.Fatalf("falsche quittungen behalten: %s … %s", all[0].SubtaskID, all[19].SubtaskID)
+	}
+	// Nach dem Aufräumen gehen neue Quittungen weiter in die Datei.
+	if err := s.Add(signed(t, "23")); err != nil {
+		t.Fatal(err)
+	}
+	s, _ = OpenStoreWith(path, Retention{MaxCount: 10})
+	if all := s.All(); len(all) != 10 || all[0].SubtaskID != "14" || all[9].SubtaskID != "23" {
+		t.Fatalf("nach neustart mit 10: %d quittungen", len(all))
+	}
+	if n := lines(t, path); n != 10 {
+		t.Fatalf("datei hat %d zeilen, erwartet 10", n)
+	}
+}
+
+// Ein laufender Knoten sieht einmal am Tag nach abgelaufenen Quittungen.
+func TestStoreRetentionAgeWhileRunning(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "receipts.jsonl")
+	s, err := OpenStoreWith(path, Retention{MaxAge: 30 * 24 * time.Hour})
+	if err != nil {
+		t.Fatal(err)
+	}
+	clock := time.Now()
+	s.now = func() time.Time { return clock }
+	if err := s.Add(signedAt(t, "a", clock)); err != nil {
+		t.Fatal(err)
+	}
+	clock = clock.Add(31 * 24 * time.Hour)
+	if err := s.Add(signedAt(t, "b", clock)); err != nil {
+		t.Fatal(err)
+	}
+	if all := s.All(); len(all) != 1 || all[0].SubtaskID != "b" || lines(t, path) != 1 {
+		t.Fatalf("nach 31 tagen: %d quittungen, %d zeilen", len(all), lines(t, path))
+	}
+	// Dieselbe Quittung später noch einmal: abgelaufen, also nicht gespeichert.
+	r := signedAt(t, "c", clock.Add(-40*24*time.Hour))
+	if err := s.Add(r); err != nil || s.Count() != 1 {
+		t.Fatalf("abgelaufene quittung gespeichert: %v count=%d", err, s.Count())
+	}
+}
+
+// Ohne Grenzen und ohne übersprungene Zeilen bleibt die Datei unberührt.
+func TestStoreOpenLeavesCleanFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "receipts.jsonl")
+	s, _ := OpenStore(path)
+	for i := range 3 {
+		if err := s.Add(signed(t, fmt.Sprint(i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, _ := os.Stat(path)
+	if _, err := OpenStoreWith(path, Retention{MaxAge: time.Hour, MaxCount: 10}); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := os.Stat(path)
+	if !os.SameFile(before, after) {
+		t.Fatal("saubere datei neu geschrieben")
 	}
 }

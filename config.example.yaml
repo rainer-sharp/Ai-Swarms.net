@@ -179,6 +179,8 @@ credit:
   max_units: 2000                   # höchste Kreditgrenze
   unchoke_share: 0.1                # Anteil der Slot-Zeit für Fremde und Peers jenseits ihrer Grenze (0: keine Arbeit für sie)
   members: false                    # auch Mitglieder eines Mitgliedsnetzes begrenzen
+  receipt_retention_d: 0            # Tage, die Quittungen bleiben; 0: acht Halbwertszeiten (720 Tage)
+  max_receipts: 100000              # höchstens so viele Quittungen, darüber fallen die ältesten weg; 0: unbegrenzt
 
 # Fernzugriff auf die OpenAI-API aus dem lokalen Netz (spec/remote-access.md).
 # Nur /v1, nur mit Schlüssel je Client: swarmainet client add NAME. Die

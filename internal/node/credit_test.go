@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/config"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/credit"
@@ -162,5 +163,21 @@ func TestCreditBonusObjective(t *testing.T) {
 	}
 	if n := a.CreditJSON().(map[string]any)["bonuses"].(map[credit.BonusKind]int); n[credit.BonusQuality] != 1 {
 		t.Fatalf("anzeige %v", n)
+	}
+}
+
+// receiptRetention: ohne Angabe acht Halbwertszeiten, ohne Verblassen ohne
+// Altersgrenze; die Höchstzahl wird durchgereicht.
+func TestReceiptRetention(t *testing.T) {
+	day := 24 * time.Hour
+	def := config.Default().Credit
+	if r := receiptRetention(def); r.MaxAge != 720*day || r.MaxCount != 100_000 {
+		t.Fatalf("standard: %+v", r)
+	}
+	if r := receiptRetention(config.Credit{HalfLifeD: 90, ReceiptRetentionD: 30, MaxReceipts: 5}); r.MaxAge != 30*day || r.MaxCount != 5 {
+		t.Fatalf("eigene werte: %+v", r)
+	}
+	if r := receiptRetention(config.Credit{}); r.MaxAge != 0 || r.MaxCount != 0 {
+		t.Fatalf("ohne verblassen: %+v", r)
 	}
 }

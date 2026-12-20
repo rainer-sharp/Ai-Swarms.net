@@ -49,6 +49,8 @@ stand(ich, P) = von P empfangene Einheiten  −  an P geleistete Einheiten   (+ 
 - Das Konto gehört zur **Identität** (Peer-ID), nicht zum Netz. Ein Knoten, der mit eigenem Schlüssel je Netz an mehreren Netzen teilnimmt (P2P-Schicht § 9), hat dort getrennte Konten; das ist gewollt, damit sich offene und private Teilnahme nicht verknüpfen lassen.
 - Alte Arbeit verblasst: Eine Einheit verliert nach `credit.half_life_d` Tagen (Standard 90) die Hälfte ihres Werts, damit ein Peer nicht ewig von frühen Beiträgen lebt und der Speicher nicht alles behalten muss.
 - Quittungen liegen nur lokal (`receipts.jsonl`); Konten werden nie veröffentlicht.
+- Der Speicher wächst nicht ohne Grenze: Quittungen, die älter als `credit.receipt_retention_d` Tage sind, fallen weg (Standard: acht Halbwertszeiten, bei `half_life_d` 90 also 720 Tage; danach zählt eine Quittung weniger als 0,4 % ihres Werts; ohne Verblassen gibt es keine Altersgrenze), und über `credit.max_receipts` (Standard 100 000) fallen die ältesten weg. Der Knoten räumt beim Start und einmal am Tag auf sowie dann, wenn die Höchstzahl um ein Zehntel überschritten ist; er schreibt die Datei dann atomar neu. Ein laufender Knoten behält entfernte Quittungen bis zum nächsten Start in seinen Konten.
+- Beim Einlesen übernimmt der Knoten nur von beiden Seiten signierte Quittungen, jede einmal. Ungültige Zeilen und ein unvollständiges Dateiende (etwa nach einem Absturz beim Schreiben) werden nach `receipts.jsonl.damaged` gesichert und aus dem Speicher entfernt.
 
 ## 4. Kreditgrenze und Zulassung
 

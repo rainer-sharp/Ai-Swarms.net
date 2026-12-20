@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Added
+
+- **Retention for receipts:** the receipt store no longer grows without bound. Receipts older than `credit.receipt_retention_d` days are dropped (default: eight half-lives of the credit, 720 days; after that a receipt counts for less than 0.4 %), and above `credit.max_receipts` (default 100,000) the oldest are dropped. The node prunes at the start, once a day and when the maximum is exceeded by a tenth, and then rewrites `receipts.jsonl` atomically. Until now, a node that serves the open network for months kept every receipt in memory and on disk. ([credit](spec/credit.md) § 3, [configuration](docs/configuration.md#mutual-credit-credit))
+
 ### Fixed
 
 - **Receipts survive a crash while writing:** if the node stopped in the middle of writing a receipt (power loss, full disk), the incomplete line stayed at the end of `receipts.jsonl`, the next receipt was appended to it, and both were lost at the next start; the credit then counted less work than was done. The node now saves an incomplete end of the file to `receipts.jsonl.damaged` and cuts it off before writing again, and a failed write no longer leaves half a line. When loading, it only takes receipts signed by both sides, each once, so that a receipt duplicated in the file is no longer counted twice in the credit; skipped lines are logged with their line number.

@@ -143,6 +143,12 @@ type Credit struct {
 	UnchokeShare float64 `yaml:"unchoke_share"`
 	// Members: auch Mitglieder eines Mitgliedsnetzes begrenzen.
 	Members bool `yaml:"members"`
+	// ReceiptRetentionD: so viele Tage bleiben Quittungen gespeichert;
+	// 0: acht Halbwertszeiten (half_life_d), ohne Verblassen unbegrenzt.
+	ReceiptRetentionD float64 `yaml:"receipt_retention_d"`
+	// MaxReceipts: höchstens so viele Quittungen, darüber fallen die ältesten
+	// weg; 0: unbegrenzt.
+	MaxReceipts int `yaml:"max_receipts"`
 }
 
 // Cooperation steuert die Auswahl des Musters (spec/cooperation.md § 3).
@@ -630,7 +636,7 @@ func Default() Config {
 		},
 		Cooperation: Cooperation{Selection: "bandit", Exploration: 0.05, CanaryRate: 0.05, CanaryNewcomerRate: 0.2, CanaryTimeoutS: 180, MinFeedback: 20},
 		Feedback:    Feedback{Regenerate: true},
-		Credit:      Credit{Enforce: true, HalfLifeD: 90, NewcomerUnits: 20, Growth: 2, MaxUnits: 2000, UnchokeShare: 0.1},
+		Credit:      Credit{Enforce: true, HalfLifeD: 90, NewcomerUnits: 20, Growth: 2, MaxUnits: 2000, UnchokeShare: 0.1, MaxReceipts: 100_000},
 	}
 }
 
@@ -802,8 +808,9 @@ func (c Config) Validate() error {
 	if t := c.Cooperation.CanaryTimeoutS; t < 0 || t > 3600 {
 		return fmt.Errorf("cooperation.canary_timeout_s %d: erlaubt ist 0 bis 3600 (0: Standard 180)", t)
 	}
-	if cr := c.Credit; cr.HalfLifeD < 0 || cr.NewcomerUnits < 0 || cr.Growth < 0 || cr.MaxUnits < 0 {
-		return fmt.Errorf("credit: keine negativen werte (half_life_d 0: kein verblassen)")
+	if cr := c.Credit; cr.HalfLifeD < 0 || cr.NewcomerUnits < 0 || cr.Growth < 0 || cr.MaxUnits < 0 ||
+		cr.ReceiptRetentionD < 0 || cr.MaxReceipts < 0 {
+		return fmt.Errorf("credit: keine negativen werte (half_life_d 0: kein verblassen; receipt_retention_d 0: acht halbwertszeiten; max_receipts 0: unbegrenzt)")
 	}
 	if err := c.validateRemote(); err != nil {
 		return err

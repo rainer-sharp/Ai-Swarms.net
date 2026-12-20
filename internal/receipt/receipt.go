@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -77,15 +78,32 @@ func (r *Receipt) Verify() error {
 	return nil
 }
 
-// Store ist ein append-only JSONL-Speicher; doppelte Teilaufträge werden
-// ignoriert (idempotent, nichts wird doppelt abgerechnet).
+// Store ist ein JSONL-Speicher, an den neue Quittungen angehängt werden;
+// doppelte Teilaufträge werden ignoriert (idempotent, nichts wird doppelt
+// abgerechnet). Mit Retention fallen alte Quittungen weg (spec/credit.md § 3).
 type Store struct {
-	mu   sync.Mutex
-	path string
-	seen map[string]bool
-	all  []Receipt
-	subs []func(Receipt)
+	mu     sync.Mutex
+	path   string
+	keep   Retention
+	now    func() time.Time
+	pruned time.Time // letzte Durchsicht nach Retention
+	seen   map[string]bool
+	all    []Receipt // in der Reihenfolge der Datei, die älteste zuerst
+	subs   []func(Receipt)
+
+	skipped int      // beim Einlesen übersprungene Zeilen
+	damaged [][]byte // davon ungültige, die nach path+".damaged" gehen
 }
+
+// Retention begrenzt, was der Speicher behält. Der Kredit verblasst mit
+// credit.half_life_d, alte Quittungen tragen kaum noch etwas bei.
+type Retention struct {
+	MaxAge   time.Duration // Quittungen mit älterem FinishedAt fallen weg; 0: ohne Altersgrenze
+	MaxCount int           // darüber fallen die ältesten weg; 0: ohne Höchstzahl
+}
+
+// pruneEvery: so oft sieht ein laufender Knoten nach abgelaufenen Quittungen.
+const pruneEvery = 24 * time.Hour
 
 // maxLine: längste Zeile, die OpenStore noch einliest; eine Quittung ist
 // wenige hundert Byte groß.
@@ -97,17 +115,45 @@ const maxLine = 1 << 20
 // nach einem Absturz mitten im Schreiben) wird nach path+".damaged" gesichert
 // und abgeschnitten, damit die nächste Quittung nicht daran hängt und mit ihm
 // verloren geht.
-func OpenStore(path string) (*Store, error) {
-	s := &Store{path: path, seen: make(map[string]bool)}
+func OpenStore(path string) (*Store, error) { return OpenStoreWith(path, Retention{}) }
+
+// OpenStoreWith wie OpenStore, und es behält nur, was keep zulässt. Fällt
+// dabei etwas weg oder wurden Zeilen übersprungen, wird die Datei neu
+// geschrieben.
+func OpenStoreWith(path string, keep Retention) (*Store, error) {
+	s := &Store{path: path, keep: keep, now: time.Now, seen: make(map[string]bool)}
 	if path == "" {
 		return s, nil
 	}
-	f, err := os.OpenFile(path, os.O_RDWR, 0)
+	found, err := s.read()
+	if err != nil || !found {
+		return s, err
+	}
+	if len(s.damaged) > 0 {
+		if err := s.backup(s.damaged...); err != nil {
+			return nil, err
+		}
+	}
+	dropped := s.prune(s.now())
+	if dropped > 0 || s.skipped > 0 {
+		if err := s.rewrite(); err != nil {
+			return nil, fmt.Errorf("quittungen: datei nicht neu geschrieben: %w", err)
+		}
+		slog.Info("quittungen aufgeräumt", "datei", path, "behalten", len(s.all), "abgelaufen", dropped, "übersprungen", s.skipped)
+	}
+	s.skipped, s.damaged = 0, nil
+	return s, nil
+}
+
+// read liest die Datei ein und repariert ein unvollständiges Ende; false:
+// keine Datei.
+func (s *Store) read() (bool, error) {
+	f, err := os.OpenFile(s.path, os.O_RDWR, 0)
 	if errors.Is(err, os.ErrNotExist) {
-		return s, nil
+		return false, nil
 	}
 	if err != nil {
-		return nil, err
+		return false, err
 	}
 	defer f.Close()
 	rd := bufio.NewReader(f)
@@ -117,13 +163,13 @@ func OpenStore(path string) (*Store, error) {
 		if err == io.EOF {
 			if len(line) > 0 {
 				if err := s.repairTail(f, off, line, n); err != nil {
-					return nil, err
+					return true, err
 				}
 			}
-			return s, nil
+			return true, nil
 		}
 		if err != nil {
-			return nil, err
+			return true, err
 		}
 		off += int64(len(line))
 		s.load(line, n)
@@ -149,6 +195,10 @@ func (s *Store) load(line []byte, n int) bool {
 	}
 	if reason != "" {
 		slog.Warn("quittungen: zeile übersprungen", "datei", s.path, "zeile", n, "grund", reason)
+		s.skipped++
+		if reason != "doppelt" {
+			s.damaged = append(s.damaged, bytes.TrimRight(line, "\r\n"))
+		}
 		return false
 	}
 	s.seen[key(&r)] = true
@@ -159,21 +209,17 @@ func (s *Store) load(line []byte, n int) bool {
 // repairTail behandelt ein Dateiende ohne Zeilenumbruch: Ist es eine gültige
 // Quittung, fehlt nur der Umbruch; sonst wird es gesichert und abgeschnitten.
 func (s *Store) repairTail(f *os.File, off int64, tail []byte, n int) error {
+	skipped, damaged := s.skipped, len(s.damaged)
 	if s.load(tail, n) {
 		_, err := f.WriteAt([]byte{'\n'}, off+int64(len(tail)))
 		return err
 	}
+	// Das Ende wird gleich gesichert und abgeschnitten, nicht später mit den
+	// übrigen übersprungenen Zeilen.
+	s.skipped, s.damaged = skipped, s.damaged[:damaged]
 	if len(bytes.TrimSpace(tail)) > 0 {
-		bak, err := os.OpenFile(s.path+".damaged", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-		if err != nil {
-			return fmt.Errorf("quittungen: beschädigtes dateiende nicht gesichert: %w", err)
-		}
-		_, err = bak.Write(append(append([]byte(nil), tail...), '\n'))
-		if cerr := bak.Close(); err == nil {
-			err = cerr
-		}
-		if err != nil {
-			return fmt.Errorf("quittungen: beschädigtes dateiende nicht gesichert: %w", err)
+		if err := s.backup(tail); err != nil {
+			return err
 		}
 		slog.Warn("quittungen: unvollständiges dateiende abgeschnitten", "datei", s.path, "zeile", n,
 			"bytes", len(tail), "gesichert_in", s.path+".damaged")
@@ -182,6 +228,105 @@ func (s *Store) repairTail(f *os.File, off int64, tail []byte, n int) error {
 		return fmt.Errorf("quittungen: beschädigtes dateiende nicht abgeschnitten: %w", err)
 	}
 	return nil
+}
+
+// backup hängt unbrauchbare Zeilen an path+".damaged" an.
+func (s *Store) backup(lines ...[]byte) error {
+	bak, err := os.OpenFile(s.path+".damaged", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		return fmt.Errorf("quittungen: beschädigte zeilen nicht gesichert: %w", err)
+	}
+	w := bufio.NewWriter(bak)
+	for _, l := range lines {
+		w.Write(l)
+		w.WriteByte('\n')
+	}
+	err = w.Flush()
+	if cerr := bak.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return fmt.Errorf("quittungen: beschädigte zeilen nicht gesichert: %w", err)
+	}
+	return nil
+}
+
+// expired: Die Quittung ist älter, als keep zulässt.
+func (s *Store) expired(r *Receipt, now time.Time) bool {
+	return s.keep.MaxAge > 0 && !r.FinishedAt.IsZero() && r.FinishedAt.Before(now.Add(-s.keep.MaxAge))
+}
+
+// prune entfernt aus dem Speicher (nicht aus der Datei), was keep nicht
+// zulässt, und liefert die Zahl der entfernten Quittungen. Der Kredit
+// behält sie bis zum nächsten Start; ihr Gewicht ist dann ohnehin gering.
+func (s *Store) prune(now time.Time) int {
+	s.pruned = now
+	before := len(s.all)
+	all := s.all
+	if s.keep.MaxAge > 0 {
+		all = slices.DeleteFunc(all, func(r Receipt) bool { return s.expired(&r, now) })
+	}
+	if s.keep.MaxCount > 0 && len(all) > s.keep.MaxCount {
+		all = all[len(all)-s.keep.MaxCount:] // die ältesten stehen vorn
+	}
+	dropped := before - len(all)
+	if dropped == 0 {
+		return 0
+	}
+	s.all = slices.Clone(all) // gibt den Speicher der entfernten frei
+	s.seen = make(map[string]bool, len(s.all))
+	for i := range s.all {
+		s.seen[key(&s.all[i])] = true
+	}
+	return dropped
+}
+
+// rewrite schreibt alle behaltenen Quittungen atomar in die Datei.
+func (s *Store) rewrite() error {
+	tmp, err := os.CreateTemp(filepath.Dir(s.path), ".receipts-*.tmp") // Rechte 0600
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name()) // nach dem Umbenennen ohne Wirkung
+	w := bufio.NewWriter(tmp)
+	for i := range s.all {
+		line, _ := json.Marshal(&s.all[i])
+		w.Write(line)
+		w.WriteByte('\n')
+	}
+	err = w.Flush()
+	if err == nil {
+		err = tmp.Sync()
+	}
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), s.path)
+}
+
+// maybePrune: im Betrieb nach jeder neuen Quittung. Neu geschrieben wird
+// erst, wenn die Höchstzahl um ein Zehntel überschritten ist oder einmal am
+// Tag, damit nicht jede Quittung die ganze Datei kostet.
+func (s *Store) maybePrune() {
+	now := s.now()
+	over := s.keep.MaxCount > 0 && len(s.all) > s.keep.MaxCount+max(1, s.keep.MaxCount/10)
+	due := s.keep.MaxAge > 0 && now.Sub(s.pruned) >= pruneEvery
+	if !over && !due {
+		return
+	}
+	dropped := s.prune(now)
+	if dropped == 0 || s.path == "" {
+		return
+	}
+	if err := s.rewrite(); err != nil {
+		// Die Datei behält dann mehr; der nächste Start räumt auf.
+		slog.Warn("quittungen: datei nicht neu geschrieben", "datei", s.path, "err", err)
+		return
+	}
+	slog.Info("quittungen aufgeräumt", "datei", s.path, "behalten", len(s.all), "entfernt", dropped)
 }
 
 func key(r *Receipt) string { return r.TaskID + "/" + r.SubtaskID + "/" + r.Provider }
@@ -195,6 +340,9 @@ func (s *Store) Add(r Receipt) error {
 	defer s.mu.Unlock()
 	if s.seen[key(&r)] {
 		return nil
+	}
+	if s.expired(&r, s.now()) {
+		return nil // fiele beim nächsten Aufräumen gleich wieder weg
 	}
 	if s.path != "" {
 		if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
@@ -224,6 +372,7 @@ func (s *Store) Add(r Receipt) error {
 	for _, f := range s.subs {
 		f(r)
 	}
+	s.maybePrune()
 	return nil
 }
 

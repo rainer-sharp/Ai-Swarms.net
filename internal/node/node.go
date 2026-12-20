@@ -119,7 +119,7 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 	}
 	go m.Run(ctx)
 
-	store, err := receipt.OpenStore(filepath.Join(dir, "receipts.jsonl"))
+	store, err := receipt.OpenStoreWith(filepath.Join(dir, "receipts.jsonl"), receiptRetention(cfg.Credit))
 	if err != nil {
 		return nil, err
 	}

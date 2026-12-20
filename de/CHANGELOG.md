@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **Aufbewahrungsfrist für Quittungen:** Der Quittungsspeicher wächst nicht mehr ohne Grenze. Quittungen, die älter als `credit.receipt_retention_d` Tage sind, fallen weg (Standard: acht Halbwertszeiten des Kredits, 720 Tage; danach zählt eine Quittung weniger als 0,4 %), und über `credit.max_receipts` (Standard 100 000) fallen die ältesten weg. Der Knoten räumt beim Start, einmal am Tag und bei einer Überschreitung der Höchstzahl um ein Zehntel auf und schreibt `receipts.jsonl` dann atomar neu. Bisher behielt ein Knoten, der monatelang für das offene Netz arbeitet, jede Quittung im Speicher und auf der Platte. ([Kredit](../spec/de/credit.md) § 3, [Konfiguration](../docs/de/configuration.md#gegenseitiger-kredit-credit))
+
 ### Behoben
 
 - **Quittungen überstehen einen Absturz beim Schreiben:** Endete der Knoten mitten im Schreiben einer Quittung (Stromausfall, volle Platte), blieb die unvollständige Zeile am Ende von `receipts.jsonl` stehen, die nächste Quittung wurde daran angehängt, und beide gingen beim nächsten Start verloren; der Kredit zählte dann weniger Arbeit, als geleistet war. Der Knoten sichert ein unvollständiges Dateiende jetzt nach `receipts.jsonl.damaged` und schneidet es ab, bevor er wieder schreibt, und ein gescheiterter Schreibvorgang hinterlässt keine halbe Zeile mehr. Beim Einlesen übernimmt er nur von beiden Seiten signierte Quittungen, jede einmal, sodass eine in der Datei doppelte Quittung im Kredit nicht mehr doppelt zählt; übersprungene Zeilen erscheinen mit Zeilennummer im Log.
