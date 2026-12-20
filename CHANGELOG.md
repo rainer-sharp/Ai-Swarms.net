@@ -9,6 +9,7 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 ### Added
 
 - **Retention for receipts:** the receipt store no longer grows without bound. Receipts older than `credit.receipt_retention_d` days are dropped (default: eight half-lives of the credit, 720 days; after that a receipt counts for less than 0.4 %), and above `credit.max_receipts` (default 100,000) the oldest are dropped. The node prunes at the start, once a day and when the maximum is exceeded by a tenth, and then rewrites `receipts.jsonl` atomically. Until now, a node that serves the open network for months kept every receipt in memory and on disk. ([credit](spec/credit.md) § 3, [configuration](docs/configuration.md#mutual-credit-credit))
+- **Own records shown separately:** accounts in `GET /api/credit` and the web UI show how many subtasks the provider booked from its own record because the peer sent no matching receipt (`own_records`); `GET /api/status` has the total as `receipts_own` and per peer `own` in `ledger`. ([usage](docs/usage.md), [credit](spec/credit.md) § 8)
 
 ### Fixed
 

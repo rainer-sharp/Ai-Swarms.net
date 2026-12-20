@@ -438,10 +438,24 @@ func (s *Store) Count() int {
 	return len(s.all)
 }
 
+// CountOwn: wie viele davon eigene Aufzeichnungen sind (Receipt.Own).
+func (s *Store) CountOwn() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for i := range s.all {
+		if s.all[i].Own() {
+			n++
+		}
+	}
+	return n
+}
+
 // Summary: geleistete und empfangene Arbeit pro Peer (Grundlage für den Kredit ab Phase 4).
 type Summary struct {
 	Given    int `json:"given"`    // ich war Anbieter
 	Received int `json:"received"` // ich war Koordinator
+	Own      int `json:"own"`      // von Given eigene Aufzeichnungen ohne Quittung des Peers
 }
 
 func (s *Store) Summary(self string) map[string]Summary {
@@ -453,6 +467,9 @@ func (s *Store) Summary(self string) map[string]Summary {
 		case r.Provider:
 			v := out[r.Coordinator]
 			v.Given++
+			if r.Own() {
+				v.Own++
+			}
 			out[r.Coordinator] = v
 		case r.Coordinator:
 			v := out[r.Provider]

@@ -353,24 +353,27 @@ func (n *Node) Ask(ctx context.Context, req orchestrator.Request) (*orchestrator
 }
 
 type Status struct {
-	NetErrors []string                   `json:"network_errors,omitempty"`
-	Version   string                     `json:"version,omitempty"`
-	PeerID    string                     `json:"peer_id"`
-	Addrs     []string                   `json:"addrs"`
-	Private   bool                       `json:"private_network"`
-	Relay     bool                       `json:"relay_service"`
-	Relays    []string                   `json:"relay_reservations"`
-	Hints     []string                   `json:"hints,omitempty"`
-	DHT       *p2p.DHTInfo               `json:"dht,omitempty"`
-	Uptime    string                     `json:"uptime"`
-	Provide   bool                       `json:"provide"`
-	Local     []orchestrator.Agent       `json:"local_agents"`
-	Offered   []protocol.AgentInfo       `json:"offered_agents"`
-	Peers     []p2p.PeerInfo             `json:"peers"` // aller Netze
-	Networks  []NetStatus                `json:"networks"`
-	REM       rem.Status                 `json:"resources"`
-	Receipts  int                        `json:"receipts"`
-	Ledger    map[string]receipt.Summary `json:"ledger"`
+	NetErrors []string             `json:"network_errors,omitempty"`
+	Version   string               `json:"version,omitempty"`
+	PeerID    string               `json:"peer_id"`
+	Addrs     []string             `json:"addrs"`
+	Private   bool                 `json:"private_network"`
+	Relay     bool                 `json:"relay_service"`
+	Relays    []string             `json:"relay_reservations"`
+	Hints     []string             `json:"hints,omitempty"`
+	DHT       *p2p.DHTInfo         `json:"dht,omitempty"`
+	Uptime    string               `json:"uptime"`
+	Provide   bool                 `json:"provide"`
+	Local     []orchestrator.Agent `json:"local_agents"`
+	Offered   []protocol.AgentInfo `json:"offered_agents"`
+	Peers     []p2p.PeerInfo       `json:"peers"` // aller Netze
+	Networks  []NetStatus          `json:"networks"`
+	REM       rem.Status           `json:"resources"`
+	Receipts  int                  `json:"receipts"`
+	// ReceiptsOwn: davon eigene Aufzeichnungen ohne Quittung des
+	// Koordinators (spec/credit.md § 8).
+	ReceiptsOwn int                        `json:"receipts_own"`
+	Ledger      map[string]receipt.Summary `json:"ledger"`
 	// Embeddings: Embedding-Modelle eigener und vertrauter Knoten.
 	Embeddings []EmbedModel `json:"embedding_models,omitempty"`
 	// Rerankers: Reranking-Modelle eigener und vertrauter Knoten.
@@ -421,7 +424,7 @@ func (n *Node) Status() Status {
 		Provide: n.Cfg.Node.Provide,
 		Local:   n.Local.Agents(), Offered: n.Local.Offer(),
 		REM:      n.REM.Status(),
-		Receipts: n.Receipts.Count(), Ledger: map[string]receipt.Summary{},
+		Receipts: n.Receipts.Count(), ReceiptsOwn: n.Receipts.CountOwn(), Ledger: map[string]receipt.Summary{},
 		Embeddings:   n.embedStatus(),
 		Rerankers:    n.rerankStatus(),
 		OCRModels:    n.ocrStatus(),

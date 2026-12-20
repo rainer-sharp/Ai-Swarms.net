@@ -62,6 +62,9 @@ type Account struct {
 	// OverLimit: Der Peer bekommt keine Arbeit mehr außer über Unchoking.
 	OverLimit bool `json:"over_limit"`
 	Receipts  int  `json:"receipts"`
+	// OwnRecords: davon eigene Aufzeichnungen, für die der Peer keine
+	// passende Quittung geschickt hat (spec/credit.md § 8).
+	OwnRecords int `json:"own_records"`
 	// Last: Zeit der jüngsten Quittung.
 	Last time.Time `json:"last"`
 }

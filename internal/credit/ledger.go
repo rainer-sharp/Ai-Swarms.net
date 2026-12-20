@@ -29,6 +29,7 @@ type pair struct{ self, peer string }
 type entry struct {
 	given, received float64 // auf t0 bezogen
 	receipts        int
+	own             int // davon eigene Aufzeichnungen (receipt.Receipt.Own)
 	last            time.Time
 }
 
@@ -54,7 +55,7 @@ func (l *Ledger) Add(r receipt.Receipt) {
 	if now := l.now(); at.IsZero() || at.After(now) {
 		at = now
 	}
-	l.book(r.Coordinator, r.Provider, Units(r), at, true)
+	l.book(r.Coordinator, r.Provider, Units(r), at, true, r.Own())
 }
 
 // AddDelta verbucht zusätzliche (oder bei negativem units weniger) Arbeit,
@@ -67,20 +68,20 @@ func (l *Ledger) AddDelta(coordinator, provider string, units float64, at time.T
 	if now := l.now(); at.IsZero() || at.After(now) {
 		at = now
 	}
-	l.book(coordinator, provider, units, at, false)
+	l.book(coordinator, provider, units, at, false, false)
 }
 
-func (l *Ledger) book(coordinator, provider string, units float64, at time.Time, receipt bool) {
+func (l *Ledger) book(coordinator, provider string, units float64, at time.Time, receipt, own bool) {
 	v := units / fade(l.p, l.t0, at)
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	given := l.entry(provider, coordinator, at, receipt)
+	given := l.entry(provider, coordinator, at, receipt, own)
 	given.given += v
-	received := l.entry(coordinator, provider, at, receipt)
+	received := l.entry(coordinator, provider, at, receipt, own)
 	received.received += v
 }
 
-func (l *Ledger) entry(self, peer string, at time.Time, receipt bool) *entry {
+func (l *Ledger) entry(self, peer string, at time.Time, receipt, own bool) *entry {
 	k := pair{self, peer}
 	e := l.acc[k]
 	if e == nil {
@@ -89,6 +90,9 @@ func (l *Ledger) entry(self, peer string, at time.Time, receipt bool) *entry {
 	}
 	if receipt {
 		e.receipts++
+		if own {
+			e.own++
+		}
 		if at.After(e.last) {
 			e.last = at
 		}
@@ -99,7 +103,7 @@ func (l *Ledger) entry(self, peer string, at time.Time, receipt bool) *entry {
 // account: Konto aus einem Eintrag zur Zeit now.
 func (l *Ledger) account(peer string, e *entry, now time.Time, exempt bool) Account {
 	f := fade(l.p, l.t0, now)
-	a := Account{Peer: peer, Given: e.given * f, Received: e.received * f, Receipts: e.receipts, Last: e.last, Exempt: exempt}
+	a := Account{Peer: peer, Given: e.given * f, Received: e.received * f, Receipts: e.receipts, OwnRecords: e.own, Last: e.last, Exempt: exempt}
 	a.Balance = a.Received - a.Given
 	a.Limit = min(l.p.MaxUnits, l.p.NewcomerUnits+l.p.Growth*a.Received)
 	a.OverLimit = !a.Exempt && a.Balance <= -a.Limit

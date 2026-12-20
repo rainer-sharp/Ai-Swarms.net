@@ -158,3 +158,21 @@ func TestPlausibleUsage(t *testing.T) {
 		t.Fatalf("ohne max_tokens gekappt: %+v", got)
 	}
 }
+
+// Eigene Aufzeichnungen (receipt.Receipt.Own) zählen wie Quittungen und
+// werden im Konto getrennt ausgewiesen (spec/credit.md § 8).
+func TestLedgerOwnRecords(t *testing.T) {
+	now := time.Now()
+	l := NewLedger(Params{HalfLifeD: 90, NewcomerUnits: 20, Growth: 2, MaxUnits: 2000}, func() time.Time { return now })
+	signed := receipt.Receipt{Coordinator: "A", Provider: "B", Status: protocol.StatusOK, CompletionTokens: 1000, FinishedAt: now,
+		CoordinatorSig: []byte{1}, ProviderSig: []byte{2}}
+	own := signed
+	own.CoordinatorSig = nil
+	l.Add(signed)
+	l.Add(own)
+	l.AddDelta("A", "B", 1, now) // Bonus: keine Quittung
+	a := l.Account("B", "A")
+	if a.Receipts != 2 || a.OwnRecords != 1 || !near(a.Given, 3) {
+		t.Fatalf("konto bei b: %+v", a)
+	}
+}

@@ -9,6 +9,7 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 ### Hinzugefügt
 
 - **Aufbewahrungsfrist für Quittungen:** Der Quittungsspeicher wächst nicht mehr ohne Grenze. Quittungen, die älter als `credit.receipt_retention_d` Tage sind, fallen weg (Standard: acht Halbwertszeiten des Kredits, 720 Tage; danach zählt eine Quittung weniger als 0,4 %), und über `credit.max_receipts` (Standard 100 000) fallen die ältesten weg. Der Knoten räumt beim Start, einmal am Tag und bei einer Überschreitung der Höchstzahl um ein Zehntel auf und schreibt `receipts.jsonl` dann atomar neu. Bisher behielt ein Knoten, der monatelang für das offene Netz arbeitet, jede Quittung im Speicher und auf der Platte. ([Kredit](../spec/de/credit.md) § 3, [Konfiguration](../docs/de/configuration.md#gegenseitiger-kredit-credit))
+- **Eigene Aufzeichnungen getrennt angezeigt:** Die Konten in `GET /api/credit` und der Weboberfläche zeigen, wie viele Teilaufträge der Anbieter aus seiner eigenen Aufzeichnung gebucht hat, weil der Peer keine passende Quittung geschickt hat (`own_records`); `GET /api/status` nennt die Gesamtzahl als `receipts_own` und je Peer `own` in `ledger`. ([Nutzung](../docs/de/usage.md), [Kredit](../spec/de/credit.md) § 8)
 
 ### Behoben
 

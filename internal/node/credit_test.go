@@ -48,8 +48,11 @@ func TestCreditAccounts(t *testing.T) {
 		t.Fatalf("konto bei a: %+v", ab)
 	}
 	if len(ba) != 1 || ba[0].Peer != idA.ID.String() || ba[0].Exempt || ba[0].Given <= 0 || ba[0].Balance >= 0 ||
-		ba[0].Limit != 20 || ba[0].OverLimit {
+		ba[0].Limit != 20 || ba[0].OverLimit || ba[0].OwnRecords != 0 {
 		t.Fatalf("konto bei b: %+v", ba)
+	}
+	if st := b.Status(); st.Receipts != 1 || st.ReceiptsOwn != 0 {
+		t.Fatalf("status bei b: %d quittungen, %d eigene", st.Receipts, st.ReceiptsOwn)
 	}
 }
 
@@ -231,8 +234,16 @@ func TestCreditDishonestCoordinator(t *testing.T) {
 				t.Fatalf("koordinator hat eine gegengezeichnete quittung: %d", a.Receipts.Count())
 			}
 			ba := b.CreditJSON().(map[string]any)["accounts"].([]credit.Account)
-			if len(ba) != 1 || ba[0].Peer != idA.ID.String() || ba[0].Given <= 0 || ba[0].Balance >= 0 {
+			if len(ba) != 1 || ba[0].Peer != idA.ID.String() || ba[0].Given <= 0 || ba[0].Balance >= 0 ||
+				ba[0].Receipts != 1 || ba[0].OwnRecords != 1 {
 				t.Fatalf("konto bei b: %+v", ba)
+			}
+			st := b.Status()
+			if st.Receipts != 1 || st.ReceiptsOwn != 1 {
+				t.Fatalf("status bei b: %d quittungen, %d eigene", st.Receipts, st.ReceiptsOwn)
+			}
+			if l := st.Ledger[idA.ID.String()]; l.Given != 1 || l.Own != 1 {
+				t.Fatalf("ledger bei b: %+v", l)
 			}
 		})
 	}
