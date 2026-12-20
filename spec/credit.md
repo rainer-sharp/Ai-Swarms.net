@@ -118,7 +118,7 @@ Accounts are bilateral. If A works for B, B for C and C for A, every node is in 
 
 1. A node finds a cycle in which every pair trusts each other (each is in the other's `trusted_peers` or in a common membership network) and each owes the next.
 2. Every participant signs a *clearing record* for the smallest debt on the cycle: “A’s debt to B is reduced by x units”, with the IDs of all participants and an expiry.
-3. Only when all signatures are present does each node book the record; otherwise nothing changes.
+3. Only when all signatures are present does each node book the record; otherwise nothing changes. Own records of a provider without the coordinator's signature (§ 8) do not count for clearing.
 
 Strangers are never part of a cycle: clearing transfers trust, and the concept requires that trust come from one's own experience and from peers one trusts. Clearing is optional and comes after the bilateral accounts have been measured.
 
@@ -130,7 +130,7 @@ Strangers are never part of a cycle: clearing transfers trust, and the concept r
 | Many new identities (Sybil) to get newcomer credit again and again | peers that have provided nothing share one time budget (unchoking), so new identities gain nothing; in the simulation a Sybil attacker with a new identity per request got 10 % of the capacity instead of 64 % |
 | Fake receipts between two own identities | accounts count only one's own receipts; units with third parties never transfer without clearing among trusting peers |
 | Inflated token counts by the provider | the coordinator signs the receipt and caps the counts at `max_tokens` and the size of the subtask (§ 2) |
-| Coordinator does not sign the receipt to avoid debt | the result goes out before the receipt (protocol § 4.4), so the provider books the work from its own record even without a signature: its account is its own view. Signatures matter only for clearing (§ 7) |
+| Coordinator does not sign the receipt to avoid debt | the result goes out before the receipt (protocol § 4.4), so the provider books the work from its own record even without a signature: its account is its own view. If no receipt arrives within 30 s, or one that does not match its work (digest, token counts, `finished_at`) or is not validly signed, the provider stores an own record signed only by itself (without `coordinator_sig`, tokens at the plausible upper bounds of § 2, `finished_at` its own time) and books it like a receipt. Signatures matter only for clearing (§ 7) |
 | Working badly but much (spam answers) | units only for successful work, malus for failed checks, the competence profile chooses others |
 | Linking identities through accounts | accounts stay local and per identity; clearing only among peers that trust each other |
 | Refusal as a covert denial of service | refusals count as busy, not as failures; the coordinator tries others |

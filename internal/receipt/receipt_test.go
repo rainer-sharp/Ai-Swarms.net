@@ -323,3 +323,66 @@ func TestStoreOpenLeavesCleanFile(t *testing.T) {
 		t.Fatal("saubere datei neu geschrieben")
 	}
 }
+
+// ownRecord: nur vom Anbieter signiert, wie sie ein Anbieter ohne
+// gegengezeichnete Quittung speichert.
+func ownRecord(t *testing.T, prov *identity.Identity, sub string) Receipt {
+	t.Helper()
+	coord, _ := identity.New()
+	r := Receipt{TaskID: "t", SubtaskID: sub, Coordinator: coord.ID.String(), Provider: prov.ID.String(),
+		Status: "ok", FinishedAt: time.Now().UTC().Truncate(time.Millisecond), CompletionTokens: 500}
+	if err := r.SignAsProvider(prov); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// Eigene Aufzeichnungen des Anbieters (spec/credit.md § 8): nur mit seiner
+// Signatur, überdauern einen Neustart und verdrängen keine Quittung.
+func TestStoreOwnRecords(t *testing.T) {
+	prov, _ := identity.New()
+	path := filepath.Join(t.TempDir(), "receipts.jsonl")
+	s, _ := OpenStore(path)
+
+	own := ownRecord(t, prov, "a")
+	if !own.Own() {
+		t.Fatal("eigene aufzeichnung nicht erkannt")
+	}
+	if err := s.Add(own); err == nil {
+		t.Fatal("Add nimmt eine quittung ohne signatur des koordinators an")
+	}
+	if err := s.AddOwn(own); err != nil {
+		t.Fatal(err)
+	}
+	// Manipuliert oder mit fremder Signatur: abgelehnt.
+	bad := ownRecord(t, prov, "b")
+	bad.CompletionTokens = 99999
+	if err := s.AddOwn(bad); err == nil {
+		t.Fatal("manipulierte eigene aufzeichnung angenommen")
+	}
+	other, _ := identity.New()
+	forged := ownRecord(t, prov, "c")
+	forged.ProviderSig, _ = other.Sign(forged.signingBytes())
+	if err := s.AddOwn(forged); err == nil {
+		t.Fatal("eigene aufzeichnung mit fremder signatur angenommen")
+	}
+	// Eine gegengezeichnete Quittung ist keine eigene Aufzeichnung.
+	if err := s.AddOwn(signed(t, "d")); err == nil {
+		t.Fatal("AddOwn nimmt eine gegengezeichnete quittung an")
+	}
+	// Zum selben Teilauftrag gilt, was zuerst da war.
+	if err := s.AddOwn(own); err != nil || s.Count() != 1 {
+		t.Fatalf("doppelt: %v count=%d", err, s.Count())
+	}
+
+	s2, got := reopen(t, path)
+	if s2.Count() != 1 || len(got) != 1 || !got[0].Own() || got[0].CompletionTokens != 500 {
+		t.Fatalf("nach neustart: count=%d %+v", s2.Count(), got)
+	}
+	// Mit manipulierter Zeile in der Datei: übersprungen.
+	line, _ := json.Marshal(bad)
+	appendRaw(t, path, string(line)+"\n")
+	if s3, _ := reopen(t, path); s3.Count() != 1 {
+		t.Fatalf("manipulierte eigene aufzeichnung geladen: count=%d", s3.Count())
+	}
+}

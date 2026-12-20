@@ -66,6 +66,30 @@ func (r *Receipt) SignAsProvider(id *identity.Identity) error {
 	return err
 }
 
+// Own: eigene Aufzeichnung eines Anbieters, ohne Signatur des
+// Koordinators. Er bucht so Arbeit, für die keine gegengezeichnete Quittung
+// kam (spec/credit.md § 8); für Clearing (§ 7) zählt sie nicht.
+func (r *Receipt) Own() bool { return len(r.CoordinatorSig) == 0 }
+
+// VerifyOwn prüft eine eigene Aufzeichnung: nur die Signatur des Anbieters.
+func (r *Receipt) VerifyOwn() error {
+	if !r.Own() {
+		return errors.New("quittung: keine eigene aufzeichnung")
+	}
+	if err := identity.Verify(r.Provider, r.signingBytes(), r.ProviderSig); err != nil {
+		return fmt.Errorf("anbieter: %w", err)
+	}
+	return nil
+}
+
+// valid: gegengezeichnete Quittung oder eigene Aufzeichnung.
+func (r *Receipt) valid() error {
+	if r.Own() {
+		return r.VerifyOwn()
+	}
+	return r.Verify()
+}
+
 // Verify prüft beide Signaturen.
 func (r *Receipt) Verify() error {
 	data := r.signingBytes()
@@ -188,7 +212,7 @@ func (s *Store) load(line []byte, n int) bool {
 		reason = "zeile zu lang"
 	} else if err := json.Unmarshal(line, &r); err != nil {
 		reason = "kein gültiges json"
-	} else if err := r.Verify(); err != nil {
+	} else if err := r.valid(); err != nil {
 		reason = "signatur ungültig: " + err.Error()
 	} else if s.seen[key(&r)] {
 		reason = "doppelt"
@@ -336,6 +360,19 @@ func (s *Store) Add(r Receipt) error {
 	if err := r.Verify(); err != nil {
 		return err
 	}
+	return s.add(r)
+}
+
+// AddOwn speichert eine eigene Aufzeichnung des Anbieters (Receipt.Own).
+// Gibt es zum Teilauftrag schon eine Quittung, bleibt es bei ihr.
+func (s *Store) AddOwn(r Receipt) error {
+	if err := r.VerifyOwn(); err != nil {
+		return err
+	}
+	return s.add(r)
+}
+
+func (s *Store) add(r Receipt) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.seen[key(&r)] {

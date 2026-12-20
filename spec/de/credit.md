@@ -118,7 +118,7 @@ Konten sind zweiseitig. Arbeitet A für B, B für C und C für A, steht jeder Kn
 
 1. Ein Knoten findet einen Kreis, in dem jedes Paar einander vertraut (jeder steht in den `trusted_peers` des anderen oder in einem gemeinsamen Mitgliedsnetz) und jeder dem nächsten schuldet.
 2. Jeder Beteiligte signiert einen *Verrechnungsbeleg* über die kleinste Schuld im Kreis: „Die Schuld von A bei B sinkt um x Einheiten“, mit den IDs aller Beteiligten und einem Ablaufzeitpunkt.
-3. Erst wenn alle Signaturen vorliegen, bucht jeder Knoten den Beleg; sonst ändert sich nichts.
+3. Erst wenn alle Signaturen vorliegen, bucht jeder Knoten den Beleg; sonst ändert sich nichts. Eigene Aufzeichnungen eines Anbieters ohne Signatur des Koordinators (§ 8) zählen für die Verrechnung nicht.
 
 Fremde sind nie Teil eines Kreises: Verrechnung überträgt Vertrauen, und das Konzept verlangt, dass Vertrauen aus eigener Erfahrung und von Peers kommt, denen man vertraut. Die Verrechnung ist optional und kommt, nachdem die zweiseitigen Konten gemessen sind.
 
@@ -130,7 +130,7 @@ Fremde sind nie Teil eines Kreises: Verrechnung überträgt Vertrauen, und das K
 | Viele neue Identitäten (Sybil), um immer wieder Neulingskredit zu bekommen | Peers, die nichts geleistet haben, teilen sich ein Zeitbudget (Unchoking), neue Identitäten bringen also nichts; in der Simulation bekam ein Sybil-Angreifer mit neuer Identität je Anfrage 10 % der Kapazität statt 64 % |
 | Gefälschte Quittungen zwischen zwei eigenen Identitäten | Konten zählen nur eigene Quittungen; Einheiten bei Dritten werden nie übertragen, außer durch Verrechnung unter einander vertrauenden Peers |
 | Überhöhte Tokenzahlen durch den Anbieter | der Koordinator schreibt und signiert die Quittung und kappt die Zahlen bei `max_tokens` und der Größe des Teilauftrags (§ 2) |
-| Koordinator signiert die Quittung nicht, um keine Schuld zu haben | das Ergebnis geht vor der Quittung hinaus (Protokoll § 4.4), deshalb bucht der Anbieter die Arbeit aus seiner eigenen Aufzeichnung auch ohne Signatur: Sein Konto ist seine eigene Sicht. Signaturen zählen nur für die Verrechnung (§ 7) |
+| Koordinator signiert die Quittung nicht, um keine Schuld zu haben | das Ergebnis geht vor der Quittung hinaus (Protokoll § 4.4), deshalb bucht der Anbieter die Arbeit aus seiner eigenen Aufzeichnung auch ohne Signatur: Sein Konto ist seine eigene Sicht. Kommt binnen 30 s keine Quittung, eine, die nicht zu seiner Leistung passt (Digest, Token-Zahlen, `finished_at`), oder eine ungültig signierte, speichert der Anbieter eine nur von ihm signierte eigene Aufzeichnung (ohne `coordinator_sig`, Tokens auf den plausiblen Obergrenzen aus § 2, `finished_at` seine eigene Zeit) und bucht sie wie eine Quittung. Signaturen zählen nur für die Verrechnung (§ 7) |
 | Schlecht, aber viel arbeiten (Spam-Antworten) | Einheiten nur für erfolgreiche Arbeit, Abzug für gescheiterte Prüfungen, das Kompetenzprofil wählt andere |
 | Identitäten über Konten verknüpfen | Konten bleiben lokal und je Identität; Verrechnung nur unter Peers, die einander vertrauen |
 | Ablehnung als verdeckter Denial of Service | Ablehnungen zählen als ausgelastet, nicht als Fehlschlag; der Koordinator versucht andere |

@@ -427,6 +427,22 @@ func (n *Node) handleTask(s network.Stream) {
 		return
 	}
 
+	// Tokens: wie gemeldet oder auf die plausiblen Obergrenzen gekappt
+	// (spec/credit.md § 2); ältere Koordinatoren kappen nicht.
+	capped := credit.PlausibleUsage(res.Usage, p)
+	own := receipt.Receipt{TaskID: env.TaskID, SubtaskID: p.SubtaskID, Coordinator: from.String(), Provider: n.host.ID().String(),
+		Role: string(p.Role), AgentID: agent.AgentID, ModelFamily: agent.ModelFamily, Status: res.Result.Status,
+		DurationMs: res.Usage.DurationMs, PromptTokens: capped.PromptTokens, CompletionTokens: capped.CompletionTokens,
+		ResultDigest: digest(res.Result.Content)}
+	// Das Ergebnis ist draußen: Kommt keine passende Quittung, bucht der
+	// Anbieter die Arbeit aus seiner eigenen Aufzeichnung (spec/credit.md § 8).
+	countersigned := false
+	defer func() {
+		if !countersigned {
+			n.bookOwn(own)
+		}
+	}()
+
 	// Quittung: Koordinator signiert zuerst, wir gegenzeichnen.
 	var renv *protocol.Envelope
 	select {
@@ -440,19 +456,8 @@ func (n *Node) handleTask(s network.Stream) {
 	if err := renv.Decode(&rc); err != nil {
 		return
 	}
-	// Tokens: wie gemeldet oder auf die plausiblen Obergrenzen gekappt
-	// (spec/credit.md § 2); ältere Koordinatoren kappen nicht.
-	capped := credit.PlausibleUsage(res.Usage, p)
-	if rc.Provider != n.host.ID().String() || rc.Coordinator != from.String() || rc.SubtaskID != p.SubtaskID ||
-		rc.TaskID != env.TaskID || rc.ResultDigest != digest(res.Result.Content) ||
-		(rc.CompletionTokens != res.Usage.CompletionTokens && rc.CompletionTokens != capped.CompletionTokens) ||
-		(rc.PromptTokens != res.Usage.PromptTokens && rc.PromptTokens != capped.PromptTokens) {
-		slog.Warn("quittung passt nicht zur leistung", "peer", from)
-		return
-	}
-	if !plausibleFinish(rc.FinishedAt, accepted, time.Now()) {
-		slog.Warn("quittung mit unplausiblem abschlusszeitpunkt", "peer", from, "finished_at", rc.FinishedAt,
-			"angenommen", accepted.UTC().Truncate(time.Second))
+	if err := receiptMatches(rc, own, res.Usage, accepted, time.Now()); err != nil {
+		slog.Warn("quittung passt nicht zur leistung", "peer", from, "grund", err)
 		return
 	}
 	if err := rc.SignAsProvider(n.id); err != nil {
@@ -462,7 +467,43 @@ func (n *Node) handleTask(s network.Stream) {
 		slog.Warn("quittung ungültig", "peer", from, "err", err)
 		return
 	}
+	countersigned = true
 	_ = n.send(s, protocol.TaskReceipt, env.TaskID, rc)
+}
+
+// receiptMatches: Die Quittung des Koordinators passt zur eigenen
+// Aufzeichnung own. Die Tokens dürfen wie gemeldet (reported) oder auf die
+// plausiblen Obergrenzen gekappt sein (own).
+func receiptMatches(rc, own receipt.Receipt, reported protocol.Usage, accepted, now time.Time) error {
+	switch {
+	case rc.Provider != own.Provider || rc.Coordinator != own.Coordinator:
+		return errors.New("falsche beteiligte")
+	case rc.TaskID != own.TaskID || rc.SubtaskID != own.SubtaskID:
+		return errors.New("falscher teilauftrag")
+	case rc.ResultDigest != own.ResultDigest:
+		return errors.New("falsches ergebnis")
+	case rc.CompletionTokens != reported.CompletionTokens && rc.CompletionTokens != own.CompletionTokens,
+		rc.PromptTokens != reported.PromptTokens && rc.PromptTokens != own.PromptTokens:
+		return errors.New("falsche token-zahlen")
+	case !plausibleFinish(rc.FinishedAt, accepted, now):
+		return fmt.Errorf("abschlusszeitpunkt %s unplausibel (angenommen %s)",
+			rc.FinishedAt.UTC().Format(time.RFC3339), accepted.UTC().Format(time.RFC3339))
+	}
+	return nil
+}
+
+// bookOwn speichert die eigene Aufzeichnung eines Teilauftrags, für den keine
+// gegengezeichnete Quittung kam. Sie zählt nur im eigenen Konto.
+func (n *Node) bookOwn(own receipt.Receipt) {
+	own.FinishedAt = time.Now().UTC().Truncate(time.Millisecond)
+	if err := own.SignAsProvider(n.id); err != nil {
+		return
+	}
+	if err := n.opts.Receipts.AddOwn(own); err != nil {
+		slog.Warn("eigene aufzeichnung nicht gespeichert", "peer", own.Coordinator, "err", err)
+		return
+	}
+	slog.Info("teilauftrag ohne quittung aus eigener aufzeichnung gebucht", "peer", own.Coordinator, "task", own.TaskID)
 }
 
 // progressEvery: Höchstens so oft schickt der Anbieter einen Zwischenstand;
