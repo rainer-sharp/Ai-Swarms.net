@@ -143,7 +143,7 @@ The announcement contains no prompts, internal IPs, hardware or energy data and 
 
 `job` (optional) `{ "id", "epoch" }` names the asynchronous job and its lease epoch ([cooperation](cooperation.md) § 7.4). A provider MUST refuse a subtask whose epoch is lower than the highest it has seen for this job (reason `veraltete lease-epoche`, "stale lease epoch"); it remembers epochs for at least 6 hours.
 
-`depth` counts the delegations so far (1 at the first receiver). A provider MUST refuse if `depth > max_depth`. Further delegations inherit equal or stricter limits and consume the same budget.
+`depth` counts the delegations so far (1 at the first receiver). A provider MUST refuse if `depth > max_depth`; a missing or zero `max_depth` counts as 1, not as unlimited (nodes up to 0.24 send 0 with embeddings, reranking, OCR and speech). Further delegations inherit equal or stricter limits and consume the same budget.
 
 ### 4.3 Result
 

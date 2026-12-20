@@ -41,6 +41,16 @@ const (
 	receiptClockSkew = 5 * time.Minute
 )
 
+// maxDepth: zulässige Delegationstiefe eines Teilauftrags. 0 (fehlt) zählt
+// wie 1 und nicht als unbegrenzt: Knoten bis 0.24 schicken bei Embeddings,
+// Reranking, OCR und Sprache max_depth 0 (spec/protocol-v0.1.md § 4.2).
+func maxDepth(l protocol.Limits) int {
+	if l.MaxDepth > 0 {
+		return l.MaxDepth
+	}
+	return 1
+}
+
 // plausibleFinish: finished_at einer Quittung liegt zwischen der Annahme des
 // Teilauftrags und jetzt, mit Spielraum für abweichende Uhren. Sonst liefe
 // eine Quittung aus der Zukunft im Quittungsspeicher nie ab, und eine aus der
@@ -166,7 +176,7 @@ func (n *Node) handleTask(s network.Stream) {
 	case !p.Limits.Deadline.IsZero() && time.Now().After(p.Limits.Deadline):
 		reject("deadline überschritten")
 		return
-	case p.Limits.MaxDepth > 0 && p.Limits.Depth > p.Limits.MaxDepth:
+	case p.Limits.Depth > maxDepth(p.Limits):
 		reject("maximale delegationstiefe erreicht")
 		return
 	case p.Job != nil && !n.epochs.see(p.Job.ID, p.Job.Epoch, time.Now()):
@@ -636,6 +646,7 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 	}()
 
 	limits := t.Limits
+	limits.MaxDepth = maxDepth(limits) // ausdrücklich, nicht 0
 	limits.Depth++
 	prop := protocol.ProposePayload{
 		SubtaskID: t.SubtaskID, Role: t.Role, Skill: t.Skill, AgentID: a.ID,

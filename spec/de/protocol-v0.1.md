@@ -143,7 +143,7 @@ Die Anzeige enthält keine Prompts, internen IPs, Hardware- oder Energiedaten un
 
 `job` (optional) `{ "id", "epoch" }` nennt den asynchronen Auftrag und seine Lease-Epoche ([Kooperation](cooperation.md) § 7.4). Ein Anbieter MUSS einen Teilauftrag ablehnen, dessen Epoche kleiner ist als die höchste, die er für diesen Auftrag gesehen hat (`veraltete lease-epoche`); er merkt sich Epochen mindestens 6 Stunden.
 
-`depth` zählt die bisherigen Delegationen (beim ersten Empfänger 1). Ein Anbieter MUSS ablehnen, wenn `depth > max_depth`. Weiterdelegationen erben gleiche oder strengere Grenzen und verbrauchen dasselbe Budget.
+`depth` zählt die bisherigen Delegationen (beim ersten Empfänger 1). Ein Anbieter MUSS ablehnen, wenn `depth > max_depth`; ein fehlendes oder `0` als `max_depth` zählt wie 1, nicht als unbegrenzt (Knoten bis 0.24 schicken bei Embeddings, Reranking, OCR und Sprache 0). Weiterdelegationen erben gleiche oder strengere Grenzen und verbrauchen dasselbe Budget.
 
 ### 4.3 Result
 

@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/audio"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/jobs"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/orchestrator"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/profile"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
@@ -538,5 +539,32 @@ func TestTokenLimitHint(t *testing.T) {
 	}
 	if withHint(nil) != nil || withHint(errors.New("x")).Error() != "x" {
 		t.Fatal("andere fehler verändert")
+	}
+}
+
+// Ein Tippfehler im Muster fällt mit 400 auf, statt still als Standard zu
+// laufen; bekannte Muster und das Modell ohne Muster gehen durch.
+func TestUnknownPattern(t *testing.T) {
+	h := Handler(&fakeBackend{}, testToken)
+	for model, want := range map[string]int{
+		"swarmainet/paralell":                400,
+		"swarmainet/../single":               400,
+		"swarmainet/parallel":                200,
+		"swarmainet/decompose":               200,
+		"swarmainet/draft_verify_synthesize": 200,
+		"swarmainet":                         200,
+	} {
+		rec := do(h, "POST", "/v1/chat/completions", `{"model":"`+model+`","messages":[{"role":"user","content":"hi"}]}`, "127.0.0.1:5000", "127.0.0.1:7711")
+		if rec.Code != want {
+			t.Errorf("%s: %d %s, erwartet %d", model, rec.Code, rec.Body, want)
+		}
+		if want == 400 && !strings.Contains(rec.Body.String(), "draft_verify_synthesize") {
+			t.Errorf("%s: meldung nennt die erlaubten muster nicht: %s", model, rec.Body)
+		}
+	}
+	jb := &fakeJobs{store: jobs.Open("")}
+	rec := do(Handler(jb, testToken), "POST", "/v1/jobs", `{"model":"swarmainet/paralell","messages":[{"role":"user","content":"hi"}]}`, "127.0.0.1:5000", "127.0.0.1:7711")
+	if rec.Code != 400 || len(jb.store.List("")) != 0 {
+		t.Errorf("jobs: %d %s", rec.Code, rec.Body)
 	}
 }

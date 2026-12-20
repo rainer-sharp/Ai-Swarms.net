@@ -58,12 +58,23 @@ type CheckResult struct {
 
 const resultPrefix = "\x1eR"
 
+// MaxCodeBytes: längster Code, den CheckIO ausführt. Eine Lösung ist selten
+// länger als einige KiB; längerer Code (etwa ein ganzer, mehrere MiB großer
+// Antworttext) käme nur in die Sandbox, um dort zu scheitern.
+const MaxCodeBytes = 64 << 10
+
 // CheckIO ruft entry aus code mit jedem Fall auf und vergleicht außerhalb
 // der Sandbox. Ein Fehler bedeutet, dass die Prüfung nicht lief.
 func CheckIO(ctx context.Context, code, entry string, cases []Case, lim Limits) (CheckResult, error) {
 	res := CheckResult{Cases: len(cases)}
 	if len(cases) == 0 {
 		return res, fmt.Errorf("sandbox: keine prüffälle")
+	}
+	if len(code) > MaxCodeBytes {
+		// Nicht ausgeführt, aber ein Urteil: Die Antwort besteht keinen Fall.
+		res.Limit = LimitCode
+		res.Detail = fmt.Sprintf("code %d bytes, erlaubt sind %d", len(code), MaxCodeBytes)
+		return res, nil
 	}
 	args := make([][]json.RawMessage, len(cases))
 	for i, c := range cases {

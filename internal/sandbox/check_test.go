@@ -92,3 +92,13 @@ func mustDecode(t *testing.T, s string) any {
 	}
 	return v
 }
+
+// Zu langer Code wird nicht ausgeführt und besteht keinen Fall.
+func TestCheckIOCodeTooLong(t *testing.T) {
+	cs := cases(t, `[{"args": [2, 3], "expect": 5}]`)
+	code := "def add(a, b):\n    return a + b\n" + strings.Repeat("#", MaxCodeBytes)
+	r, err := CheckIO(context.Background(), code, "add", cs, Limits{})
+	if err != nil || r.Passed || r.Correct != 0 || r.Cases != 1 || r.Limit != LimitCode {
+		t.Fatalf("zu langer code: %+v %v", r, err)
+	}
+}

@@ -72,3 +72,12 @@ func TestReceiptMatches(t *testing.T) {
 		}
 	}
 }
+
+// maxDepth: 0 zählt wie 1, nicht als unbegrenzt (spec/protocol-v0.1.md § 4.2).
+func TestMaxDepth(t *testing.T) {
+	for _, c := range []struct{ max, want int }{{0, 1}, {-3, 1}, {1, 1}, {4, 4}} {
+		if got := maxDepth(protocol.Limits{MaxDepth: c.max}); got != c.want {
+			t.Errorf("max_depth %d: %d, erwartet %d", c.max, got, c.want)
+		}
+	}
+}

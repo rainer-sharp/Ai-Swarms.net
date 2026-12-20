@@ -71,6 +71,7 @@ const (
 	LimitMemory = "memory"
 	LimitOutput = "output"
 	LimitFiles  = "files"
+	LimitCode   = "code" // CheckIO: Code länger als MaxCodeBytes, nicht ausgeführt
 )
 
 // Result: Ausgang eines Jobs. Exit ist -1, wenn der Prozess durch ein Signal

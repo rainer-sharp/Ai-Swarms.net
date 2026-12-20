@@ -104,7 +104,7 @@ Das Format der Fälle ist das der Sandbox (`args`, `expect` oder `raises`). `ent
 |---|---|
 | `status` | `passed`, `failed`, `unavailable` (keine Sandbox auf diesem Knoten) oder `error` (Prüfung lief nicht, z. B. Frist abgelaufen); nur `passed` und `failed` gehen ins Profil |
 | `cases`, `correct` | Zahl der Fälle und der bestandenen Fälle |
-| `limit` | die erreichte Grenze der Sandbox (`time`, `memory`, `output`, `files`), falls eine griff |
+| `limit` | die erreichte Grenze der Sandbox (`time`, `memory`, `output`, `files`), falls eine griff; `code`: der herausgezogene Code ist länger als 64 KiB und lief nicht, die Antwort gilt als nicht bestanden |
 
 **Auf Hardware (6.12.2026):** 28 Code-Anfragen mit 70 verdeckten Fällen, Inkling-2-Mini, gemma3:4b und llama3.1:8b. Inkling bestand alle 43 geprüften Schritte, die kleinen Modelle 15 von 18 und 11 von 16; im Lauf wanderte der Ersteller bei `draft_verify_synthesize` zu Inkling (3 von 7, dann 6 von 7). Die kleinen Prüfer lösten 7 Fehlalarme aus und übersahen den einzigen falschen Entwurf, den sie sahen; das war die einzige Endantwort, die scheiterte, und sie sagte es ([Bericht](../../bench/de/report-checks.md)).
 

@@ -126,6 +126,22 @@ const (
 // das tut, ist ungemessen. Es läuft nur auf ausdrücklichen Wunsch.
 var Patterns = []Pattern{PatternSingle, PatternParallel, PatternDraftVerify, PatternParallelVerify, PatternCascade}
 
+// KnownPattern: p ist ein Muster, das Run ausführen kann.
+func KnownPattern(p Pattern) bool { return p == PatternDecompose || slices.Contains(Patterns, p) }
+
+// CheckPattern: nil, wenn p leer (Standard) oder bekannt ist, sonst
+// ErrUnknownPattern mit den erlaubten Mustern.
+func CheckPattern(p Pattern) error {
+	if p == "" || KnownPattern(p) {
+		return nil
+	}
+	return fmt.Errorf("%w: %q (%s)", ErrUnknownPattern, p, patternList())
+}
+
+// ErrUnknownPattern: Die Anfrage nennt ein Muster, das es nicht gibt (etwa
+// ein Tippfehler im Modellnamen); das Gateway antwortet mit 400.
+var ErrUnknownPattern = errors.New("muster unbekannt")
+
 // Choice beschreibt, zwischen welchen Mustern ein Auftrag wählen kann.
 type Choice struct {
 	Skill    string
@@ -424,6 +440,15 @@ func (e privacyError) Is(target error) bool { return target == ErrNoAgent || tar
 // ein solcher Auftrag nicht (spec/privacy-classes.md).
 var ErrToolsNotAllowed = errors.New("kein agent mit freigabe für diese werkzeuge")
 
+// patternList: die erlaubten Muster für Fehlermeldungen.
+func patternList() string {
+	names := []string{}
+	for _, p := range append(slices.Clone(Patterns), PatternDecompose) {
+		names = append(names, string(p))
+	}
+	return "erlaubt: " + strings.Join(names, ", ")
+}
+
 // hasTools: Bringt die Anfrage Werkzeuge mit?
 func hasTools(req Request) bool {
 	t := strings.TrimSpace(string(req.Tools))
@@ -585,6 +610,9 @@ func agentName(a Agent) string {
 }
 
 func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
+	if err := CheckPattern(req.Pattern); err != nil {
+		return nil, err
+	}
 	if !req.Privacy.Valid() {
 		return nil, fmt.Errorf("privacy_class %q unbekannt", req.Privacy)
 	}

@@ -19,6 +19,9 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ### Fixed
 
+- **Unknown pattern refused:** a model name with a pattern that does not exist, such as `swarmainet/paralell`, now gets `400` with the allowed patterns, for chat and `/v1/jobs`; until now the request failed with `502`.
+- **Delegation depth without `max_depth`:** a provider treats a missing or zero `max_depth` as 1 instead of unlimited, as the protocol requires; coordinators now always send it. Nodes up to 0.24 send 0 with embeddings, reranking, OCR and speech and keep working. ([protocol](spec/protocol-v0.1.md) § 4.2)
+- **Code checks with very long code:** code longer than 64 KiB is no longer run in the sandbox; the answer counts as failed with `limit: code`. ([cooperation](spec/cooperation.md) § 2.5)
 - **Slot free sooner when the coordinator leaves:** if the coordinator closed the connection after the result without sending a receipt, the provider still waited 30 s for it and kept the slot. It now books its own record at once and frees the slot.
 - **Work counts without a receipt:** if a coordinator sent no receipt after the result, or one that did not match the work, the provider booked nothing, and the coordinator got the work without debt. The provider now stores an own record signed only by itself, with the token counts at the plausible upper bounds, and books it in its account; it does not count for clearing. This is what the threat model already described. ([credit](spec/credit.md) § 8)
 - **Plausible completion time in receipts:** a provider only countersigns a receipt if its `finished_at` lies between the acceptance of the subtask and now, with 5 minutes of tolerance for differing clocks. Until now, a coordinator could date a receipt years into the future, so that it would never expire in the receipt store. ([protocol](spec/protocol-v0.1.md) § 4.4)

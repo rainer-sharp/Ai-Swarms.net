@@ -306,6 +306,11 @@ func parseChat(w http.ResponseWriter, r *http.Request) (req chatRequest, oreq or
 	if rest, ok := strings.CutPrefix(req.Model, modelPrefix+"/"); ok {
 		pattern = rest
 	}
+	// Ein Tippfehler im Muster soll auffallen, nicht still als Standard laufen.
+	if err := orchestrator.CheckPattern(orchestrator.Pattern(pattern)); err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
 	oreq = orchestrator.Request{
 		Messages:   msgs,
 		Tools:      req.Tools,
@@ -351,7 +356,7 @@ func chat(b Backend, w http.ResponseWriter, r *http.Request) {
 		sw.finish(ans, err)
 		return
 	}
-	if errors.Is(err, orchestrator.ErrToolsNotAllowed) || errors.Is(err, orchestrator.ErrPrivacy) {
+	if errors.Is(err, orchestrator.ErrToolsNotAllowed) || errors.Is(err, orchestrator.ErrPrivacy) || errors.Is(err, orchestrator.ErrUnknownPattern) {
 		writeErr(w, http.StatusBadRequest, err) // Ursache liegt in der Anfrage
 		return
 	}
