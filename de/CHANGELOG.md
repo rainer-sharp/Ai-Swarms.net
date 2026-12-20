@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Sicherheit
+
+- **Abhängigkeiten und Go aktualisiert:** Go 1.27.5 (auch im `Dockerfile`), `pion/dtls/v3` 3.1.16, `golang.org/x/net` 0.65.0, `golang.org/x/crypto` 0.62.0, `golang.org/x/text` 0.45.0 und OpenTelemetry 1.48.0 liegen auf oder über den korrigierten Versionen, die `govulncheck` für 0.24.0 genannt hat (darunter GO-2026-7069, GO-2026-7052 und mehrere in der Standardbibliothek). Für GO-2024-3218 in `go-libp2p-kad-dht` gibt es noch keine Korrektur; die DHT ist nur im offenen Netz aktiv. Ein neuer CI-Workflow führt `govulncheck` bei jeder Änderung und wöchentlich aus und schlägt bei erreichten Schwachstellen fehl, für die es eine korrigierte Version gibt.
+
 ### Hinzugefügt
 
 - **Aufbewahrungsfrist für Quittungen:** Der Quittungsspeicher wächst nicht mehr ohne Grenze. Quittungen, die älter als `credit.receipt_retention_d` Tage sind, fallen weg (Standard: acht Halbwertszeiten des Kredits, 720 Tage; danach zählt eine Quittung weniger als 0,4 %), und über `credit.max_receipts` (Standard 100 000) fallen die ältesten weg. Der Knoten räumt beim Start, einmal am Tag und bei einer Überschreitung der Höchstzahl um ein Zehntel auf und schreibt `receipts.jsonl` dann atomar neu. Bisher behielt ein Knoten, der monatelang für das offene Netz arbeitet, jede Quittung im Speicher und auf der Platte. ([Kredit](../spec/de/credit.md) § 3, [Konfiguration](../docs/de/configuration.md#gegenseitiger-kredit-credit))

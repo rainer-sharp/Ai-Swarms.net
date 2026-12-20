@@ -1,0 +1,47 @@
+name: Schwachstellen
+
+# govulncheck über alle Pakete, bei jedem Push auf main, in Pull-Requests und
+# einmal die Woche, denn neue Meldungen kommen auch ohne eigene Änderung.
+# Rot nur bei Schwachstellen, die der Code erreicht und für die es eine
+# korrigierte Version gibt; erreichte ohne Korrektur (etwa GO-2024-3218 in
+# go-libp2p-kad-dht) stehen als Warnung im Lauf.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  govulncheck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -format json ./... > vuln.json
+      - name: Auswerten
+        run: |
+          # Erreichte Befunde: der Aufrufpfad endet in einer Funktion.
+          jq -r 'select(.finding and .finding.trace[0].function) | .finding | [.osv, (.fixed_version // "-"), .trace[0].module] | @tsv' vuln.json | sort -u > called.tsv
+          fixable=$(awk -F'\t' '$2 != "-"' called.tsv)
+          unfixed=$(awk -F'\t' '$2 == "-"' called.tsv)
+          if [ -n "$unfixed" ]; then
+            printf '%s\n' "$unfixed" | while IFS="$(printf '\t')" read -r id _ mod; do
+              echo "::warning::$id in $mod wird erreicht, es gibt noch keine korrigierte Version"
+            done
+          fi
+          if [ -n "$fixable" ]; then
+            printf '%s\n' "$fixable" | while IFS="$(printf '\t')" read -r id fix mod; do
+              echo "::error::$id in $mod wird erreicht; behoben in $fix"
+            done
+            exit 1
+          fi
+          echo "Keine erreichten Schwachstellen mit verfügbarer Korrektur."

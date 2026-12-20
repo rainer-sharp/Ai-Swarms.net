@@ -7,7 +7,7 @@
 # (docs/usage.md, Transkription), poppler-utils rendert PDFs für die
 # Texterkennung (spec/ocr.md § 3): docker build --target tools -t swarmainet:tools .
 # Der frühere Name --target audio baut dasselbe.
-FROM golang:1.27.2-bookworm AS build
+FROM golang:1.27.5-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download

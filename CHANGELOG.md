@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Security
+
+- **Dependencies and Go updated:** Go 1.27.5 (also in the `Dockerfile`), `pion/dtls/v3` 3.1.16, `golang.org/x/net` 0.65.0, `golang.org/x/crypto` 0.62.0, `golang.org/x/text` 0.45.0 and OpenTelemetry 1.48.0 are at or above the fixed versions `govulncheck` named for 0.24.0 (among them GO-2026-7069, GO-2026-7052 and several in the standard library). GO-2024-3218 in `go-libp2p-kad-dht` has no fix yet; the DHT is only active in the open network. A new CI workflow runs `govulncheck` on every change and weekly and fails on reached vulnerabilities for which a fixed version exists.
+
 ### Added
 
 - **Retention for receipts:** the receipt store no longer grows without bound. Receipts older than `credit.receipt_retention_d` days are dropped (default: eight half-lives of the credit, 720 days; after that a receipt counts for less than 0.4 %), and above `credit.max_receipts` (default 100,000) the oldest are dropped. The node prunes at the start, once a day and when the maximum is exceeded by a tenth, and then rewrites `receipts.jsonl` atomically. Until now, a node that serves the open network for months kept every receipt in memory and on disk. ([credit](spec/credit.md) § 3, [configuration](docs/configuration.md#mutual-credit-credit))
