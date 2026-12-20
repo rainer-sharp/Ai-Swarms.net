@@ -125,9 +125,11 @@ type Node struct {
 	cancel  context.CancelFunc // beendet die Hintergrundschleifen
 	sealer  *tracker.Sealer    // Tracker-Einträge im privaten Netz
 	relay   *relay.Relay
-	reach   atomic.Int32     // network.Reachability laut AutoNAT (nur offenes Netz)
-	nat     bhost.NATManager // nur mit PortMapping
-	started time.Time
+	reach   atomic.Int32 // network.Reachability laut AutoNAT (nur offenes Netz)
+	// receiptHook: nur für Tests (SetReceiptHook), sonst nil.
+	receiptHook atomic.Pointer[func(*receipt.Receipt) bool]
+	nat         bhost.NATManager // nur mit PortMapping
+	started     time.Time
 
 	taskLimit, capLimit, pexLimit *rateLimiter
 

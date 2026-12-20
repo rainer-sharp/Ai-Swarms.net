@@ -16,6 +16,7 @@ import (
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/p2p"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/profile"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/receipt"
 )
 
 // TestCreditAccounts: Nach einem öffentlichen Auftrag zeigt der Anbieter ein
@@ -179,5 +180,60 @@ func TestReceiptRetention(t *testing.T) {
 	}
 	if r := receiptRetention(config.Credit{}); r.MaxAge != 0 || r.MaxCount != 0 {
 		t.Fatalf("ohne verblassen: %+v", r)
+	}
+}
+
+// TestCreditDishonestCoordinator: Schickt der Koordinator keine oder eine
+// unpassende Quittung, bucht der Anbieter die Arbeit aus seiner eigenen
+// Aufzeichnung (spec/credit.md § 8); der Koordinator bekommt sie nicht
+// gegengezeichnet und bleibt im Minus.
+func TestCreditDishonestCoordinator(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		hook func(*receipt.Receipt) bool
+	}{
+		{"keine quittung", func(*receipt.Receipt) bool { return false }},
+		{"zu wenig tokens", func(r *receipt.Receipt) bool { r.CompletionTokens, r.PromptTokens = 1, 0; return true }},
+		{"aus der zukunft", func(r *receipt.Receipt) bool { r.FinishedAt = r.FinishedAt.AddDate(5, 0, 0); return true }},
+		{"falsches ergebnis", func(r *receipt.Receipt) bool { r.ResultDigest = "sha256:0"; return true }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			idA, _ := identity.New()
+			idB, _ := identity.New()
+			a := newTestNode(t, ctx, idA, "mistral-small", "mistral", []string{"general"}, 32000, false, idB)
+			b := newTestNodeWith(t, ctx, idB, "qwen2.5-coder:7b", "qwen", []string{"general"}, 32000, true, func(c *config.Config) {
+				c.Resources.AcceptPublicTasks = true
+			})
+			a.P2P.SetReceiptHook(c.hook)
+			if err := a.P2P.Connect(ctx, b.P2P.Addrs()[0]); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, func() bool { return len(a.Agents()) == 2 })
+			start := time.Now()
+			if _, err := a.Ask(ctx, orchestrator.Request{Messages: []protocol.ChatMessage{{Role: "user", Content: "hallo"}},
+				Pattern: orchestrator.PatternSingle, Agents: []string{"fake/qwen2.5-coder:7b"}, Privacy: protocol.PrivacyPublic}); err != nil {
+				t.Fatal(err)
+			}
+			waitFor(t, func() bool { return b.Receipts.Count() == 1 })
+			if d := time.Since(start); d > 20*time.Second {
+				t.Fatalf("anbieter buchte erst nach %v", d) // nicht erst nach receiptTimeout
+			}
+			own := b.Receipts.All()[0]
+			if !own.Own() || own.Coordinator != idA.ID.String() || own.Provider != idB.ID.String() || own.CompletionTokens <= 1 {
+				t.Fatalf("eigene aufzeichnung: %+v", own)
+			}
+			if d := time.Since(own.FinishedAt); d < 0 || d > time.Minute {
+				t.Fatalf("finished_at %v ist nicht die eigene zeit", own.FinishedAt)
+			}
+			if a.Receipts.Count() != 0 {
+				t.Fatalf("koordinator hat eine gegengezeichnete quittung: %d", a.Receipts.Count())
+			}
+			ba := b.CreditJSON().(map[string]any)["accounts"].([]credit.Account)
+			if len(ba) != 1 || ba[0].Peer != idA.ID.String() || ba[0].Given <= 0 || ba[0].Balance >= 0 {
+				t.Fatalf("konto bei b: %+v", ba)
+			}
+		})
 	}
 }

@@ -363,12 +363,14 @@ func (n *Node) handleTask(s network.Stream) {
 	// Abbruch durch den Koordinator oder Verbindungsende
 	stopWatch := make(chan struct{})
 	receipts := make(chan *protocol.Envelope, 1)
+	gone := make(chan struct{}) // Verbindung zum Koordinator beendet
 	go func() {
 		for {
 			select {
 			case m, ok := <-in:
 				if !ok {
 					cancel()
+					close(gone)
 					return
 				}
 				switch m.Type {
@@ -447,6 +449,9 @@ func (n *Node) handleTask(s network.Stream) {
 	var renv *protocol.Envelope
 	select {
 	case renv = <-receipts:
+	case <-gone:
+		slog.Info("verbindung ohne quittung beendet", "peer", from, "task", env.TaskID)
+		return
 	case <-time.After(receiptTimeout):
 		close(stopWatch)
 		slog.Info("keine quittung erhalten", "peer", from, "task", env.TaskID)
@@ -469,6 +474,18 @@ func (n *Node) handleTask(s network.Stream) {
 	}
 	countersigned = true
 	_ = n.send(s, protocol.TaskReceipt, env.TaskID, rc)
+}
+
+// SetReceiptHook: nur für Tests. f bekommt jede Quittung, die dieser Knoten
+// als Koordinator schicken will, vor seiner Signatur und darf sie ändern;
+// false: keine schicken. So lässt sich ein unehrlicher Koordinator
+// nachstellen (spec/credit.md § 8). nil: wieder ehrlich.
+func (n *Node) SetReceiptHook(f func(*receipt.Receipt) bool) {
+	if f == nil {
+		n.receiptHook.Store(nil)
+		return
+	}
+	n.receiptHook.Store(&f)
 }
 
 // receiptMatches: Die Quittung des Koordinators passt zur eigenen
@@ -709,6 +726,9 @@ func (n *Node) exchangeReceipt(send func(protocol.MsgType, any) error, in <-chan
 		FinishedAt: time.Now().UTC().Truncate(time.Millisecond), DurationMs: res.Usage.DurationMs,
 		PromptTokens: usage.PromptTokens, CompletionTokens: usage.CompletionTokens,
 		ResultDigest: digest(res.Result.Content),
+	}
+	if h := n.receiptHook.Load(); h != nil && !(*h)(&rc) {
+		return // Test: unehrlicher Koordinator schickt keine Quittung
 	}
 	if err := rc.SignAsCoordinator(n.id); err != nil {
 		return
