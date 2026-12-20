@@ -12,6 +12,7 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ### Fixed
 
+- **Plausible completion time in receipts:** a provider only countersigns a receipt if its `finished_at` lies between the acceptance of the subtask and now, with 5 minutes of tolerance for differing clocks. Until now, a coordinator could date a receipt years into the future, so that it would never expire in the receipt store. ([protocol](spec/protocol-v0.1.md) § 4.4)
 - **Receipts survive a crash while writing:** if the node stopped in the middle of writing a receipt (power loss, full disk), the incomplete line stayed at the end of `receipts.jsonl`, the next receipt was appended to it, and both were lost at the next start; the credit then counted less work than was done. The node now saves an incomplete end of the file to `receipts.jsonl.damaged` and cuts it off before writing again, and a failed write no longer leaves half a line. When loading, it only takes receipts signed by both sides, each once, so that a receipt duplicated in the file is no longer counted twice in the credit; skipped lines are logged with their line number.
 
 ## [0.24.0] – 2026-12-19

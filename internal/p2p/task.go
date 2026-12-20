@@ -36,7 +36,18 @@ const (
 	// Peers, wenn deren Frist länger ist als defaultTaskTTL (langsame
 	// Reasoning-Modelle, decompose). Fremde bekommen höchstens defaultTaskTTL.
 	maxTrustedLease = 30 * time.Minute
+	// receiptClockSkew: so weit dürfen die Uhren von Koordinator und
+	// Anbieter auseinandergehen, wenn der Anbieter finished_at prüft.
+	receiptClockSkew = 5 * time.Minute
 )
+
+// plausibleFinish: finished_at einer Quittung liegt zwischen der Annahme des
+// Teilauftrags und jetzt, mit Spielraum für abweichende Uhren. Sonst liefe
+// eine Quittung aus der Zukunft im Quittungsspeicher nie ab, und eine aus der
+// Vergangenheit verblasste im Kredit sofort (spec/protocol-v0.1.md § 4.4).
+func plausibleFinish(at, accepted, now time.Time) bool {
+	return !at.IsZero() && !at.Before(accepted.Add(-receiptClockSkew)) && !at.After(now.Add(receiptClockSkew))
+}
 
 // leaseFor: Laufzeit eines angenommenen Teilauftrags. Ohne Frist oder für
 // Fremde höchstens defaultTaskTTL; für vertraute Peers bis zur Frist des
@@ -341,7 +352,8 @@ func (n *Node) handleTask(s network.Stream) {
 	}
 	defer slot.Release()
 
-	lease := leaseFor(time.Now(), p.Limits.Deadline, trusted)
+	accepted := time.Now()
+	lease := leaseFor(accepted, p.Limits.Deadline, trusted)
 	if err := n.send(s, protocol.TaskAccept, env.TaskID, protocol.AcceptPayload{SubtaskID: p.SubtaskID, LeaseExpiry: lease}); err != nil {
 		return
 	}
@@ -436,6 +448,11 @@ func (n *Node) handleTask(s network.Stream) {
 		(rc.CompletionTokens != res.Usage.CompletionTokens && rc.CompletionTokens != capped.CompletionTokens) ||
 		(rc.PromptTokens != res.Usage.PromptTokens && rc.PromptTokens != capped.PromptTokens) {
 		slog.Warn("quittung passt nicht zur leistung", "peer", from)
+		return
+	}
+	if !plausibleFinish(rc.FinishedAt, accepted, time.Now()) {
+		slog.Warn("quittung mit unplausiblem abschlusszeitpunkt", "peer", from, "finished_at", rc.FinishedAt,
+			"angenommen", accepted.UTC().Truncate(time.Second))
 		return
 	}
 	if err := rc.SignAsProvider(n.id); err != nil {
