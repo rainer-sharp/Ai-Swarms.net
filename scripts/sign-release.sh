@@ -46,7 +46,9 @@ setkeys() {
 		/release-keys-end/ { print pub }
 		{ print }
 	' "$1" > "$1.neu"
-	mv "$1.neu" "$1"
+	# Inhalt zurückschreiben statt umbenennen: Rechte (install.sh ausführbar) bleiben.
+	cat "$1.neu" > "$1"
+	rm -f "$1.neu"
 }
 
 # core FILE: Schlüsseltyp und Schlüssel ohne Kommentar.

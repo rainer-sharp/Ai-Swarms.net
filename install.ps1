@@ -26,6 +26,7 @@ $taskFolder = '\AI-Swarms.net\'
 $firstSigned = [version]'0.25.0'
 $releaseKeys = @'
 # release-keys-begin
+ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIG5isMGZA2IGefMnJE+xJVUWbkh9U+NMzAW0cRmwZvnz AI-Swarms.net release
 # release-keys-end
 '@
 $ns = 'swarmainet-release'
