@@ -94,6 +94,7 @@ swarmainet client revoke NAME
 3. **Log:** requests are logged with the client name, never with content or key.
 4. **Status:** `GET /api/status` (management address only) lists the remote addresses and per client the last use and the number of requests and failed attempts.
 5. **DNS rebinding:** the management address keeps its check of the sender and the `Host` header. The remote address needs no `Host` check: without a key, a request is refused, and a browser does not send the key to a foreign origin.
+6. **No reverse proxy in front of the management address:** `127.0.0.1:7711` has no keys, no `max_parallel` and no rate limit for `/v1`, because only programs on the same computer reach it. A reverse proxy on the same computer that forwards this port (with `Host: 127.0.0.1` or `localhost`) would open `/v1` to everyone who reaches the proxy, without these limits; the management under `/api/` would still need the token ([settings](settings.md) § 6). Access from other devices is only through the remote address; for HTTPS it has its own TLS (§ 8).
 
 ## 8. Encryption
 

@@ -80,6 +80,8 @@ For Open WebUI on the same computer as a node, e.g. a notebook on the road, [`de
 
 Devices, containers and agents in the local network can use a node without running a node of their own: the node becomes a **hub**, every client gets its own API key. Only the OpenAI API (`/v1`) is reachable; status, pause, stop, credit and the web UI stay on `127.0.0.1:7711` of the hub. Details and rules: [remote access](../spec/remote-access.md).
 
+Do not put a reverse proxy in front of `127.0.0.1:7711` to reach it from outside: that address has no keys and no limits for `/v1`, because only the computer itself reaches it, and the proxy would open it to everyone who reaches the proxy. Use the remote address instead; it has keys, `max_parallel` and its own TLS ([remote access](../spec/remote-access.md) § 7, § 8).
+
 **Switching it on:** `swarmainet setup` asks for it (“Allow access from the local network with a key?”), also for an existing configuration. It proposes a port (e.g. `7712`), creates the first client and shows URL and key once. By hand: in the configuration
 
 ```yaml

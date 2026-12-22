@@ -94,6 +94,7 @@ swarmainet client revoke NAME
 3. **Protokoll:** Anfragen werden mit dem Namen des Clients protokolliert, nie mit Inhalt oder Schlüssel.
 4. **Status:** `GET /api/status` (nur Verwaltungsadresse) nennt die Fernadressen und je Client die letzte Nutzung sowie die Zahl der Anfragen und Fehlversuche.
 5. **DNS-Rebinding:** Die Verwaltungsadresse behält ihre Prüfung von Absender und `Host`-Header. Die Fernadresse braucht keine `Host`-Prüfung: Ohne Schlüssel wird eine Anfrage abgelehnt, und ein Browser schickt den Schlüssel nicht an einen fremden Ursprung.
+6. **Kein Reverse-Proxy vor der Verwaltungsadresse:** `127.0.0.1:7711` hat für `/v1` keine Schlüssel, kein `max_parallel` und kein Ratenlimit, weil sie nur Programme auf demselben Rechner erreichen. Ein Reverse-Proxy auf demselben Rechner, der diesen Port weiterreicht (mit `Host: 127.0.0.1` oder `localhost`), öffnete `/v1` für jeden, der den Proxy erreicht, ohne diese Grenzen; die Verwaltung unter `/api/` bräuchte weiter das Token ([Einstellungen](settings.md) § 6). Zugriff von anderen Geräten nur über die Fernadresse; für HTTPS hat sie ein eigenes TLS (§ 8).
 
 ## 8. Verschlüsselung
 

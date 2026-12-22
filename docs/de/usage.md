@@ -80,6 +80,8 @@ Für Open WebUI auf demselben Rechner wie ein Knoten, etwa einem Notebook unterw
 
 Geräte, Container und Agenten im lokalen Netz können einen Knoten nutzen, ohne einen eigenen Knoten zu betreiben: Der Knoten wird zum **Hub**, jeder Client bekommt einen eigenen API-Schlüssel. Erreichbar ist nur die OpenAI-API (`/v1`); Status, Pause, Stopp, Kredit und Weboberfläche bleiben auf `127.0.0.1:7711` des Hubs. Einzelheiten und Regeln: [Fernzugriff](../../spec/de/remote-access.md).
 
+`127.0.0.1:7711` nicht über einen Reverse-Proxy von außen erreichbar machen: Diese Adresse hat für `/v1` keine Schlüssel und keine Grenzen, weil nur der Rechner selbst sie erreicht, und der Proxy öffnete sie für jeden, der den Proxy erreicht. Stattdessen die Fernadresse nutzen; sie hat Schlüssel, `max_parallel` und ein eigenes TLS ([Fernzugriff](../../spec/de/remote-access.md) § 7, § 8).
+
 **Einschalten:** `swarmainet setup` fragt danach („Zugriff aus dem lokalen Netz mit Schlüssel erlauben?“), auch bei einer vorhandenen Konfiguration. Es schlägt einen Port vor (z. B. `7712`), legt den ersten Client an und zeigt URL und Schlüssel einmal. Von Hand: in der Konfiguration
 
 ```yaml
