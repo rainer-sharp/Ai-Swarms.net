@@ -68,5 +68,5 @@ Hypothesis 2 (team of small specialists), probe run of 29 Nov 2026 ([report](../
 
 **Distribution**
 
-- Prebuilt binaries from version 0.4.0, but not signed; macOS has not been tested on hardware yet, Windows only for setup, a node in the open network and tasks.
+- Prebuilt binaries from version 0.4.0; from 0.25.0 their checksums are signed and checked by `install.sh` and `install.ps1` ([signed releases](installation.md#signed-releases)), but the program files have no code signature for macOS or Windows; macOS has not been tested on hardware yet, Windows only for setup, a node in the open network and tasks.
 - Protocol at version 0.1, incompatible changes are possible.

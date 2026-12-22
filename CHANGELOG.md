@@ -6,15 +6,24 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.25.0] – 2026-12-22
+
+Releases are now signed: from this version on, `install.sh` and `install.ps1` check an SSH signature of the checksums against the key of the maintainer and refuse a release without a valid one. The receipt store no longer grows without bound and survives a crash while writing; work done for a coordinator that sends no receipt is booked from the provider's own record. Go and the dependencies are at the versions `govulncheck` asked for. In addition, unknown patterns and missing speech models now get clear error codes, and the P2P layer, the node key and PDF rendering have tests for their checks. The protocol stays at version 0.1; nodes with 0.25.0 and 0.13.x to 0.24.0 work together.
+
 ### Security
 
 - **Dependencies and Go updated:** Go 1.27.5 (also in the `Dockerfile`), `pion/dtls/v3` 3.1.16, `golang.org/x/net` 0.65.0, `golang.org/x/crypto` 0.62.0, `golang.org/x/text` 0.45.0 and OpenTelemetry 1.48.0 are at or above the fixed versions `govulncheck` named for 0.24.0 (among them GO-2026-7069, GO-2026-7052 and several in the standard library). GO-2024-3218 in `go-libp2p-kad-dht` has no fix yet; the DHT is only active in the open network. A new CI workflow runs `govulncheck` on every change and weekly and fails on reached vulnerabilities for which a fixed version exists.
+
+### Upgrade notes
+
+- **Installation needs `ssh-keygen`:** `install.sh` and `install.ps1` check the signature with `ssh-keygen` (OpenSSH 8.1 or later). On Linux it is in the package `openssh-client`; on macOS and Windows 10/11 it is already there. Without it, the installation stops with a note. ([installation](docs/installation.md#signed-releases))
+- **Speech output answers `503`** instead of `502` if no speech model is available; applications that react to `502` should also treat `503` as temporary.
+- **Receipts are pruned at the first start:** receipts older than `credit.receipt_retention_d` (default 720 days) are dropped, as are invalid and duplicate lines, and `receipts.jsonl` is then rewritten; invalid lines and an incomplete end of the file are saved to `receipts.jsonl.damaged`. Providers only countersign receipts whose `finished_at` is at most 5 minutes off their own clock, so keep the clocks of nodes synchronised (NTP).
 
 ### Added
 
 - **Retention for receipts:** the receipt store no longer grows without bound. Receipts older than `credit.receipt_retention_d` days are dropped (default: eight half-lives of the credit, 720 days; after that a receipt counts for less than 0.4 %), and above `credit.max_receipts` (default 100,000) the oldest are dropped. The node prunes at the start, once a day and when the maximum is exceeded by a tenth, and then rewrites `receipts.jsonl` atomically. Until now, a node that serves the open network for months kept every receipt in memory and on disk. ([credit](spec/credit.md) § 3, [configuration](docs/configuration.md#mutual-credit-credit))
 - **Own records shown separately:** accounts in `GET /api/credit` and the web UI show how many subtasks the provider booked from its own record because the peer sent no matching receipt (`own_records`); `GET /api/status` has the total as `receipts_own` and per peer `own` in `ledger`. ([usage](docs/usage.md), [credit](spec/credit.md) § 8)
-
 - **Signed releases:** from 0.25.0, every release carries `SHA256SUMS.sig`, an SSH signature (Ed25519) of the checksums, created by the maintainer offline after rebuilding the archives and comparing them with GitHub's (`scripts/sign-release.sh`). `install.sh` and `install.ps1` check it with `ssh-keygen` and refuse a release from 0.25.0 on without a valid signature; until signed, a new release stays a draft. Until now, the checksums came from the same place as the archives and only protected against broken downloads. ([installation](docs/installation.md#signed-releases), [contributing](CONTRIBUTING.md#releases))
 
 ### Changed
@@ -571,6 +580,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.25.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.22.0...v0.23.0

@@ -6,15 +6,24 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+## [0.25.0] – 2026-12-22
+
+Releases sind jetzt signiert: Ab dieser Version prüfen `install.sh` und `install.ps1` eine SSH-Signatur der Prüfsummen gegen den Schlüssel des Maintainers und lehnen ein Release ohne gültige Signatur ab. Der Quittungsspeicher wächst nicht mehr ohne Grenze und übersteht einen Absturz beim Schreiben; Arbeit für einen Koordinator, der keine Quittung schickt, bucht der Anbieter aus seiner eigenen Aufzeichnung. Go und die Abhängigkeiten stehen auf den Versionen, die `govulncheck` verlangt hat. Außerdem bekommen unbekannte Muster und fehlende Sprachmodelle jetzt klare Fehlercodes, und die P2P-Schicht, der Knotenschlüssel und das Rendern von PDFs haben Tests für ihre Prüfungen. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.25.0 und 0.13.x bis 0.24.0 arbeiten zusammen.
+
 ### Sicherheit
 
 - **Abhängigkeiten und Go aktualisiert:** Go 1.27.5 (auch im `Dockerfile`), `pion/dtls/v3` 3.1.16, `golang.org/x/net` 0.65.0, `golang.org/x/crypto` 0.62.0, `golang.org/x/text` 0.45.0 und OpenTelemetry 1.48.0 liegen auf oder über den korrigierten Versionen, die `govulncheck` für 0.24.0 genannt hat (darunter GO-2026-7069, GO-2026-7052 und mehrere in der Standardbibliothek). Für GO-2024-3218 in `go-libp2p-kad-dht` gibt es noch keine Korrektur; die DHT ist nur im offenen Netz aktiv. Ein neuer CI-Workflow führt `govulncheck` bei jeder Änderung und wöchentlich aus und schlägt bei erreichten Schwachstellen fehl, für die es eine korrigierte Version gibt.
+
+### Hinweise zum Umstieg
+
+- **Die Installation braucht `ssh-keygen`:** `install.sh` und `install.ps1` prüfen die Signatur mit `ssh-keygen` (OpenSSH 8.1 oder neuer). Unter Linux steckt es im Paket `openssh-client`; unter macOS und Windows 10/11 ist es schon vorhanden. Ohne es bricht die Installation mit einem Hinweis ab. ([Installation](../docs/de/installation.md#signierte-releases))
+- **Die Sprachausgabe antwortet mit `503`** statt `502`, wenn kein Sprachmodell verfügbar ist; Anwendungen, die auf `502` reagieren, sollten `503` ebenfalls als vorübergehend behandeln.
+- **Quittungen werden beim ersten Start aufgeräumt:** Quittungen, die älter als `credit.receipt_retention_d` sind (Standard 720 Tage), fallen weg, ebenso ungültige und doppelte Zeilen, und `receipts.jsonl` wird dann neu geschrieben; ungültige Zeilen und ein unvollständiges Dateiende landen in `receipts.jsonl.damaged`. Anbieter zeichnen nur Quittungen gegen, deren `finished_at` höchstens 5 Minuten von ihrer eigenen Uhr abweicht; die Uhren der Knoten daher synchron halten (NTP).
 
 ### Hinzugefügt
 
 - **Aufbewahrungsfrist für Quittungen:** Der Quittungsspeicher wächst nicht mehr ohne Grenze. Quittungen, die älter als `credit.receipt_retention_d` Tage sind, fallen weg (Standard: acht Halbwertszeiten des Kredits, 720 Tage; danach zählt eine Quittung weniger als 0,4 %), und über `credit.max_receipts` (Standard 100 000) fallen die ältesten weg. Der Knoten räumt beim Start, einmal am Tag und bei einer Überschreitung der Höchstzahl um ein Zehntel auf und schreibt `receipts.jsonl` dann atomar neu. Bisher behielt ein Knoten, der monatelang für das offene Netz arbeitet, jede Quittung im Speicher und auf der Platte. ([Kredit](../spec/de/credit.md) § 3, [Konfiguration](../docs/de/configuration.md#gegenseitiger-kredit-credit))
 - **Eigene Aufzeichnungen getrennt angezeigt:** Die Konten in `GET /api/credit` und der Weboberfläche zeigen, wie viele Teilaufträge der Anbieter aus seiner eigenen Aufzeichnung gebucht hat, weil der Peer keine passende Quittung geschickt hat (`own_records`); `GET /api/status` nennt die Gesamtzahl als `receipts_own` und je Peer `own` in `ledger`. ([Nutzung](../docs/de/usage.md), [Kredit](../spec/de/credit.md) § 8)
-
 - **Signierte Releases:** Ab 0.25.0 trägt jedes Release `SHA256SUMS.sig`, eine SSH-Signatur (Ed25519) der Prüfsummen, die der Maintainer offline erstellt, nachdem er die Archive nachgebaut und mit denen von GitHub verglichen hat (`scripts/sign-release.sh`). `install.sh` und `install.ps1` prüfen sie mit `ssh-keygen` und lehnen ein Release ab 0.25.0 ohne gültige Signatur ab; bis zur Signatur bleibt ein neues Release ein Entwurf. Bisher kamen die Prüfsummen von derselben Stelle wie die Archive und schützten nur vor kaputten Downloads. ([Installation](../docs/de/installation.md#signierte-releases), [Mitwirken](CONTRIBUTING.md#veröffentlichen))
 
 ### Geändert
@@ -572,6 +581,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.25.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.0...v0.23.1
 [0.23.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.22.0...v0.23.0

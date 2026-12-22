@@ -68,5 +68,5 @@ Hypothese 2 (Team kleiner Spezialisten), Probelauf vom 29.11.2026 ([Bericht](../
 
 **Verteilung**
 
-- Fertige Programmdateien ab Version 0.4.0, aber nicht signiert; macOS ist noch nicht auf Hardware getestet, Windows nur für Einrichtung, einen Knoten im offenen Netz und Aufträge.
+- Fertige Programmdateien ab Version 0.4.0; ab 0.25.0 sind ihre Prüfsummen signiert und werden von `install.sh` und `install.ps1` geprüft ([signierte Releases](installation.md#signierte-releases)), die Programmdateien haben aber keine Codesignatur für macOS oder Windows; macOS ist noch nicht auf Hardware getestet, Windows nur für Einrichtung, einen Knoten im offenen Netz und Aufträge.
 - Protokoll in Version 0.1, inkompatible Änderungen sind möglich.
