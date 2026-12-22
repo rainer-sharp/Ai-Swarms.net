@@ -33,6 +33,9 @@ var (
 	ErrSpeechInput = errors.New("ungültige sprachanfrage")
 	// ErrUnknownSpeechModel: Kein Sprachagent trägt den Namen (Gateway: 404).
 	ErrUnknownSpeechModel = errors.New("sprachmodell unbekannt")
+	// ErrSpeechUnavailable: Das Sprachmodell ist bekannt, aber kein Anbieter
+	// lieferte, etwa weil sein Sprachserver nicht läuft (Gateway: 503).
+	ErrSpeechUnavailable = errors.New("sprachmodell nicht verfügbar")
 	// ErrSpeechNoFFmpeg: Für das Format eines langen Textes fehlt ffmpeg (Gateway: 501).
 	ErrSpeechNoFFmpeg = audio.ErrNoFFmpegSpeech
 )
@@ -310,6 +313,9 @@ func (o *Orchestrator) Speech(ctx context.Context, req SpeechRequest) (*SpeechAn
 		ans.Steps = append(ans.Steps, st...)
 	}
 	if first != nil {
+		if pf := (partFailed{}); errors.As(first, &pf) {
+			first = fmt.Errorf("%w: kein anbieter von %s lieferte (%w)", ErrSpeechUnavailable, model, first)
+		}
 		return ans, first
 	}
 	joined, err := audio.Join(ctx, format, data)

@@ -208,7 +208,7 @@ func (o *Orchestrator) dispatchParts(ctx context.Context, book *partBook, cands 
 			if ctx.Err() != nil {
 				return steps, ctx.Err()
 			}
-			return steps, fmt.Errorf("teil %d von %d: %w", pending[0]+1, n, lastErr)
+			return steps, partFailed{fmt.Errorf("teil %d von %d: %w", pending[0]+1, n, lastErr)}
 		}
 		var tick <-chan time.Time
 		if spare {
@@ -255,6 +255,12 @@ func (o *Orchestrator) dispatchParts(ctx context.Context, book *partBook, cands 
 	}
 	return steps, nil
 }
+
+// partFailed: Ein Teil gelang auf keinem der Kandidaten, alle sind
+// ausgefallen oder haben abgelehnt; kein Abbruch durch den Aufrufer.
+type partFailed struct{ error }
+
+func (e partFailed) Unwrap() error { return e.error }
 
 // partWorkers: gleichzeitige Teilaufträge an einen Anbieter: seine freien
 // Plätze, mindestens einer, höchstens vier; eigene Modelle zwei.

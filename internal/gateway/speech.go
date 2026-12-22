@@ -66,6 +66,10 @@ func speech(b Backend, w http.ResponseWriter, r *http.Request) {
 			code = http.StatusNotFound
 		case errors.Is(err, orchestrator.ErrSpeechNoFFmpeg):
 			code = http.StatusNotImplemented
+		case errors.Is(err, orchestrator.ErrNoAgent), errors.Is(err, orchestrator.ErrSpeechUnavailable):
+			// Vorübergehend: Kein Sprachmodell erreichbar oder alle Anbieter
+			// ausgefallen; ein Neustart des Sprachservers behebt es (spec/speech.md § 2).
+			code = http.StatusServiceUnavailable
 		}
 		writeErr(w, code, err)
 		return

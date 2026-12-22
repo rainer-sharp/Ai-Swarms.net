@@ -195,7 +195,8 @@ func TestSpeechFailoverWithinModel(t *testing.T) {
 	ex = newSpeechExec()
 	ex.fail["a/qwen3-tts"], ex.fail["b/qwen3-tts"] = true, true
 	o.Exec = ex
-	if _, err := o.Speech(context.Background(), SpeechRequest{Input: "Hallo.", Format: "pcm"}); err == nil || ex.n("piper/thorsten") != 0 {
+	if _, err := o.Speech(context.Background(), SpeechRequest{Input: "Hallo.", Format: "pcm"}); !errors.Is(err, ErrSpeechUnavailable) ||
+		!strings.Contains(err.Error(), "ausgefallen") || ex.n("piper/thorsten") != 0 {
 		t.Fatalf("alle ausgefallen: %v, piper %d", err, ex.n("piper/thorsten"))
 	}
 }

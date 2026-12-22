@@ -17,6 +17,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 - **Signed releases:** from 0.25.0, every release carries `SHA256SUMS.sig`, an SSH signature (Ed25519) of the checksums, created by the maintainer offline after rebuilding the archives and comparing them with GitHub's (`scripts/sign-release.sh`). `install.sh` and `install.ps1` check it with `ssh-keygen` and refuse a release from 0.25.0 on without a valid signature; until signed, a new release stays a draft. Until now, the checksums came from the same place as the archives and only protected against broken downloads. ([installation](docs/installation.md#signed-releases), [contributing](CONTRIBUTING.md#releases))
 
+### Changed
+
+- **Speech output: 503 if no speech model is available:** `/v1/audio/speech` now answers `503 Service Unavailable` instead of `502 Bad Gateway` if no speech model is reachable or all providers of the model fail, e.g. because the speech server behind them is not running; the message names the model and the last error. Open WebUI only shows the status text, and “Bad Gateway” looked like a fault of the node. ([speech output](spec/speech.md) § 2)
+
 ### Fixed
 
 - **Unknown pattern refused:** a model name with a pattern that does not exist, such as `swarmainet/paralell`, now gets `400` with the allowed patterns, for chat and `/v1/jobs`; until now the request failed with `502`.

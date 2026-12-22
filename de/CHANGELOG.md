@@ -17,6 +17,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 - **Signierte Releases:** Ab 0.25.0 trägt jedes Release `SHA256SUMS.sig`, eine SSH-Signatur (Ed25519) der Prüfsummen, die der Maintainer offline erstellt, nachdem er die Archive nachgebaut und mit denen von GitHub verglichen hat (`scripts/sign-release.sh`). `install.sh` und `install.ps1` prüfen sie mit `ssh-keygen` und lehnen ein Release ab 0.25.0 ohne gültige Signatur ab; bis zur Signatur bleibt ein neues Release ein Entwurf. Bisher kamen die Prüfsummen von derselben Stelle wie die Archive und schützten nur vor kaputten Downloads. ([Installation](../docs/de/installation.md#signierte-releases), [Mitwirken](CONTRIBUTING.md#veröffentlichen))
 
+### Geändert
+
+- **Sprachausgabe: 503, wenn kein Sprachmodell verfügbar ist:** `/v1/audio/speech` antwortet jetzt mit `503 Service Unavailable` statt `502 Bad Gateway`, wenn kein Sprachmodell erreichbar ist oder alle Anbieter des Modells scheitern, etwa weil der Sprachserver dahinter nicht läuft; die Meldung nennt das Modell und den letzten Fehler. Open WebUI zeigt nur den Statustext, und „Bad Gateway“ sah nach einem Fehler des Knotens aus. ([Sprachausgabe](../spec/de/speech.md) § 2)
+
 ### Behoben
 
 - **Unbekanntes Muster abgelehnt:** Ein Modellname mit einem Muster, das es nicht gibt, etwa `swarmainet/paralell`, bekommt jetzt `400` mit den erlaubten Mustern, für Chat und `/v1/jobs`; bisher scheiterte die Anfrage mit `502`.

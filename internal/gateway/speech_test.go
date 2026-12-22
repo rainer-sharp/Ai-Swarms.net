@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -77,10 +78,12 @@ func TestSpeechEndpoint(t *testing.T) {
 		t.Fatalf("pcm: %d %v %+v", rec.Code, rec.Header(), b.last)
 	}
 	for err, code := range map[error]int{
-		fmt.Errorf("%w: input ist leer", orchestrator.ErrSpeechInput):    http.StatusBadRequest,
-		fmt.Errorf("%w: gibtsnicht", orchestrator.ErrUnknownSpeechModel): http.StatusNotFound,
-		orchestrator.ErrSpeechNoFFmpeg:                                   http.StatusNotImplemented,
-		fmt.Errorf("teil 1 von 2: %w", orchestrator.ErrNoAgent):          http.StatusBadGateway,
+		fmt.Errorf("%w: input ist leer", orchestrator.ErrSpeechInput):           http.StatusBadRequest,
+		fmt.Errorf("%w: gibtsnicht", orchestrator.ErrUnknownSpeechModel):        http.StatusNotFound,
+		orchestrator.ErrSpeechNoFFmpeg:                                          http.StatusNotImplemented,
+		fmt.Errorf("%w: kein sprachmodell erreichbar", orchestrator.ErrNoAgent): http.StatusServiceUnavailable,
+		fmt.Errorf("%w: kein anbieter", orchestrator.ErrSpeechUnavailable):      http.StatusServiceUnavailable,
+		errors.New("teile nicht zusammenzufügen"):                               http.StatusBadGateway,
 	} {
 		b.err = err
 		if rec := postSpeech(t, b, map[string]any{"input": "x"}); rec.Code != code || !strings.Contains(rec.Body.String(), `"message"`) {
