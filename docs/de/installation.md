@@ -85,6 +85,10 @@ curl -fsSL https://raw.githubusercontent.com/rainer-sharp/Ai-Swarms.net/main/ins
 ssh-keygen -Y verify -f allowed_signers -I swarmainet-release -n swarmainet-release -s SHA256SUMS.sig < SHA256SUMS
 ```
 
+Die Antwort nennt den Fingerabdruck des Schlüssels: `SHA256:uI9WLnPpo7KPVcOdlfMEEfnLZDWHGn6x0SFP5GZH+D4`. Den Schlüssel in `allowed_signers` allein zeigt `grep -o 'ssh-ed25519 [^ ]*' allowed_signers | ssh-keygen -l -f -`.
+
+**Getestet am 22.12.2026** mit 0.25.0: `install.sh` auf drei Linux-Rechnern (amd64 und arm64), jeweils mit „Signatur in Ordnung.“ und neu gestarteten Diensten; eine Signatur mit fremdem Schlüssel und veränderte Prüfsummen wurden abgelehnt. `install.ps1` unter Windows ist mit einem signierten Release noch nicht getestet.
+
 **Wogegen die Signatur schützt:** gegen auf GitHub ausgetauschte Release-Dateien und gegen einen manipulierten Release-Workflow, denn der kann nicht signieren. Nicht gegen ein manipuliertes `install.sh` auf `main`, das einen anderen Schlüssel enthalten könnte. Wer das bemerken will, behält `allowed_signers` von der ersten Installation und prüft spätere Releases damit: Ein geänderter Schlüssel fällt dann auf.
 
 ## Aus den Quellen bauen
