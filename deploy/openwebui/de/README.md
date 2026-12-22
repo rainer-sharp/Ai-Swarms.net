@@ -16,4 +16,4 @@
 
 Open WebUI übernimmt diese Werte nur beim **ersten Start** in seine Datenbank; spätere Änderungen im *Administrationsbereich → Einstellungen*. Ist Port 3000 belegt, `PORT` ändern.
 
-Getestet unter Linux (Ubuntu) mit Open WebUI 0.14.0. Unter macOS und Windows behandelt Docker Desktop das Host-Netz anders; dort Open WebUI ohne `network_mode: host` betreiben und den [Fernzugriff](../../../docs/de/usage.md#fernzugriff-aus-dem-lokalen-netz) mit Client-Schlüssel nutzen.
+Getestet unter Linux (Ubuntu) mit Open WebUI 0.14.0. Unterwegs am 22.12.2026 (Knoten v0.24.0): ein Notebook in einem fremden WLAN, ohne VPN, nur über den Helfer auf einem VPS mit den Modellen zu Hause verbunden; Chat, Spracheingabe, Vorlesen, Bilderzeugung, OCR und Dokumentensuche funktionierten. Unter macOS und Windows behandelt Docker Desktop das Host-Netz anders; dort Open WebUI ohne `network_mode: host` betreiben und den [Fernzugriff](../../../docs/de/usage.md#fernzugriff-aus-dem-lokalen-netz) mit Client-Schlüssel nutzen.

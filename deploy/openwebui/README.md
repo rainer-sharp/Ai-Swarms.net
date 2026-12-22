@@ -16,4 +16,4 @@
 
 Open WebUI takes these values into its database only on the **first start**; later changes are made in the *Admin Panel → Settings*. If port 3000 is taken, change `PORT`.
 
-Tested on Linux (Ubuntu) with Open WebUI 0.14.0. On macOS and Windows, Docker Desktop handles the host network differently; there, run Open WebUI without `network_mode: host` and use [remote access](../../docs/usage.md#remote-access-from-the-local-network) with a client key.
+Tested on Linux (Ubuntu) with Open WebUI 0.14.0. On the road on 22 Dec 2026 (node v0.24.0): a notebook in a foreign Wi-Fi, without a VPN, connected to the models at home only through the helper on a VPS; chat, speech input, reading aloud, image generation, OCR and document search worked. On macOS and Windows, Docker Desktop handles the host network differently; there, run Open WebUI without `network_mode: host` and use [remote access](../../docs/usage.md#remote-access-from-the-local-network) with a client key.

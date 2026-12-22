@@ -122,6 +122,8 @@ Gemessen am 16.12.2026 mit Qwen3-TTS (`Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`) in
 
 **Open WebUI (18.12.2026):** Open WebUI 0.14.0 mit der Engine *OpenAI* für Sprache zu Text und Text zu Sprache, beide an der Fernzugriffsadresse eines Knotens mit Client-Schlüssel, Modell `swarmainet`, Stimme `vivian`. Spracheingabe: von Nemotron Transcribe über den Schwarm in 266 ms transkribiert. Vorlesen: eine Antwort mit 1.596 Zeichen als 19 Anfragen, eine je Satz, nacheinander geschickt; alle vom selben Modell mit der Stimme `vivian`, ohne Fehler, 66,6 s Rechenzeit für etwa 150 s Sprache, der erste Satz nach 3,3 s. Gehört: Stimme und Lautstärke wechselten von Satz zu Satz (siehe § 4), und Abkürzungen wie „354 n. Chr.“ wurden schlecht gelesen; das Modell schreibt sie nicht aus (wie bei Zahlen und Beträgen, § 7). Der Sprachmodus braucht im Browser eine sichere Herkunft (HTTPS oder `localhost`) für das Mikrofon.
 
+**Unterwegs (22.12.2026):** Open WebUI neben einem Knoten v0.24.0 auf einem Notebook ([`deploy/openwebui`](../../deploy/openwebui/de/README.md)), in einem fremden WLAN ohne VPN, nur über den Helfer auf einem VPS mit dem Netz zu Hause verbunden: Spracheingabe und Vorlesen funktionierten, ebenso Chat, Bilderzeugung, OCR und Dokumentensuche.
+
 **Was die Abnahme geändert hat:** `X-SwarmAiNet-Agents` nannte die beiden Anbieter als einen, weil beide dieselbe Agent-ID tragen; jetzt nennt es Agent und Peer (§ 2).
 
 ## 9. Offene Fragen
