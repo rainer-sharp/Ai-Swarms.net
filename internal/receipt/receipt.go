@@ -36,9 +36,32 @@ type Receipt struct {
 	PromptTokens     int       `json:"prompt_tokens"`
 	CompletionTokens int       `json:"completion_tokens"`
 	ResultDigest     string    `json:"result_digest"`
-	CoordinatorSig   []byte    `json:"coordinator_sig,omitempty"`
-	ProviderSig      []byte    `json:"provider_sig,omitempty"`
+	// Kind: Art der Quittung; "relay" für Relay-Quittungen (spec/credit.md
+	// § 6.2), leer für Teilaufträge. Quittungen ohne das Feld werden wie
+	// bisher signiert, ältere Knoten prüfen Auftragsquittungen also weiter.
+	Kind string `json:"kind,omitempty"`
+	// RelaySeconds: Zeit der Reservierung im Zeitraum der Quittung, nur bei
+	// Relay-Quittungen (spec/credit.md § 6.2).
+	RelaySeconds int64 `json:"relay_seconds,omitempty"`
+	// Circuits: vermittelte Verbindungen im Zeitraum, nur bei Relay-Quittungen.
+	Circuits       int    `json:"circuits,omitempty"`
+	CoordinatorSig []byte `json:"coordinator_sig,omitempty"`
+	ProviderSig    []byte `json:"provider_sig,omitempty"`
+
+	// relaySeq: laufende Nummer beim Kunden; hält die Speicherschlüssel
+	// auseinander, ohne die SignaturBytes älterer Knoten zu verändern.
+	relaySeq uint64 `json:"-"`
 }
+
+// SetRelaySeq: Nummer des Zeitraums beim Kunden (spec/credit.md § 6.2). Sie
+// gehört nicht zur Signatur und hält die Speicherschlüssel auseinander.
+func (r *Receipt) SetRelaySeq(n uint64) { r.relaySeq = n }
+
+// KindRelay: Wert von Kind für Relay-Quittungen (spec/protocol-v0.1.md § 4.4).
+const KindRelay = "relay"
+
+// Relay: ist es eine Relay-Quittung? Maßgeblich ist nur das Feld Kind.
+func (r *Receipt) Relay() bool { return r.Kind == KindRelay }
 
 func (r *Receipt) signingBytes() []byte {
 	c := *r
@@ -353,7 +376,17 @@ func (s *Store) maybePrune() {
 	slog.Info("quittungen aufgeräumt", "datei", s.path, "behalten", len(s.all), "entfernt", dropped)
 }
 
-func key(r *Receipt) string { return r.TaskID + "/" + r.SubtaskID + "/" + r.Provider }
+// key: Speicherschlüssel. Bei Relay-Quittungen gehört der Client hinzu: Zwei
+// Kunden können in derselben Sekunde denselben Zeitraum quittieren
+// (spec/credit.md § 6.2).
+func key(r *Receipt) string {
+	if r.Relay() {
+		// Die Nummer des Zeitraums stammt vom Kunden und hält die Schlüssel
+		// auseinander, ohne die Signaturbytes zu verändern.
+		return fmt.Sprintf("%s/%s/%s/%s/%d", r.TaskID, r.SubtaskID, r.Provider, r.Coordinator, r.relaySeq)
+	}
+	return r.TaskID + "/" + r.SubtaskID + "/" + r.Provider
+}
 
 // Add speichert eine vollständig signierte Quittung.
 func (s *Store) Add(r Receipt) error {

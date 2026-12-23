@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Added
+
+- **Relay receipts (mutual credit, stage 3):** a node that holds a relay slot in the open network sends its relay a receipt about every hour and when it gives the slot up, covering the reservation time (`relay_seconds`) and the relayed connections (`circuits`); the relay verifies the claim against its own observation and countersigns, and both sides store the receipt and book it bilaterally (one unit per day of a held slot, a hundredth per relayed connection). Plausibility is checked on both sides; a receipt without `kind: "relay"` is never countersigned as a relay receipt, and a relay only countersigns for time it actually served. The counting of reservations and relayed connections sits on the circuitv2 Hop protocol as an observer that plays the request to the relay service unchanged. Receipts without the new fields sign exactly as before, so nodes up to 0.25.0 keep verifying task receipts. ([credit](spec/credit.md) § 6.2, [protocol](spec/protocol-v0.1.md) § 4.4, [implementation](docs/relay-receipts-implementation.md))
+
 ## [0.25.0] – 2026-12-22
 
 Releases are now signed: from this version on, `install.sh` and `install.ps1` check an SSH signature of the checksums against the key of the maintainer and refuse a release without a valid one. The receipt store no longer grows without bound and survives a crash while writing; work done for a coordinator that sends no receipt is booked from the provider's own record. Go and the dependencies are at the versions `govulncheck` asked for. In addition, unknown patterns and missing speech models now get clear error codes, and the P2P layer, the node key and PDF rendering have tests for their checks. The protocol stays at version 0.1; nodes with 0.25.0 and 0.13.x to 0.24.0 work together.

@@ -25,9 +25,19 @@ type Params struct {
 
 // Units: Arbeit einer Quittung (spec/credit.md § 2). Erzeugte Tokens zählen
 // voll, gelesene ein Viertel, je 1000; fehlgeschlagene Arbeit zählt nicht.
+// Relay-Quittungen (spec/credit.md § 6.2) zählen die Reservierungszeit:
+// eine Einheit pro Tag, zuzüglich je hundertstel Einheit je vermittelter
+// Verbindung. Maßgeblich ist das Feld kind, nicht die task_id: Die task_id
+// wählt der Auftraggeber selbst.
 func Units(r receipt.Receipt) float64 {
 	if r.Status == protocol.StatusFailed {
 		return 0
+	}
+	if r.Relay() {
+		if r.RelaySeconds > 0 {
+			return float64(r.RelaySeconds)/86400 + 0.01*float64(r.Circuits)
+		}
+		return float64(r.DurationMs) / 86400000.0 // ms pro Tag
 	}
 	return (float64(r.CompletionTokens) + float64(r.PromptTokens)/4) / 1000
 }

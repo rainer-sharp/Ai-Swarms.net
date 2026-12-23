@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- **Relay-Quittungen (gegenseitiger Kredit, Stufe 3):** Ein Knoten mit einem Relay-Platz im offenen Netz schickt seinem Relay etwa stündlich und beim Aufgeben des Platzes eine Quittung über die Reservierungszeit (`relay_seconds`) und die vermittelten Verbindungen (`circuits`); das Relay prüft die Angabe gegen die eigene Zählung und zeichnet gegen, beide Seiten speichern die Quittung und buchen sie zweiseitig (eine Einheit je Tag eines gehaltenen Platzes, ein Hundertstel je vermittelter Verbindung). Die Plausibilität prüft jede Seite; eine Quittung ohne `kind: "relay"` wird nie als Relay-Quittung gegengezeichnet, und ein Relay zeichnet nur für die Zeit gegen, in der es tatsächlich diente. Die Zählung der Reservierungen und vermittelten Verbindungen sitzt als Beobachter auf dem Hop-Protokoll von circuitv2 und spielt die Anfrage unverändert an den Relay-Dienst. Quittungen ohne die neuen Felder werden genau wie bisher signiert; Knoten bis 0.25.0 prüfen Auftragsquittungen also weiter. ([Kredit](../spec/de/credit.md) § 6.2, [Protokoll](../spec/de/protocol-v0.1.md) § 4.4, [Implementierung](../docs/de/relay-receipts-implementation.md))
+
 ## [0.25.0] – 2026-12-22
 
 Releases sind jetzt signiert: Ab dieser Version prüfen `install.sh` und `install.ps1` eine SSH-Signatur der Prüfsummen gegen den Schlüssel des Maintainers und lehnen ein Release ohne gültige Signatur ab. Der Quittungsspeicher wächst nicht mehr ohne Grenze und übersteht einen Absturz beim Schreiben; Arbeit für einen Koordinator, der keine Quittung schickt, bucht der Anbieter aus seiner eigenen Aufzeichnung. Go und die Abhängigkeiten stehen auf den Versionen, die `govulncheck` verlangt hat. Außerdem bekommen unbekannte Muster und fehlende Sprachmodelle jetzt klare Fehlercodes, und die P2P-Schicht, der Knotenschlüssel und das Rendern von PDFs haben Tests für ihre Prüfungen. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.25.0 und 0.13.x bis 0.24.0 arbeiten zusammen.

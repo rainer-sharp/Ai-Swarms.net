@@ -144,6 +144,17 @@ func (n *Node) refreshReservations(ctx context.Context) {
 		n.resvMu.Lock()
 		n.resv[p] = r
 		n.resvMu.Unlock()
+		// Relay-Quittung: Zählung für diesen Relay beginnt jetzt, also genau
+		// dann, wenn der Platz besteht. Nach einer Unterbrechung zählt sie von
+		// vorn, sonst zählte die Lücke mit, in der niemand erreichbar war.
+		n.relayReceiptMu.Lock()
+		a, known := n.relayAccounts[p]
+		if !known {
+			a = newRelayAccount(p)
+			n.relayAccounts[p] = a
+		}
+		a.begin()
+		n.relayReceiptMu.Unlock()
 		have++
 		n.host.ConnManager().Protect(p, "relay")
 		slog.Info("relay-platz reserviert", "relay", p, "bis", r.Expiration.Format(time.TimeOnly))

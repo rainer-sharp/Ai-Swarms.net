@@ -148,6 +148,18 @@ type Node struct {
 	resv    map[peer.ID]*client.Reservation
 	circuit []ma.Multiaddr
 
+	// relayAccounts: Zählungen für Relay-Quittungen (spec/credit.md § 6.2).
+	// relayServed: seit wann wir einem Peer gegenüber als Relay dienten; nötig,
+	// um Quittungen ohne eigene Reservierung abzulehnen. relayLastSeen: der
+	// letzte Augenblick, in dem ein Kunde den Dienst in Anspruch nahm.
+	relayAccounts       map[peer.ID]*relayAccount
+	relayServed         map[peer.ID]time.Time
+	relayLastSeen       map[peer.ID]time.Time
+	relayReceiptMu      sync.Mutex
+	relayServedMu       sync.Mutex
+	relayReceiptLimit   *rateLimiter
+	closedRelayReceipts atomic.Bool // Abschlussquittung nur einmal
+
 	dht          *dht.IpfsDHT
 	dhtMu        sync.Mutex
 	shards       map[string]int
@@ -181,6 +193,11 @@ func New(ctx context.Context, o Options) (*Node, error) {
 		taskLimit: newRateLimiter(taskLimitPeer, taskLimitTotal),
 		capLimit:  newRateLimiter(capLimitPeer, 0),
 		pexLimit:  newRateLimiter(pexLimitPeer, 0),
+
+		relayAccounts:     make(map[peer.ID]*relayAccount),
+		relayServed:       make(map[peer.ID]time.Time),
+		relayLastSeen:     make(map[peer.ID]time.Time),
+		relayReceiptLimit: newRateLimiter(10, 0),
 	}
 	for _, s := range o.TrustedPeers {
 		pid, err := peer.Decode(s)
@@ -283,7 +300,14 @@ func New(ctx context.Context, o Options) (*Node, error) {
 		if n.member != nil {
 			ropts = append(ropts, relay.WithACL(memberACL{n}))
 		}
-		if n.relay, err = relay.New(h, ropts...); err != nil {
+		// Mit Relay-Quittungen zählt ein Beobachter auf dem Hop-Protokoll
+		// die Reservierungen der Kunden (spec/credit.md § 6.2).
+		if n.opts.Receipts != nil {
+			n.relay, err = newObservedRelay(h, n, ropts...)
+		} else {
+			n.relay, err = relay.New(h, ropts...)
+		}
+		if err != nil {
 			h.Close()
 			return nil, err
 		}
@@ -301,6 +325,11 @@ func New(ctx context.Context, o Options) (*Node, error) {
 	}
 	if o.Leases != nil {
 		n.handle(protocol.ProtoLease, canTask, n.handleLease)
+	}
+	// Relay-Quittungen (spec/credit.md § 6.2): Nur im offenen Netz, und nur
+	// wenn wir selbst Relay anbieten oder einen Platz halten.
+	if !n.private {
+		n.handle(protocol.ProtoRelayReceipt, anyRole, n.handleRelayReceipt)
 	}
 	if n.member != nil {
 		h.SetStreamHandler(lp2pproto.ID(protocol.ProtoMember), n.handleAdmission)
@@ -363,6 +392,10 @@ func New(ctx context.Context, o Options) (*Node, error) {
 	}
 	go n.dialCache(ctx)
 	go n.loop(ctx)
+	// Relay-Quittungen (spec/credit.md § 6.2): Client schickt stündlich.
+	if !n.private {
+		go n.relayReceiptLoop(ctx)
+	}
 	started = true
 	return n, nil
 }
@@ -381,6 +414,9 @@ func (n *Node) Knows(target string) bool {
 }
 
 func (n *Node) Close() error {
+	// Abschlussquittungen für belegte Relay-Plätze, solange die Verbindung
+	// noch steht (spec/credit.md § 6.2).
+	n.closeRelayReceiptsOnce()
 	n.cancel()
 	n.saveCache()
 	if n.dht != nil {

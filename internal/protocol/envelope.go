@@ -31,6 +31,8 @@ const (
 	ProtoMemberCRL   = "/swarmainet/member-crl/0.1"
 	ProtoMemberRenew = "/swarmainet/member-renew/0.1"
 	ProtoPEX         = "/swarmainet/pex/0.1"
+	// ProtoRelayReceipt: Relay-Quittungen (spec/credit.md § 6.2).
+	ProtoRelayReceipt = "/swarmainet/relay-receipt/0.1"
 	// ProtoJob: asynchrone Aufträge an einen koordinierenden Peer
 	// (spec/cooperation.md § 7).
 	ProtoJob = "/swarmainet/job/0.1"
