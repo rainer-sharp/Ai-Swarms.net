@@ -186,7 +186,7 @@ Solange ein Knoten einen Einstieg braucht, fragt er alle eingetragenen Seeds ab 
 
 **Was der Betreiber sieht:** dasselbe wie beim [Startknoten des Projekts](#der-öffentliche-startknoten), also Peer-IDs, Adressen, Verbindungszeiten und weitergeleitete Mengen, aber keine Prompts und keine Antworten. Als DHT-Server speichert er außerdem einen Teil der Verweise, welcher Peer welche Fähigkeiten anbietet, und sieht die Suche danach. Das kann auch jeder andere öffentlich erreichbare Knoten des offenen Netzes sehen.
 
-**Seed teilen:** Tragen Sie ihn in [GitHub Discussions → Ankündigungen](https://github.com/rainer-sharp/Ai-Swarms.net/discussions/categories/announcements) ein, damit andere ihn finden und nutzen können. Geben Sie die Seed-Domain, die Region und optional Ihren Benutzernamen und Status (aktiv/inaktiv) an.
+**Seed teilen:** Tragen Sie ihn in [GitHub Discussions → Ankündigungen](https://github.com/rainer-sharp/Ai-Swarms.net/discussions/categories/announcements) ein, damit andere ihn finden und nutzen können. Ein kurzer Beitrag mit der Seed-Domain und optional der globalen Region genügt.
 
 ## Mehrere Netze gleichzeitig
 

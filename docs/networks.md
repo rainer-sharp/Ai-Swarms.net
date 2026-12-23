@@ -186,7 +186,7 @@ As long as a node needs an entry point, it asks all seeds listed and dials up to
 
 **What the operator sees:** the same as with the [project's start node](#the-public-start-node), i.e. peer IDs, addresses, connection times and relayed volume, but no prompts or answers. As a DHT server it also stores part of the references to which peer offers which skills, and sees searches for them. Any publicly reachable node of the open network can see this too.
 
-**Sharing your seed:** Post it in [GitHub Discussions → Announcements](https://github.com/rainer-sharp/Ai-Swarms.net/discussions/categories/announcements) so others can find and use it. Include the seed domain, region, and optionally your handle and status (active/inactive).
+**Sharing your seed:** Post it in [GitHub Discussions → Announcements](https://github.com/rainer-sharp/Ai-Swarms.net/discussions/categories/announcements) so others can find and use it. A short post with the seed domain and optionally the global region is enough.
 
 ## Several networks at once
 
