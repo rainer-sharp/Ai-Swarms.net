@@ -125,6 +125,67 @@ So that a new node finds the open network without any address being entered, the
 - **If it is down:** nodes that were connected before stay connected via peer cache, peer exchange and DHT; reachable nodes relay for others themselves (`node.relay_service: auto`). Only a node starting for the very first time needs it, or instead an invitation link with an entry point from a publicly reachable node of the open network (`swarmainet invite`, then `swarmainet join '<link>'` or the link in `setup`).
 - **Independent of the project:** anyone can run a start node of their own in the same way and enter it with `node.dns_seeds` or as `node.bootstrap`. The more nodes are publicly reachable, the less the network depends on this one ([spec/p2p-layer.md](../spec/p2p-layer.md) § 6.1).
 
+### Running your own DNS seed
+
+A DNS seed is a publicly reachable node of the open network plus DNS records that name it. Usually this is a helper: it carries the network, but runs no models and accepts no tasks. Every additional seed makes the entry less dependent on the project's start node.
+
+**Requirements:** a server with a fixed public IPv4 or IPv6 address, one open port (TCP, and UDP for QUIC) and a domain whose DNS records you can edit. A GPU is not needed.
+
+**1. Configuration.** The template is [`deploy/vps/open.yaml`](../deploy/vps/open.yaml), with your own name and without `dns_seeds: [none]`: that line is only meant for the project's start node. Your seed should itself find the rest of the network via the built-in seed.
+
+```yaml
+node:
+  data_dir: /data                  # without Docker e.g. ~/.swarmainet
+  listen:
+    - /ip4/0.0.0.0/tcp/4712
+    - /ip4/0.0.0.0/udp/4712/quic-v1
+    - /ip6/::/tcp/4712
+    - /ip6/::/udp/4712/quic-v1
+  announce:                        # public name of the server
+    - /dns/seed.example.org/tcp/4712
+    - /dns/seed.example.org/udp/4712/quic-v1
+  gateway: 127.0.0.1:7712          # local only
+  network_id: swarmainet           # open network, without a key
+  mdns: false
+  helper: true                     # relay and DHT server, no models, no tasks
+  relay_limits:
+    reservations: 128              # default: 32
+
+backends: []
+```
+
+**2. Starting.** Setting up the server, firewall and Docker is described in the [VPS guide](../deploy/vps/README.md) (sections 1, 2 and 4); only the container `seed` is needed. Without Docker: install the program ([installation](installation.md)), save the configuration as `~/.swarmainet/config.yaml` and start it with `swarmainet run` or as a [systemd service](../deploy/linux/README.md). `setup` does not offer a helper mode.
+
+**3. DNS records.** The peer ID is shown by `swarmainet status` in the field `peer_id`:
+
+```
+seed.example.org.            300  IN  A     <IPv4 of the server>
+seed.example.org.            300  IN  AAAA  <IPv6 of the server>
+_dnsaddr.seed.example.org.   300  IN  TXT   "dnsaddr=/dns/seed.example.org/tcp/4712/p2p/<peer ID>"
+_dnsaddr.seed.example.org.   300  IN  TXT   "dnsaddr=/dns/seed.example.org/udp/4712/quic-v1/p2p/<peer ID>"
+```
+
+Omit the A or AAAA record if the server does not have that kind of address. A seed may also name several nodes, each with its own TXT records. The peer ID depends on `identity.key` in the data directory: back this file up, otherwise the records no longer match after a move.
+
+**4. Checking.**
+
+- `dig +short TXT _dnsaddr.seed.example.org` shows the records.
+- `swarmainet status` on the server shows `relay_service: true`, under `dht` the `mode: server` and, after some time, `reachability: public`.
+- From another node in the open network: `swarmainet ping /dns/seed.example.org/tcp/4712/p2p/<peer ID>`.
+
+**Using it.** Other nodes enter the domain, **without** the prefix `_dnsaddr.`, which the node adds itself. An own list replaces the built-in seed, so name it as well:
+
+```yaml
+node:
+  dns_seeds:
+    - seed.ai-swarms.net
+    - seed.example.org
+```
+
+As long as a node needs an entry point, it asks all seeds listed and dials up to 8 randomly chosen nodes from each. If one seed is down, the others are enough. The records are only a hint: the peer ID is checked when connecting, and a seed has no special rights.
+
+**What the operator sees:** the same as with the [project's start node](#the-public-start-node), i.e. peer IDs, addresses, connection times and relayed volume, but no prompts or answers. As a DHT server it also stores part of the references to which peer offers which skills, and sees searches for them. Any publicly reachable node of the open network can see this too.
+
 ## Several networks at once
 
 Further networks are listed under `node.networks`, each with its own port, its own DHT and by default its own peer ID (`identity: separate`), so that participation in a private network cannot be recognised in the open one. Backends, resource manager and receipts are shared; `provide`, `accept_public_tasks`, `trackers`, `allowed_tools`, `dns_seeds` and others apply per network and take the values of the first one if not specified. Tasks of the classes `trusted` and `reduced` only go to peers of private networks, membership networks or to `trusted_peers`; `public` may go into any network. Example in [`config.example.yaml`](../config.example.yaml); `ping` and `invite` choose the network with `-net`.

@@ -125,6 +125,67 @@ Damit ein neuer Knoten das offene Netz findet, ohne dass jemand eine Adresse ein
 - **Wenn er ausfällt:** Knoten, die schon verbunden waren, bleiben es über Peer-Cache, Peer-Austausch und DHT; erreichbare Knoten leiten selbst für andere weiter (`node.relay_service: auto`). Nur ein Knoten, der zum allerersten Mal startet, braucht ihn – oder stattdessen einen Einladungslink mit Einstiegsadresse von einem öffentlich erreichbaren Knoten des offenen Netzes (`swarmainet invite`, dann `swarmainet join '<link>'` oder der Link in `setup`).
 - **Unabhängig vom Projekt:** Jeder kann auf dieselbe Weise einen eigenen Startknoten betreiben und ihn mit `node.dns_seeds` oder als `node.bootstrap` eintragen. Je mehr Knoten öffentlich erreichbar sind, desto weniger hängt das Netz an diesem einen ([spec/p2p-layer.md](../../spec/de/p2p-layer.md) § 6.1).
 
+### Eigenen DNS-Seed betreiben
+
+Ein DNS-Seed ist ein öffentlich erreichbarer Knoten des offenen Netzes plus DNS-Einträge, die ihn nennen. Üblich ist ein Helfer: Er trägt das Netz, betreibt aber keine Modelle und nimmt keine Aufträge an. Jeder weitere Seed macht den Einstieg unabhängiger vom Startknoten des Projekts.
+
+**Voraussetzungen:** ein Server mit fester öffentlicher IPv4- oder IPv6-Adresse, ein offener Port (TCP, für QUIC auch UDP) und eine Domain, deren DNS-Einträge du ändern kannst. Eine GPU ist nicht nötig.
+
+**1. Konfiguration.** Vorlage ist [`deploy/vps/open.yaml`](../../deploy/vps/open.yaml), mit eigenem Namen und ohne `dns_seeds: [none]`: Diese Zeile ist nur für den Startknoten des Projekts gedacht. Dein Seed soll das übrige Netz selbst über den eingebauten Seed finden.
+
+```yaml
+node:
+  data_dir: /data                  # ohne Docker z. B. ~/.swarmainet
+  listen:
+    - /ip4/0.0.0.0/tcp/4712
+    - /ip4/0.0.0.0/udp/4712/quic-v1
+    - /ip6/::/tcp/4712
+    - /ip6/::/udp/4712/quic-v1
+  announce:                        # öffentlicher Name des Servers
+    - /dns/seed.example.org/tcp/4712
+    - /dns/seed.example.org/udp/4712/quic-v1
+  gateway: 127.0.0.1:7712          # nur lokal
+  network_id: swarmainet           # offenes Netz, ohne Schlüssel
+  mdns: false
+  helper: true                     # Relay und DHT-Server, keine Modelle, keine Aufträge
+  relay_limits:
+    reservations: 128              # Vorgabe: 32
+
+backends: []
+```
+
+**2. Starten.** Server, Firewall und Docker richtest du nach der [VPS-Anleitung](../../deploy/vps/de/README.md) ein (Abschnitte 1, 2 und 4); gebraucht wird nur der Container `seed`. Ohne Docker: Programm installieren ([Installation](installation.md)), die Konfiguration als `~/.swarmainet/config.yaml` ablegen und mit `swarmainet run` oder als [systemd-Dienst](../../deploy/linux/de/README.md) starten. `setup` bietet keinen Helfer-Modus an.
+
+**3. DNS-Einträge.** Die Peer-ID zeigt `swarmainet status` im Feld `peer_id`:
+
+```
+seed.example.org.            300  IN  A     <IPv4 des Servers>
+seed.example.org.            300  IN  AAAA  <IPv6 des Servers>
+_dnsaddr.seed.example.org.   300  IN  TXT   "dnsaddr=/dns/seed.example.org/tcp/4712/p2p/<Peer-ID>"
+_dnsaddr.seed.example.org.   300  IN  TXT   "dnsaddr=/dns/seed.example.org/udp/4712/quic-v1/p2p/<Peer-ID>"
+```
+
+Den A- oder AAAA-Eintrag weglassen, wenn der Server keine solche Adresse hat. Ein Seed darf auch mehrere Knoten nennen, jeden mit eigenen TXT-Einträgen. Die Peer-ID hängt an `identity.key` im Datenverzeichnis: Diese Datei sichern, sonst passen die Einträge nach einem Umzug nicht mehr.
+
+**4. Prüfen.**
+
+- `dig +short TXT _dnsaddr.seed.example.org` zeigt die Einträge.
+- `swarmainet status` auf dem Server zeigt `relay_service: true`, unter `dht` den `mode: server` und nach einiger Zeit `reachability: public`.
+- Von einem anderen Knoten im offenen Netz: `swarmainet ping /dns/seed.example.org/tcp/4712/p2p/<Peer-ID>`.
+
+**Nutzen.** Andere Knoten tragen die Domain ein, **ohne** das Präfix `_dnsaddr.`, das der Knoten selbst ergänzt. Eine eigene Liste ersetzt den eingebauten Seed, deshalb ihn mit angeben:
+
+```yaml
+node:
+  dns_seeds:
+    - seed.ai-swarms.net
+    - seed.example.org
+```
+
+Solange ein Knoten einen Einstieg braucht, fragt er alle eingetragenen Seeds ab und wählt je Seed bis zu 8 zufällig ausgewählte Knoten an. Fällt ein Seed aus, genügen die anderen. Die Einträge sind nur ein Hinweis: Die Peer-ID wird beim Verbinden geprüft, und ein Seed hat keine Sonderrechte.
+
+**Was der Betreiber sieht:** dasselbe wie beim [Startknoten des Projekts](#der-öffentliche-startknoten), also Peer-IDs, Adressen, Verbindungszeiten und weitergeleitete Mengen, aber keine Prompts und keine Antworten. Als DHT-Server speichert er außerdem einen Teil der Verweise, welcher Peer welche Fähigkeiten anbietet, und sieht die Suche danach. Das kann auch jeder andere öffentlich erreichbare Knoten des offenen Netzes sehen.
+
 ## Mehrere Netze gleichzeitig
 
 Weitere Netze stehen unter `node.networks`, je mit eigenem Port, eigener DHT und standardmäßig eigener Peer-ID (`identity: separate`), damit die Teilnahme an einem privaten Netz im offenen nicht erkennbar ist. Backends, Ressourcenmanager und Quittungen sind gemeinsam; `provide`, `accept_public_tasks`, `trackers`, `allowed_tools`, `dns_seeds` u. a. gelten je Netz und übernehmen ohne Angabe die Werte des ersten. Aufträge der Klassen `trusted` und `reduced` gehen nur an Peers privater Netze, Mitgliedsnetze oder an `trusted_peers`; `public` darf in jedes Netz. Beispiel in [`config.example.yaml`](../../config.example.yaml); `ping` und `invite` wählen das Netz mit `-net`.
