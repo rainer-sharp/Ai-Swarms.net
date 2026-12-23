@@ -186,6 +186,8 @@ As long as a node needs an entry point, it asks all seeds listed and dials up to
 
 **What the operator sees:** the same as with the [project's start node](#the-public-start-node), i.e. peer IDs, addresses, connection times and relayed volume, but no prompts or answers. As a DHT server it also stores part of the references to which peer offers which skills, and sees searches for them. Any publicly reachable node of the open network can see this too.
 
+**Sharing your seed:** Post it in [GitHub Discussions → Announcements](https://github.com/rainer-sharp/Ai-Swarms.net/discussions/categories/announcements) so others can find and use it. Include the seed domain, region, and optionally your handle and status (active/inactive).
+
 ## Several networks at once
 
 Further networks are listed under `node.networks`, each with its own port, its own DHT and by default its own peer ID (`identity: separate`), so that participation in a private network cannot be recognised in the open one. Backends, resource manager and receipts are shared; `provide`, `accept_public_tasks`, `trackers`, `allowed_tools`, `dns_seeds` and others apply per network and take the values of the first one if not specified. Tasks of the classes `trusted` and `reduced` only go to peers of private networks, membership networks or to `trusted_peers`; `public` may go into any network. Example in [`config.example.yaml`](../config.example.yaml); `ping` and `invite` choose the network with `-net`.

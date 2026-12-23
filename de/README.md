@@ -120,6 +120,34 @@ AI-Swarms.net ist nicht auditiert. Geben Sie vertrauliche Inhalte nur an eigene 
 
 Fehlerberichte, Messungen mit anderen Modellen und Erfahrungen aus anderen Netzen sind willkommen, siehe [CONTRIBUTING.md](CONTRIBUTING.md). Beiträge sind unter den Lizenzen des Projekts willkommen, mit einem Sign-off nach dem [Developer Certificate of Origin](../DCO).
 
+### Hilf mit, das Netz widerstandsfähiger zu machen
+
+Das offene Netz hängt derzeit für neue Knoten an einem einzigen DNS-Seed (`seed.ai-swarms.net`), um hineinzufinden. Wenn Sie helfen möchten, das Netz dezentraler und widerstandsfähiger zu machen, können Sie einen eigenen Seed betreiben – es ist ein einfacher Helferknoten, der nur Verbindungen weiterleitet und an der DHT teilnimmt, ohne GPU. Ein kleiner VPS genügt.
+
+**So tragen Sie bei:**
+1. Helferknoten auf einem Server mit öffentlicher IP einrichten
+2. Als DNS-Seed konfigurieren (siehe [docs/de/networks.md#eigenen-dns-seed-betreiben](../docs/de/networks.md#eigenen-dns-seed-betreiben))
+3. Ihren Seed in [GitHub Discussions → Ankündigungen](https://github.com/rainer-sharp/Ai-Swarms.net/discussions/categories/announcements) teilen
+
+**Konfigurationsbeispiel:**
+```yaml
+node:
+  network_id: swarmainet
+  helper: true
+  announce: true
+  providers: []
+```
+
+Nutzer können dann mehrere Seeds für Redundanz konfigurieren:
+```yaml
+node:
+  dns_seeds:
+    - "_dnsaddr.seed.ai-swarms.net"
+    - "_dnsaddr.seed.ihre-community.org"
+```
+
+Je mehr öffentlich erreichbare Knoten es gibt, desto weniger hängt das Netz von einem einzigen Betreiber ab. Vollständige Anleitung: [docs/de/networks.md#eigenen-dns-seed-betreiben](../docs/de/networks.md#eigenen-dns-seed-betreiben).
+
 ## Lizenz
 
 AI-Swarms.net ist ein Community-Projekt und freie Software unter der [GNU AGPL-3.0-or-later](../LICENSE). Wer es verändert und weitergibt oder als Dienst im Netz anbietet, muss den Quellcode offenlegen.

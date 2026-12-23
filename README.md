@@ -121,6 +121,34 @@ AI-Swarms.net has not been audited. Share confidential content only with your ow
 
 Bug reports, measurements with other models and experience from other networks are welcome, see [CONTRIBUTING.md](CONTRIBUTING.md). Contributions are welcome under the project's licenses, with a sign-off under the [Developer Certificate of Origin](DCO).
 
+### Help make the network more resilient
+
+The open network currently relies on a single DNS seed (`seed.ai-swarms.net`) for new nodes to find their way in. If you'd like to help make the network more decentralized and resilient, you can operate your own seed – it's a simple helper node that only relays connections and participates in the DHT, no GPU required. A small VPS is enough.
+
+**How to contribute:**
+1. Set up a helper node on a server with a public IP
+2. Configure it as a DNS seed (see [docs/networks.md#running-your-own-dns-seed](docs/networks.md#running-your-own-dns-seed))
+3. Share your seed in [GitHub Discussions → Announcements](https://github.com/rainer-sharp/Ai-Swarms.net/discussions/categories/announcements)
+
+**Configuration example:**
+```yaml
+node:
+  network_id: swarmainet
+  helper: true
+  announce: true
+  providers: []
+```
+
+Users can then configure multiple seeds for redundancy:
+```yaml
+node:
+  dns_seeds:
+    - "_dnsaddr.seed.ai-swarms.net"
+    - "_dnsaddr.seed.your-community.org"
+```
+
+The more publicly reachable nodes there are, the less the network depends on any single operator. Full guide: [docs/networks.md#running-your-own-dns-seed](docs/networks.md#running-your-own-dns-seed).
+
 ## License
 
 AI-Swarms.net is a community project and free software under the [GNU AGPL-3.0-or-later](LICENSE). Anyone who modifies and distributes it, or offers it as a network service, must disclose the source code.
