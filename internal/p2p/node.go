@@ -124,8 +124,7 @@ type Node struct {
 	ctx     context.Context    // endet mit dem Knoten
 	cancel  context.CancelFunc // beendet die Hintergrundschleifen
 	sealer  *tracker.Sealer    // Tracker-Einträge im privaten Netz
-	relay   *relay.Relay
-	reach   atomic.Int32 // network.Reachability laut AutoNAT (nur offenes Netz)
+	reach   atomic.Int32       // network.Reachability laut AutoNAT (nur offenes Netz)
 	// receiptHook: nur für Tests (SetReceiptHook), sonst nil.
 	receiptHook atomic.Pointer[func(*receipt.Receipt) bool]
 	nat         bhost.NATManager // nur mit PortMapping
@@ -148,17 +147,22 @@ type Node struct {
 	resv    map[peer.ID]*client.Reservation
 	circuit []ma.Multiaddr
 
-	// relayAccounts: Zählungen für Relay-Quittungen (spec/credit.md § 6.2).
-	// relayServed: seit wann wir einem Peer gegenüber als Relay dienten; nötig,
-	// um Quittungen ohne eigene Reservierung abzulehnen. relayLastSeen: der
-	// letzte Augenblick, in dem ein Kunde den Dienst in Anspruch nahm.
+	// relay: der eigene Relay-Dienst. relayAutoMu reiht Start und Ende im
+	// Modus auto (ensureAutoRelay); relayAuto: so entstanden.
+	relay       atomic.Pointer[relay.Relay]
+	relayAutoMu sync.Mutex
+	relayAuto   bool
+	relayClosed bool
+
+	// Relay-Quittungen (spec/credit.md § 6.2): relayAccounts zählt die
+	// eigenen Plätze bei Relays, relayClients die Plätze der Kunden hier.
+	relayAccountsMu     sync.Mutex
 	relayAccounts       map[peer.ID]*relayAccount
-	relayServed         map[peer.ID]time.Time
-	relayLastSeen       map[peer.ID]time.Time
-	relayReceiptMu      sync.Mutex
-	relayServedMu       sync.Mutex
+	relayClientsMu      sync.Mutex
+	relayClients        map[peer.ID]*relayClient
 	relayReceiptLimit   *rateLimiter
-	closedRelayReceipts atomic.Bool // Abschlussquittung nur einmal
+	relayReceiptsClosed atomic.Bool  // Abschlussquittungen nur einmal
+	relayClock          atomic.Int64 // nur Tests: Vorlauf der Uhr (relayTime)
 
 	dht          *dht.IpfsDHT
 	dhtMu        sync.Mutex
@@ -195,8 +199,7 @@ func New(ctx context.Context, o Options) (*Node, error) {
 		pexLimit:  newRateLimiter(pexLimitPeer, 0),
 
 		relayAccounts:     make(map[peer.ID]*relayAccount),
-		relayServed:       make(map[peer.ID]time.Time),
-		relayLastSeen:     make(map[peer.ID]time.Time),
+		relayClients:      make(map[peer.ID]*relayClient),
 		relayReceiptLimit: newRateLimiter(10, 0),
 	}
 	for _, s := range o.TrustedPeers {
@@ -282,8 +285,11 @@ func New(ctx context.Context, o Options) (*Node, error) {
 		// AutoNAT: Erreichbarkeit prüfen und für andere prüfen (§ 3). Im
 		// privaten Netz zählt nur die Erreichbarkeit unter den Mitgliedern.
 		lopts = append(lopts, libp2p.EnableNATService(), libp2p.EnableAutoNATv2())
-		if o.RelayService == RelayAuto || o.RelayService == "" {
-			// libp2p schaltet den Dienst erst bei öffentlicher Erreichbarkeit frei.
+		if (o.RelayService == RelayAuto || o.RelayService == "") && o.Receipts == nil {
+			// Ohne Relay-Quittungen schaltet libp2p den Dienst erst bei
+			// öffentlicher Erreichbarkeit frei. Mit Quittungen entsteht er
+			// als beobachteter Dienst in ensureAutoRelay, damit die
+			// Reservierungen der Kunden gezählt werden.
 			lopts = append(lopts, libp2p.EnableRelayService(relay.WithResources(relayResources(false, true, o.RelayLimits))))
 		}
 	}
@@ -300,17 +306,19 @@ func New(ctx context.Context, o Options) (*Node, error) {
 		if n.member != nil {
 			ropts = append(ropts, relay.WithACL(memberACL{n}))
 		}
-		// Mit Relay-Quittungen zählt ein Beobachter auf dem Hop-Protokoll
-		// die Reservierungen der Kunden (spec/credit.md § 6.2).
-		if n.opts.Receipts != nil {
-			n.relay, err = newObservedRelay(h, n, ropts...)
-		} else {
-			n.relay, err = relay.New(h, ropts...)
+		// Mit Relay-Quittungen im offenen Netz zählt ein Beobachter auf dem
+		// Hop-Protokoll die Reservierungen der Kunden (spec/credit.md § 6.2).
+		// Im privaten Netz gibt es keine Quittungen, dort läuft er nicht.
+		start := relay.New
+		if n.relayReceipts() {
+			start = func(h host.Host, opts ...relay.Option) (*relay.Relay, error) { return newObservedRelay(h, n, opts...) }
 		}
+		r, err := start(h, ropts...)
 		if err != nil {
 			h.Close()
 			return nil, err
 		}
+		n.relay.Store(r)
 	}
 
 	n.handle(protocol.ProtoCapability, canTask, n.handleCapability)
@@ -326,9 +334,7 @@ func New(ctx context.Context, o Options) (*Node, error) {
 	if o.Leases != nil {
 		n.handle(protocol.ProtoLease, canTask, n.handleLease)
 	}
-	// Relay-Quittungen (spec/credit.md § 6.2): Nur im offenen Netz, und nur
-	// wenn wir selbst Relay anbieten oder einen Platz halten.
-	if !n.private {
+	if n.relayReceipts() {
 		n.handle(protocol.ProtoRelayReceipt, anyRole, n.handleRelayReceipt)
 	}
 	if n.member != nil {
@@ -351,7 +357,10 @@ func New(ctx context.Context, o Options) (*Node, error) {
 			}
 			go n.fetchCapability(context.Background(), c.RemotePeer())
 		},
-		DisconnectedF: func(_ network.Network, c network.Conn) { n.peerLost(ctx, c) },
+		DisconnectedF: func(_ network.Network, c network.Conn) {
+			n.relayDisconnected(c.RemotePeer())
+			n.peerLost(ctx, c)
+		},
 	})
 
 	if o.MDNS {
@@ -392,8 +401,7 @@ func New(ctx context.Context, o Options) (*Node, error) {
 	}
 	go n.dialCache(ctx)
 	go n.loop(ctx)
-	// Relay-Quittungen (spec/credit.md § 6.2): Client schickt stündlich.
-	if !n.private {
+	if n.relayReceipts() {
 		go n.relayReceiptLoop(ctx)
 	}
 	started = true
@@ -416,15 +424,13 @@ func (n *Node) Knows(target string) bool {
 func (n *Node) Close() error {
 	// Abschlussquittungen für belegte Relay-Plätze, solange die Verbindung
 	// noch steht (spec/credit.md § 6.2).
-	n.closeRelayReceiptsOnce()
+	n.closeRelayReceipts()
 	n.cancel()
 	n.saveCache()
 	if n.dht != nil {
 		n.dht.Close()
 	}
-	if n.relay != nil {
-		n.relay.Close()
-	}
+	n.stopRelay()
 	return n.host.Close()
 }
 func (n *Node) Host() host.Host { return n.host }
@@ -571,7 +577,7 @@ func (n *Node) needEntry() bool {
 	if n.dht != nil && n.dht.RoutingTable().Size() == 0 {
 		return true
 	}
-	if n.relay == nil && n.Reachability() != "public" {
+	if n.relay.Load() == nil && n.Reachability() != "public" {
 		n.resvMu.Lock()
 		defer n.resvMu.Unlock()
 		return len(n.resv) == 0

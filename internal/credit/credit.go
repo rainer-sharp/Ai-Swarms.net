@@ -34,10 +34,7 @@ func Units(r receipt.Receipt) float64 {
 		return 0
 	}
 	if r.Relay() {
-		if r.RelaySeconds > 0 {
-			return float64(r.RelaySeconds)/86400 + 0.01*float64(r.Circuits)
-		}
-		return float64(r.DurationMs) / 86400000.0 // ms pro Tag
+		return float64(r.RelaySeconds)/86400 + 0.01*float64(r.Circuits)
 	}
 	return (float64(r.CompletionTokens) + float64(r.PromptTokens)/4) / 1000
 }

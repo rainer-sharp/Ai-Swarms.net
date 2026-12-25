@@ -62,6 +62,9 @@ func TestReceiptMatches(t *testing.T) {
 		"anderes ergebnis":        func(r *receipt.Receipt) { r.ResultDigest = "x" },
 		"zu wenig tokens":         func(r *receipt.Receipt) { r.CompletionTokens = 10 },
 		"zu wenig gelesen":        func(r *receipt.Receipt) { r.PromptTokens = 10 },
+		"kind relay gesetzt":      func(r *receipt.Receipt) { r.Kind = receipt.KindRelay },
+		"relay_seconds gesetzt":   func(r *receipt.Receipt) { r.RelaySeconds = 1 },
+		"circuits gesetzt":        func(r *receipt.Receipt) { r.Circuits = 1 },
 		"aus der zukunft":         func(r *receipt.Receipt) { r.FinishedAt = time.Now().AddDate(5, 0, 0) },
 		"ohne abschlusszeitpunkt": func(r *receipt.Receipt) { r.FinishedAt = time.Time{} },
 	} {

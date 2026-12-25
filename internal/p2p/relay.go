@@ -103,13 +103,53 @@ func (n *Node) supportsHop(p peer.ID) bool {
 	return len(ps) > 0
 }
 
+// ensureAutoRelay: Im Modus auto bietet ein Knoten mit Quittungen den
+// Relay-Dienst selbst an, sobald AutoNAT ihn als öffentlich erreichbar
+// meldet – als beobachteter Dienst, damit die Reservierungen der Kunden
+// gezählt werden (spec/credit.md § 6.2). Ohne Erreichbarkeit hört er auf.
+// Ohne Quittungen übernimmt libp2p den Dienst (EnableRelayService).
+func (n *Node) ensureAutoRelay() {
+	if !n.relayReceipts() ||
+		(n.opts.RelayService != RelayAuto && n.opts.RelayService != "") {
+		return
+	}
+	n.relayAutoMu.Lock()
+	defer n.relayAutoMu.Unlock()
+	r, public := n.relay.Load(), n.Reachability() == "public"
+	switch {
+	case public && r == nil && !n.relayClosed:
+		r, err := newObservedRelay(n.host, n, relay.WithResources(relayResources(false, true, n.opts.RelayLimits)))
+		if err != nil {
+			slog.Warn("relay-dienst im modus auto nicht gestartet", "err", err)
+			return
+		}
+		n.relay.Store(r)
+		n.relayAuto = true
+		slog.Info("relay-dienst im modus auto", "netz", n.opts.NetworkID)
+	case !public && r != nil && n.relayAuto:
+		n.relay.Store(nil)
+		_ = r.Close()
+	}
+}
+
+// stopRelay beendet den Relay-Dienst endgültig.
+func (n *Node) stopRelay() {
+	n.relayAutoMu.Lock()
+	defer n.relayAutoMu.Unlock()
+	n.relayClosed = true
+	if r := n.relay.Load(); r != nil {
+		_ = r.Close()
+	}
+}
+
 // refreshReservations hält bis zu maxReservations Plätze bei direkt
 // verbundenen Relays. Wer selbst Relay ist, braucht keinen. resvRun reiht
 // Aufrufe hintereinander; resvMu schützt nur kurz die Daten, weil libp2p
 // circuitAddrs bei jeder Adressabfrage aufruft.
 func (n *Node) refreshReservations(ctx context.Context) {
+	n.ensureAutoRelay()
 	// Im offenen Netz brauchen öffentlich erreichbare Knoten keinen Platz.
-	if n.relay != nil || !n.private && n.Reachability() == "public" {
+	if n.relay.Load() != nil || !n.private && n.Reachability() == "public" {
 		return
 	}
 	n.resvRun.Lock()
@@ -144,17 +184,7 @@ func (n *Node) refreshReservations(ctx context.Context) {
 		n.resvMu.Lock()
 		n.resv[p] = r
 		n.resvMu.Unlock()
-		// Relay-Quittung: Zählung für diesen Relay beginnt jetzt, also genau
-		// dann, wenn der Platz besteht. Nach einer Unterbrechung zählt sie von
-		// vorn, sonst zählte die Lücke mit, in der niemand erreichbar war.
-		n.relayReceiptMu.Lock()
-		a, known := n.relayAccounts[p]
-		if !known {
-			a = newRelayAccount(p)
-			n.relayAccounts[p] = a
-		}
-		a.begin()
-		n.relayReceiptMu.Unlock()
+		n.relayHeld(p, time.Until(r.Expiration))
 		have++
 		n.host.ConnManager().Protect(p, "relay")
 		slog.Info("relay-platz reserviert", "relay", p, "bis", r.Expiration.Format(time.TimeOnly))
@@ -197,7 +227,7 @@ func (n *Node) Reservations() []string {
 // RelayService: bietet dieser Knoten gerade Relay an? Im Modus auto erst,
 // wenn AutoNAT ihn als öffentlich erreichbar meldet.
 func (n *Node) RelayService() bool {
-	return n.relay != nil || n.opts.RelayService == RelayAuto && !n.private && n.Reachability() == "public"
+	return n.relay.Load() != nil || n.opts.RelayService == RelayAuto && !n.private && n.Reachability() == "public"
 }
 
 // Reachability: public | private | unknown laut AutoNAT; im privaten Netz leer.

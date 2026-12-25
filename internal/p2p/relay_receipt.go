@@ -5,9 +5,12 @@ package p2p
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,21 +25,27 @@ import (
 // Relay-Quittungen (spec/credit.md § 6.2): Der Client, der die Reservierung
 // hält, schickt dem Relay über die vergangene Zeit eine Quittung, das Relay
 // zeichnet gegen. Maßgeblich für eine Relay-Quittung ist das Feld kind
-// (spec/protocol-v0.1.md § 4.4), nicht die task_id: Die task_id wählt der
-// Auftraggeber selbst und wäre sonst auf echte Aufträge übertragbar.
-// Gezählt wird die Zeit der Reservierung und die Zahl der vermittelten
-// Verbindungen, nicht Bytes.
+// (spec/protocol-v0.1.md § 4.4), nicht die task_id: Die wählt der
+// Auftraggeber selbst.
 
 const (
-	// relayReceiptInterval: So oft schickt der Client eine Quittung (§ 6.2.3).
+	// relayReceiptInterval: So oft schickt der Client eine Quittung.
 	relayReceiptInterval = time.Hour
 	// relayReceiptMaxPeriod: Eine Quittung deckt höchstens zwei Stunden ab.
 	relayReceiptMaxPeriod = 2 * time.Hour
-	// relayReceiptMinSeconds: Unter so viel Zeit lohnt keine Quittung.
-	relayReceiptMinSeconds = 60
-	// relayReceiptMaxAge: Der Abschlusszeitpunkt darf nicht älter sein.
-	relayReceiptMaxAge = 2 * relayReceiptMaxPeriod
+	// relayReceiptMinPeriod: Unter so viel Zeit lohnt keine Quittung.
+	relayReceiptMinPeriod = time.Minute
+	// relayReceiptSkew: Spielraum für abweichende Uhren.
+	relayReceiptSkew = 5 * time.Minute
+	// relayReceiptTimeout: für einen Austausch mit dem Relay.
+	relayReceiptTimeout = 10 * time.Second
+	// maxRelayClients: so viele Kunden merkt sich ein Relay höchstens. Einen
+	// Eintrag bekommt nur, wem es einen Platz gab.
+	maxRelayClients = 1024
 )
+
+// errNothingDue: Es gibt (noch) keine Zeit zu quittieren.
+var errNothingDue = errors.New("keine zeit zu quittieren")
 
 // relayReceiptPayload: Nachricht des Clients (spec/protocol-v0.1.md § 4.4).
 type relayReceiptPayload struct {
@@ -49,346 +58,174 @@ type relayReceiptResponse struct {
 	Error   string           `json:"error,omitempty"`
 }
 
-// relayAccount: zählt für eine Reservierung die Zeit und die vermittelten
-// Verbindungen. Die Zeit läuft erst ab dem Augenblick, in dem die Reservierung
-// besteht; nach einer Unterbrechung beginnt sie von vorn, sonst zählte eine
-// Lücke mit, in der niemand erreichbar war.
+// relayTime: die Uhr der Relay-Quittungen. Tests stellen sie vor, um
+// Stunden zu überspringen.
+func (n *Node) relayTime() time.Time {
+	return time.Now().Add(time.Duration(n.relayClock.Load()))
+}
+
+// relayReceipts: Quittungen gibt es nur im offenen Netz und mit Speicher.
+func (n *Node) relayReceipts() bool { return !n.private && n.opts.Receipts != nil }
+
+// ---- Client ----
+
+// relayAccount zählt beim Client die Zeit eines Platzes. Es lebt so lange wie
+// der ununterbrochene Platz: Verlängern lässt die Zählung laufen, mit einer
+// Trennung verfällt das Konto (relayDisconnected).
 type relayAccount struct {
-	mu            sync.Mutex
-	relay         peer.ID
-	start         time.Time // Beginn des laufenden Zeitraums
-	circuits      int       // vermittelte Verbindungen im laufenden Zeitraum
-	claimedCirc   int       // Verbindungen der zuletzt gesendeten Quittung
-	claimedAt     time.Time // Abschlusszeitpunkt dieser Quittung
-	seq           uint64    // Nummer des nächsten Zeitraums (Speicherschlüssel)
-	lastClaimed   time.Time // Abschluss der letzten bestätigten Quittung
-	pending       bool      // eine Quittung ist draußen, aber nicht bestätigt
-	sendBlockedAt time.Time // nach Ablehnung bis dahin Pause, kein Dauerschleife
+	relay peer.ID
+
+	mu    sync.Mutex
+	start time.Time        // Beginn der noch nicht quittierten Zeit
+	until time.Time        // bis dahin gilt der Platz
+	open  *receipt.Receipt // geschickt, aber noch ohne Gegenzeichnung
 }
 
-func newRelayAccount(relay peer.ID) *relayAccount {
-	return &relayAccount{relay: relay, start: time.Now()}
-}
-
-// addCircuit: das Relay hat eine Verbindung vermittelt.
-func (a *relayAccount) addCircuit() {
+// relayHeld: Der Platz bei p besteht ab jetzt für ttl.
+func (n *Node) relayHeld(p peer.ID, ttl time.Duration) {
+	if !n.relayReceipts() {
+		return
+	}
+	now := n.relayTime()
+	n.relayAccountsMu.Lock()
+	a := n.relayAccounts[p]
+	if a == nil {
+		a = &relayAccount{relay: p}
+		n.relayAccounts[p] = a
+	}
+	n.relayAccountsMu.Unlock()
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.circuits++
+	if now.After(a.until) { // neu oder zwischendurch abgelaufen
+		a.start, a.open = relayStamp(now), nil
+	}
+	a.until = now.Add(ttl)
 }
 
-// elapsed: seit wann zählt die Zeit.
-func (a *relayAccount) elapsed() float64 {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return time.Since(a.start).Seconds()
-}
+// relayStamp: ohne monotone Uhr, damit eine Zeit auf beiden Seiten gleich ist.
+func relayStamp(t time.Time) time.Time { return t.Round(0).UTC() }
 
-// begin: der Zeitraum für die nächste Quittung beginnt jetzt, also genau dann,
-// wenn die Reservierung entstanden ist. Eine offene, aber nie bestätigte
-// Quittung zählt nicht: ohne Gegenzeichnung ist ihre Zeit verloren, also kann
-// der neue Zeitraum dort anfangen, wo die letzte bestätigte endete.
-func (a *relayAccount) begin() {
+// next liefert die nächste Quittung. Eine offene wird unverändert
+// wiederholt: Hat das Relay sie schon gebucht und nur die Antwort ging
+// verloren, erkennt es sie wieder, und beide Seiten buchen dasselbe.
+func (a *relayAccount) next(n *Node) (receipt.Receipt, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	now := time.Now()
-	if a.pending && !a.lastClaimed.IsZero() {
-		now = a.lastClaimed
+	if a.open != nil {
+		return *a.open, nil
 	}
-	a.start = now
-	a.pending = false
-	a.circuits = 0
-	a.claimedCirc = 0
-}
-
-// draft: Daten der nächsten Quittung, ohne die Zählung zurückzusetzen. Erst
-// wenn die Gegenzeichnung da ist, rückt die Zählung weiter (commit).
-func (a *relayAccount) draft(networkID string, self, relay peer.ID) (receipt.Receipt, time.Time, uint64, error) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	end := time.Now()
-	start := a.start
-	if a.pending { // die offene Quittung wird wiederholt, nicht übersprungen
-		if !a.sendBlockedAt.IsZero() && end.Before(a.sendBlockedAt) {
-			return receipt.Receipt{}, time.Time{}, 0, fmt.Errorf("warte auf das ende der pause")
-		}
-		start = a.claimedAt
-		if end.Sub(start) > relayReceiptMaxPeriod {
-			end = start.Add(relayReceiptMaxPeriod)
-		}
+	end := n.relayTime()
+	if end.After(a.until) {
+		end = a.until
 	}
-	seconds := int64(end.Sub(start).Seconds())
-	if seconds > int64(relayReceiptMaxPeriod.Seconds()) {
-		// Die Quittung deckt höchstens zwei Stunden ab; der Rest bleibt für
-		// die nächste gezählt. Der Abschlusszeitpunkt rückt mit ihr.
-		end = start.Add(relayReceiptMaxPeriod)
-		seconds = int64(relayReceiptMaxPeriod.Seconds())
-	}
-	if seconds < relayReceiptMinSeconds {
-		return receipt.Receipt{}, time.Time{}, 0, fmt.Errorf("nur %d sekunden", seconds)
-	}
-	circuits := a.circuits
-	if a.pending {
-		circuits -= a.claimedCirc
-	}
-	if circuits < 0 {
-		circuits = 0
-	}
-	// Die Nummer des Zeitraums hält die Speicherschlüssel auseinander, ohne
-	// die Signaturbytes zu verändern: dieselbe wiederholte Quittung bleibt
-	// idempotent, die nächste im selben Zeitraum ist eine eigene.
-	seq := a.seq
-	if !a.pending {
-		seq++
+	period := min(end.Sub(a.start), relayReceiptMaxPeriod).Truncate(time.Second)
+	if period < relayReceiptMinPeriod {
+		return receipt.Receipt{}, errNothingDue
 	}
 	r := receipt.Receipt{
-		// task_id ist bei Relay-Quittungen die feste Zeichenkette "relay",
-		// subtask_id benennt Netz und Beginn des Zeitraums
-		// (spec/protocol-v0.1.md § 4.4).
 		TaskID:       receipt.KindRelay,
-		SubtaskID:    networkID + "/" + start.UTC().Format(time.RFC3339Nano),
-		Coordinator:  self.String(),
-		Provider:     relay.String(),
+		SubtaskID:    n.opts.NetworkID + "/" + a.start.Format(time.RFC3339Nano),
+		Coordinator:  n.host.ID().String(),
+		Provider:     a.relay.String(),
 		Status:       protocol.StatusOK,
-		FinishedAt:   end.UTC(),
-		DurationMs:   seconds * 1000, // dieselbe Arbeit in beiden Zählungen
+		FinishedAt:   a.start.Add(period),
+		DurationMs:   period.Milliseconds(),
 		Kind:         receipt.KindRelay,
-		RelaySeconds: seconds,
-		Circuits:     circuits,
+		RelaySeconds: int64(period.Seconds()),
+		// Circuits bleibt 0: Der Client zählt vermittelte Verbindungen noch
+		// nicht; weniger als das Relay darf er angeben (§ 6.2, Regel 4).
 	}
-	return r, end, seq, nil
+	if err := r.SignAsCoordinator(n.id); err != nil {
+		return receipt.Receipt{}, err
+	}
+	a.open = &r
+	return r, nil
 }
 
-// commit: die Gegenzeichnung ist da; der Zeitraum gilt als abgerechnet.
-func (a *relayAccount) commit(end time.Time, circuits int) {
+// settle: r ist erledigt; die nächste Quittung beginnt bei start.
+func (a *relayAccount) settle(r receipt.Receipt, start time.Time) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	a.seq++
-	a.start = end
-	a.claimedCirc = circuits
-	a.claimedAt = end
-	a.lastClaimed = end
-	a.pending = false
-	a.sendBlockedAt = time.Time{}
+	if a.open != nil && a.open.SubtaskID == r.SubtaskID {
+		a.start, a.open = relayStamp(start), nil
+	}
 }
 
-// markPending: eine Quittung ist unterwegs; die Zählung bleibt stehen, bis
-// die Antwort da ist.
-func (a *relayAccount) markPending(end time.Time, circuits int) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.pending = true
-	a.claimedAt = end
-	a.claimedCirc = circuits
-}
-
-// blockSend: nach einer Ablehnung eine Pause, damit kein Dauerschleife entsteht.
-func (a *relayAccount) blockSend(d time.Duration) {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	a.sendBlockedAt = time.Now().Add(d)
-}
-
-// sendRelayReceipt: der Client schickt eine Quittung über die vergangene Zeit.
-// Schlägt sie fehl, bleibt die gezählte Zeit erhalten und wird beim nächsten
-// Versuch mitgeschickt.
-func (n *Node) sendRelayReceipt(ctx context.Context, relayID peer.ID, a *relayAccount) error {
-	r, end, seq, err := a.draft(n.opts.NetworkID, n.host.ID(), relayID)
+// sendRelayReceipt schickt die nächste Quittung und bucht sie, wenn das Relay
+// gegenzeichnet. Kommt keine Antwort, bleibt sie offen und wird wiederholt.
+// Lehnt das Relay ab, verfällt ihre Zeit: Es kennt den Zeitraum nicht (etwa
+// nach einem Neustart), und jede Wiederholung scheiterte genauso.
+func (n *Node) sendRelayReceipt(ctx context.Context, a *relayAccount) error {
+	r, err := a.next(n)
 	if err != nil {
 		return err
 	}
-	if err := r.SignAsCoordinator(n.id); err != nil {
-		return fmt.Errorf("relay-quittung signieren: %w", err)
-	}
-	// Die Nummer gehört nicht zur Signatur: eine wiederholte Quittung bleibt
-	// damit idempotent, die nächste im selben Zeitraum ist eine eigene.
-	r.SetRelaySeq(seq)
-	a.markPending(end, r.Circuits)
-	s, err := n.host.NewStream(ctx, relayID, lp2pproto.ID(protocol.ProtoRelayReceipt))
+	resp, err := n.exchangeRelayReceipt(ctx, a.relay, r)
 	if err != nil {
-		return fmt.Errorf("relay-quittung stream: %w", err)
-	}
-	defer s.Close()
-	_ = s.SetDeadline(time.Now().Add(10 * time.Second))
-	env, err := protocol.Seal(n.id, protocol.TaskReceipt, r.TaskID, defaultTaskTTL, relayReceiptPayload{Receipt: r})
-	if err != nil {
-		return fmt.Errorf("relay-quittung versiegeln: %w", err)
-	}
-	if err := writeMsg(s, env); err != nil {
-		_ = s.Reset()
-		return fmt.Errorf("relay-quittung senden: %w", err)
-	}
-	respEnv, err := readMsg(bufio.NewReader(s))
-	if err != nil {
-		_ = s.Reset()
-		return fmt.Errorf("relay-quittung antwort: %w", err)
-	}
-	// Die Antwort stammt nur vom Relay selbst, und sie muss die Quittung mit
-	// beiden Signaturen zurückbringen. Eine leere Antwort ist keine Bestätigung.
-	if err := respEnv.Verify(time.Now(), n.replay); err != nil || respEnv.Sender != relayID.String() {
-		return fmt.Errorf("relay-quittung antwort ungültig: %v", err)
-	}
-	var resp relayReceiptResponse
-	if err := respEnv.Decode(&resp); err != nil {
-		return fmt.Errorf("relay-quittung antwort decode: %w", err)
+		return fmt.Errorf("relay-quittung: %w", err)
 	}
 	if resp.Error != "" {
-		a.blockSend(relayReceiptInterval / 2)
-		return fmt.Errorf("relay lehnt ab: %s", resp.Error)
+		a.settle(r, n.relayTime())
+		return fmt.Errorf("relay lehnt ab: %q", resp.Error)
 	}
-	if resp.Receipt == nil || resp.Receipt.Verify() != nil {
-		return fmt.Errorf("relay-quittung ohne gegengezeichnete quittung")
+	if resp.Receipt == nil {
+		return errors.New("relay-quittung: antwort ohne quittung")
 	}
-	signed := *resp.Receipt
-	if !signed.Relay() || signed.Coordinator != n.host.ID().String() || signed.Provider != relayID.String() ||
-		signed.SubtaskID != r.SubtaskID || signed.RelaySeconds != r.RelaySeconds {
-		return fmt.Errorf("antwort passt nicht zur eigenen quittung")
+	// Vom Relay zählt nur seine Signatur, und zwar unter der eigenen Quittung.
+	r.ProviderSig = resp.Receipt.ProviderSig
+	if err := n.opts.Receipts.Add(r); err != nil {
+		return fmt.Errorf("relay-quittung nicht gespeichert: %w", err)
 	}
-	signed.CoordinatorSig = r.CoordinatorSig // die eigene Signatur ist maßgeblich
-	if n.opts.Receipts != nil {
-		if err := n.opts.Receipts.Add(signed); err != nil {
-			return fmt.Errorf("relay-quittung speichern: %w", err)
-		}
-	}
-	a.commit(end, r.Circuits)
-	slog.Info("relay-quittung bestätigt", "relay", relayID, "sekunden", r.RelaySeconds, "verbindungen", r.Circuits)
+	a.settle(r, r.FinishedAt)
+	slog.Info("relay-quittung bestätigt", "relay", a.relay, "sekunden", r.RelaySeconds)
 	return nil
 }
 
-// handleRelayReceipt: das Relay zeichnet eine Quittung gegen oder lehnt ab.
-// Abgelehnt wird alles, was nicht zu einem eigenen Dienst passt: eine
-// unbekannte Kennung des Clients, ein fremdes Netz, ein unplausibler
-// Zeitraum, eine Dauer jenseits der Grenze von zwei Stunden oder ein Client,
-// dem gegenüber nie reserviert wurde.
-func (n *Node) handleRelayReceipt(s network.Stream) {
-	defer s.Close()
-	from := s.Conn().RemotePeer()
-	// Das Ratenlimit gilt für alle Peer, beschränkte wie vertraute: Quittungen
-	// sind klein, ein Missbrauch wäre teuer. Ohne die Antwort bliebe der
-	// Client im Unklaren; der Stream bleibt bis zum Schluss offen (Review-
-	// Punkt: offene Streams nach dem Limit).
-	if !n.relayReceiptLimit.allow(from, time.Now()) {
-		n.sendRelayError(s, "ratenlimit überschritten")
-		return
-	}
-	_ = s.SetDeadline(time.Now().Add(10 * time.Second))
-	env, err := readMsg(bufio.NewReader(s))
+// exchangeRelayReceipt schickt r an das Relay und liest seine Antwort.
+func (n *Node) exchangeRelayReceipt(ctx context.Context, relayID peer.ID, r receipt.Receipt) (resp relayReceiptResponse, err error) {
+	ctx, cancel := context.WithTimeout(ctx, relayReceiptTimeout)
+	defer cancel()
+	s, err := n.host.NewStream(ctx, relayID, lp2pproto.ID(protocol.ProtoRelayReceipt))
 	if err != nil {
-		n.sendRelayError(s, "nachricht nicht lesbar")
-		return
+		return resp, err
 	}
-	if err := env.Verify(time.Now(), n.replay); err != nil || env.Sender != from.String() {
-		n.sendRelayError(s, "nachricht ungültig")
-		return
-	}
-	var payload relayReceiptPayload
-	if err := env.Decode(&payload); err != nil {
-		n.sendRelayError(s, "payload ungültig")
-		return
-	}
-	r := payload.Receipt
-	switch {
-	case !r.Relay():
-		n.sendRelayError(s, "keine relay-quittung")
-		return
-	case r.Provider != n.host.ID().String():
-		n.sendRelayError(s, "nicht für dieses relay")
-		return
-	case r.Coordinator != from.String():
-		n.sendRelayError(s, "koordinator passt nicht zum absender")
-		return
-	case r.Status != protocol.StatusOK:
-		n.sendRelayError(s, "status nicht ok")
-		return
-	case r.TaskID != receipt.KindRelay:
-		n.sendRelayError(s, "task_id nicht relay")
-		return
-	case r.PromptTokens != 0 || r.CompletionTokens != 0 || r.ResultDigest != "":
-		n.sendRelayError(s, "tokens oder digest in einer relay-quittung")
-		return
-	case r.RelaySeconds <= 0 || r.RelaySeconds > int64(relayReceiptMaxPeriod.Seconds()):
-		n.sendRelayError(s, "zeitraum unplausibel")
-		return
-	case r.FinishedAt.After(time.Now().Add(5 * time.Minute)):
-		n.sendRelayError(s, "abschlusszeitpunkt unplausibel")
-		return
-	case r.Circuits < 0:
-		n.sendRelayError(s, "zahl der verbindungen unplausibel")
-		return
-	}
-	// Der Zeitraum muss zu einem eigenen Dienst passen: Das Netz ist im
-	// subtask_id genannt, und der Beginn liegt innerhalb der Zeit, in der wir
-	// diesem Kunden gegenüber reserviert haben.
-	net, startStr, ok := splitRelaySubtask(r.SubtaskID)
-	if !ok || net != n.opts.NetworkID {
-		n.sendRelayError(s, "fremdes netz")
-		return
-	}
-	start, err := time.Parse(time.RFC3339Nano, startStr)
-	if err != nil || start.After(time.Now()) || r.FinishedAt.Before(start) {
-		n.sendRelayError(s, "zeitraum ungültig")
-		return
-	}
-	// Der Beginn muss in die Dienstzeit fallen: Die Zeit zählt das Relay,
-	// nicht der Kunde.
-	if !n.servedRelayFor(from, start) {
-		n.sendRelayError(s, "keine reservierung in diesem zeitraum")
-		return
-	}
-	if err := r.SignAsProvider(n.id); err != nil {
-		n.sendRelayError(s, "gegenzeichnen fehlgeschlagen")
-		return
-	}
-	if n.opts.Receipts != nil {
-		if err := n.opts.Receipts.Add(r); err != nil {
-			n.sendRelayError(s, "quittung nicht gespeichert")
+	defer func() {
+		if err != nil {
+			_ = s.Reset()
 			return
 		}
-	}
-	respEnv, err := protocol.Seal(n.id, protocol.TaskReceipt, r.TaskID, defaultTaskTTL, relayReceiptResponse{Receipt: &r})
+		_ = s.Close()
+	}()
+	_ = s.SetDeadline(time.Now().Add(relayReceiptTimeout))
+	env, err := protocol.Seal(n.id, protocol.TaskReceipt, r.TaskID, defaultTaskTTL, relayReceiptPayload{Receipt: r})
 	if err != nil {
-		n.sendRelayError(s, "antwort nicht signierbar")
-		return
+		return resp, err
 	}
-	if err := writeMsg(s, respEnv); err != nil {
-		slog.Warn("relay-quittung antwort nicht gesendet", "client", from, "err", err)
-		return
+	if err := writeMsg(s, env); err != nil {
+		return resp, err
 	}
-	slog.Info("relay-quittung gegengezeichnet", "client", from, "sekunden", r.RelaySeconds, "verbindungen", r.Circuits, "dauer_ms", r.DurationMs)
+	if env, err = readMsg(bufio.NewReader(s)); err != nil {
+		return resp, err
+	}
+	if err := env.Verify(time.Now(), n.replay); err != nil {
+		return resp, err
+	}
+	if env.Sender != relayID.String() {
+		return resp, errors.New("antwort nicht vom relay")
+	}
+	return resp, env.Decode(&resp)
 }
 
-// sendRelayError: Ablehnung mit Grund, damit der Client nicht im Unklaren
-// bleibt (spec/protocol-v0.1.md § 4.4).
-func (n *Node) sendRelayError(s network.Stream, reason string) {
-	env, err := protocol.Seal(n.id, protocol.TaskReceipt, receipt.KindRelay, defaultTaskTTL, relayReceiptResponse{Error: reason})
-	if err != nil {
-		return
-	}
-	_ = writeMsg(s, env)
-}
-
-// splitRelaySubtask: zerlegt subtask_id in Netz und Beginn des Zeitraums.
-func splitRelaySubtask(sub string) (net, start string, ok bool) {
-	for i := 0; i < len(sub); i++ {
-		if sub[i] == '/' {
-			return sub[:i], sub[i+1:], sub[:i] != "" && i+1 < len(sub)
-		}
-	}
-	return "", "", false
-}
-
-// relayReceiptLoop: der Client schickt etwa stündlich und beim Aufgeben eine
-// Quittung über die vergangene Zeit (spec/credit.md § 6.2.3). Das Schließen
-// des Knoten ruft die Abschlussquittung selbst auf, damit sie vor dem
-// Trennen der Verbindung hinausgeht; der Loop tut es nur, wenn er den
-// Abbruch zuerst bemerkt.
+// relayReceiptLoop: Der Client schickt etwa stündlich eine Quittung und beim
+// Beenden eine letzte. Meist ist Close schneller, solange die Verbindung noch
+// steht.
 func (n *Node) relayReceiptLoop(ctx context.Context) {
 	t := time.NewTicker(relayReceiptInterval)
 	defer t.Stop()
 	for {
 		select {
 		case <-ctx.Done():
-			n.closeRelayReceiptsOnce()
+			n.closeRelayReceipts()
 			return
 		case <-t.C:
 			n.sendRelayReceipts(ctx)
@@ -396,135 +233,229 @@ func (n *Node) relayReceiptLoop(ctx context.Context) {
 	}
 }
 
-// sendRelayReceipts: Quittungen für alle belegten Plätze.
+// sendRelayReceipts quittiert allen Relays die offene Zeit. Nach einem
+// Ausfall stehen mehrere Zeiträume an; je Aufruf gehen höchstens drei hinaus.
 func (n *Node) sendRelayReceipts(ctx context.Context) {
-	if n.private || n.RelayService() {
-		return
-	}
-	n.relayReceiptMu.Lock()
+	n.relayAccountsMu.Lock()
 	accounts := make([]*relayAccount, 0, len(n.relayAccounts))
-	for p, a := range n.relayAccounts {
-		if n.hasReservation(p) {
-			accounts = append(accounts, a)
-		}
+	for _, a := range n.relayAccounts {
+		accounts = append(accounts, a)
 	}
-	n.relayReceiptMu.Unlock()
+	n.relayAccountsMu.Unlock()
 	for _, a := range accounts {
-		if err := n.sendRelayReceipt(ctx, a.relay, a); err != nil {
-			slog.Debug("relay-quittung nicht gesendet", "relay", a.relay, "err", err)
+		for range 3 {
+			err := n.sendRelayReceipt(ctx, a)
+			if err == nil {
+				continue
+			}
+			if !errors.Is(err, errNothingDue) {
+				slog.Info("relay-quittung nicht bestätigt", "relay", a.relay, "err", err)
+			}
+			break
 		}
 	}
 }
 
-// closeRelayReceipts: beim Aufgeben noch eine Quittung über die Restzeit.
-// closeRelayReceiptsOnce: die Abschlussquittungen höchstens einmal.
-func (n *Node) closeRelayReceiptsOnce() {
-	if n.closedRelayReceipts.Swap(true) {
-		return
-	}
-	n.closeRelayReceipts()
-}
-
+// closeRelayReceipts: die Abschlussquittungen, höchstens einmal.
 func (n *Node) closeRelayReceipts() {
-	if n.private || n.RelayService() {
+	if n.relayReceiptsClosed.Swap(true) {
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	n.relayReceiptMu.Lock()
-	accounts := make([]*relayAccount, 0, len(n.relayAccounts))
-	for p, a := range n.relayAccounts {
-		if n.hasReservation(p) {
-			accounts = append(accounts, a)
-		}
-	}
-	n.relayReceiptMu.Unlock()
-	for _, a := range accounts {
-		if err := n.sendRelayReceipt(ctx, a.relay, a); err != nil {
-			slog.Debug("abschlussquittung nicht gesendet", "relay", a.relay, "err", err)
-		}
-	}
+	n.sendRelayReceipts(ctx)
 }
 
-// hasReservation: hält der Knoten gerade einen Platz bei p?
-func (n *Node) hasReservation(p peer.ID) bool {
+// relayDisconnected: Zu p besteht keine direkte Verbindung mehr. Damit sind
+// Plätze in beiden Richtungen weg: circuitv2 löscht sie bei der Trennung.
+func (n *Node) relayDisconnected(p peer.ID) {
+	if n.host.Network().Connectedness(p) == network.Connected {
+		return
+	}
 	n.resvMu.Lock()
-	defer n.resvMu.Unlock()
-	_, ok := n.resv[p]
-	return ok
-}
-
-// relayAccountOf: die Zählung zu einem Relay, wenn vorhanden.
-func (n *Node) relayAccountOf(p peer.ID) *relayAccount {
-	n.relayReceiptMu.Lock()
-	defer n.relayReceiptMu.Unlock()
-	return n.relayAccounts[p]
-}
-
-// servedRelayFor: diente der Knoten p gegenüber in dem Zeitraum als Relay,
-// den die Quittung nennt? Der Beginn muss in die Zeit fallen, in der wir p
-// einen Platz gaben, und darf nicht länger als zwei Quittungszeiträume
-// zurückliegen.
-func (n *Node) servedRelayFor(p peer.ID, start time.Time) bool {
-	n.relayServedMu.Lock()
-	since, last := n.relayServed[p], n.relayLastSeen[p]
-	n.relayServedMu.Unlock()
-	if since.IsZero() {
-		return false
+	_, held := n.resv[p]
+	delete(n.resv, p)
+	n.resvMu.Unlock()
+	if held {
+		n.host.ConnManager().Unprotect(p, "relay")
 	}
-	if start.Before(since.Add(-relayReceiptMaxAge)) || start.After(time.Now()) {
-		return false
-	}
-	if !last.IsZero() && start.After(last.Add(relayReceiptMaxAge)) {
-		return false
-	}
-	return true
-}
+	n.relayAccountsMu.Lock()
+	delete(n.relayAccounts, p)
+	n.relayAccountsMu.Unlock()
 
-// observeReserve: ein Kunde hat bei uns reserviert. Ab jetzt zählen seine
-// Zeit und seine vermittelten Verbindungen; das Konto überlebt das Ende der
-// Reservierung, damit die Quittung auch nach dem Ablauf gezählt wird.
-func (n *Node) observeReserve(p peer.ID) {
-	n.markRelayServed(p)
-	n.relayReceiptMu.Lock()
-	defer n.relayReceiptMu.Unlock()
-	if _, ok := n.relayAccounts[p]; !ok {
-		a := newRelayAccount(p)
-		a.begin()
-		n.relayAccounts[p] = a
+	now := n.relayTime()
+	n.relayClientsMu.Lock()
+	defer n.relayClientsMu.Unlock()
+	if c := n.relayClients[p]; c != nil && c.until.After(now) {
+		c.until = now
 	}
 }
 
-// servedAccountOf: die Zählung, die wir für einen Kunden führen – also die
-// Zeit und die vermittelten Verbindungen, die dieser Kunde bei uns hatte.
-// Ein solches Konto entsteht mit der Reservierung des Kunden und bleibt über
-// ihr Ende hinaus bestehen.
-func (n *Node) servedAccountOf(p peer.ID) *relayAccount {
-	n.relayServedMu.Lock()
-	_, served := n.relayServed[p]
-	n.relayServedMu.Unlock()
-	if !served {
-		return nil
-	}
-	n.relayReceiptMu.Lock()
-	defer n.relayReceiptMu.Unlock()
-	return n.relayAccounts[p]
+// ---- Relay ----
+
+// relayClient: was das Relay über einen Kunden selbst beobachtet hat.
+type relayClient struct {
+	since    time.Time        // Beginn des ununterbrochenen Platzes
+	until    time.Time        // sein Ablauf oder die Trennung
+	acked    time.Time        // bis dahin ist quittiert
+	last     *receipt.Receipt // zuletzt gegengezeichnet, für Wiederholungen
+	circuits int              // vermittelt und noch nicht quittiert
 }
 
-// markRelayServed: wir haben einem Peer gegenüber als Relay gedient.
-func (n *Node) markRelayServed(p peer.ID) {
-	n.relayServedMu.Lock()
-	defer n.relayServedMu.Unlock()
-	if n.relayServed == nil {
-		n.relayServed = make(map[peer.ID]time.Time)
+// relayGranted: Der Dienst gab p einen Platz bis expire oder verlängerte ihn.
+func (n *Node) relayGranted(p peer.ID, expire time.Time) {
+	now := n.relayTime()
+	n.relayClientsMu.Lock()
+	defer n.relayClientsMu.Unlock()
+	c := n.relayClients[p]
+	if c == nil {
+		if len(n.relayClients) >= maxRelayClients {
+			n.evictRelayClient()
+		}
+		c = &relayClient{}
+		n.relayClients[p] = c
 	}
-	if n.relayLastSeen == nil {
-		n.relayLastSeen = make(map[peer.ID]time.Time)
+	if !now.Before(c.until) { // neu, abgelaufen oder getrennt
+		c.since, c.circuits = now, 0
 	}
-	// Der Beginn bleibt der erste Kontakt; ein neuer Platz desselben Kunden
-	// verlängert die Dienstzeit, ohne ihren Anfang zu verschieben.
-	if _, ok := n.relayServed[p]; !ok {
-		n.relayServed[p] = time.Now()
+	c.until = now.Add(time.Until(expire))
+}
+
+// evictRelayClient entfernt den Kunden, dessen Platz am längsten vorbei ist.
+func (n *Node) evictRelayClient() {
+	var oldest peer.ID
+	var at time.Time
+	for p, c := range n.relayClients {
+		if oldest == "" || c.until.Before(at) {
+			oldest, at = p, c.until
+		}
 	}
-	n.relayLastSeen[p] = time.Now()
+	delete(n.relayClients, oldest)
+}
+
+// relayCircuit: Der Dienst vermittelte eine Verbindung zum Kunden p.
+func (n *Node) relayCircuit(p peer.ID) {
+	n.relayClientsMu.Lock()
+	defer n.relayClientsMu.Unlock()
+	if c := n.relayClients[p]; c != nil {
+		c.circuits++
+	}
+}
+
+// handleRelayReceipt: Das Relay zeichnet eine Quittung gegen oder nennt den
+// Grund der Ablehnung.
+func (n *Node) handleRelayReceipt(s network.Stream) {
+	defer s.Close()
+	_ = s.SetDeadline(time.Now().Add(relayReceiptTimeout))
+	from := s.Conn().RemotePeer()
+	var resp relayReceiptResponse
+	r, err := n.acceptRelayReceipt(s, from)
+	if err != nil {
+		slog.Debug("relay-quittung abgelehnt", "client", from, "grund", err)
+		resp.Error = err.Error()
+	} else {
+		resp.Receipt = &r
+	}
+	env, err := protocol.Seal(n.id, protocol.TaskReceipt, receipt.KindRelay, defaultTaskTTL, resp)
+	if err != nil {
+		_ = s.Reset()
+		return
+	}
+	if err := writeMsg(s, env); err != nil {
+		slog.Debug("antwort auf relay-quittung nicht gesendet", "client", from, "err", err)
+	}
+}
+
+func (n *Node) acceptRelayReceipt(s network.Stream, from peer.ID) (receipt.Receipt, error) {
+	var none receipt.Receipt
+	if !n.relayReceiptLimit.allow(from, time.Now()) {
+		return none, errors.New("ratenlimit überschritten")
+	}
+	env, err := readMsg(bufio.NewReader(s))
+	if err != nil {
+		return none, errors.New("nachricht nicht lesbar")
+	}
+	if err := env.Verify(time.Now(), n.replay); err != nil || env.Sender != from.String() {
+		return none, errors.New("nachricht ungültig")
+	}
+	var payload relayReceiptPayload
+	if env.Type != protocol.TaskReceipt || env.Decode(&payload) != nil {
+		return none, errors.New("payload ungültig")
+	}
+	r := payload.Receipt
+	start, err := n.checkRelayReceipt(r, from)
+	if err != nil {
+		return none, err
+	}
+	return n.countersignRelay(r, from, start)
+}
+
+// checkRelayReceipt prüft, was die Quittung für sich allein hergibt, und
+// liefert den Beginn ihres Zeitraums.
+func (n *Node) checkRelayReceipt(r receipt.Receipt, from peer.ID) (time.Time, error) {
+	netID, startStr, _ := strings.Cut(r.SubtaskID, "/")
+	start, err := time.Parse(time.RFC3339Nano, startStr)
+	period := time.Duration(r.RelaySeconds) * time.Second
+	switch {
+	case !r.Relay() || r.TaskID != receipt.KindRelay:
+		return start, errors.New("keine relay-quittung")
+	case r.Provider != n.host.ID().String():
+		return start, errors.New("nicht für dieses relay")
+	case r.Coordinator != from.String():
+		return start, errors.New("koordinator ist nicht der absender")
+	case r.Status != protocol.StatusOK:
+		return start, errors.New("status nicht ok")
+	case r.PromptTokens != 0 || r.CompletionTokens != 0 || r.ResultDigest != "":
+		return start, errors.New("tokens oder digest in einer relay-quittung")
+	case netID != n.opts.NetworkID:
+		return start, errors.New("fremdes netz")
+	case err != nil:
+		return start, errors.New("beginn des zeitraums ungültig")
+	case r.RelaySeconds <= 0 || r.RelaySeconds > int64(relayReceiptMaxPeriod/time.Second):
+		return start, errors.New("dauer unplausibel")
+	case r.DurationMs != period.Milliseconds() || (r.FinishedAt.Sub(start)-period).Abs() > time.Second:
+		return start, errors.New("dauer passt nicht zum zeitraum")
+	case r.Circuits < 0:
+		return start, errors.New("zahl der verbindungen unplausibel")
+	}
+	return start, nil
+}
+
+// countersignRelay vergleicht den Zeitraum mit der eigenen Beobachtung,
+// zeichnet gegen und bucht. Die Sperre gilt für alles zusammen, sonst ließe
+// sich derselbe Zeitraum gleichzeitig zweimal quittieren.
+func (n *Node) countersignRelay(r receipt.Receipt, from peer.ID, start time.Time) (receipt.Receipt, error) {
+	var none receipt.Receipt
+	n.relayClientsMu.Lock()
+	defer n.relayClientsMu.Unlock()
+	c := n.relayClients[from]
+	if c == nil {
+		return none, errors.New("keine reservierung in diesem zeitraum")
+	}
+	if c.last != nil && len(r.CoordinatorSig) > 0 && bytes.Equal(c.last.CoordinatorSig, r.CoordinatorSig) {
+		return *c.last, nil // schon gebucht, nur die Antwort ging verloren
+	}
+	end := n.relayTime()
+	if end.After(c.until) {
+		end = c.until
+	}
+	switch {
+	case start.Before(c.since.Add(-relayReceiptSkew)) || r.FinishedAt.After(end.Add(relayReceiptSkew)):
+		return none, errors.New("keine reservierung in diesem zeitraum")
+	case start.Before(c.acked):
+		return none, errors.New("zeitraum schon quittiert")
+	case r.Circuits > c.circuits:
+		return none, errors.New("mehr verbindungen als vermittelt")
+	}
+	if err := r.SignAsProvider(n.id); err != nil {
+		return none, errors.New("gegenzeichnen fehlgeschlagen")
+	}
+	if err := n.opts.Receipts.Add(r); err != nil { // prüft beide Signaturen
+		slog.Warn("relay-quittung nicht gespeichert", "client", from, "err", err)
+		return none, errors.New("quittung nicht gespeichert")
+	}
+	c.acked, c.last = r.FinishedAt, &r
+	c.circuits -= r.Circuits
+	slog.Info("relay-quittung gegengezeichnet", "client", from, "sekunden", r.RelaySeconds, "verbindungen", r.Circuits)
+	return r, nil
 }

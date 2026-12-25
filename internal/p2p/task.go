@@ -509,6 +509,10 @@ func receiptMatches(rc, own receipt.Receipt, reported protocol.Usage, accepted, 
 		return errors.New("falscher teilauftrag")
 	case rc.ResultDigest != own.ResultDigest:
 		return errors.New("falsches ergebnis")
+	// Relay-Felder in einer Auftragsquittung würden den Kredit nach der
+	// Reservierungszeit statt nach den Tokens buchen (spec/credit.md § 6.2).
+	case rc.Kind != "" || rc.RelaySeconds != 0 || rc.Circuits != 0:
+		return errors.New("relay-felder in einer auftragsquittung")
 	case rc.CompletionTokens != reported.CompletionTokens && rc.CompletionTokens != own.CompletionTokens,
 		rc.PromptTokens != reported.PromptTokens && rc.PromptTokens != own.PromptTokens:
 		return errors.New("falsche token-zahlen")

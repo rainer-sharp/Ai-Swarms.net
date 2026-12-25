@@ -176,3 +176,21 @@ func TestLedgerOwnRecords(t *testing.T) {
 		t.Fatalf("konto bei b: %+v", a)
 	}
 }
+
+// TestRelayUnits: Relay-Quittungen zählen Zeit und Verbindungen; maßgeblich
+// ist kind, nicht die frei gewählte task_id (spec/credit.md § 6.2).
+func TestRelayUnits(t *testing.T) {
+	for _, c := range []struct {
+		r    receipt.Receipt
+		want float64
+	}{
+		{receipt.Receipt{Kind: receipt.KindRelay, RelaySeconds: 86400}, 1},
+		{receipt.Receipt{Kind: receipt.KindRelay, RelaySeconds: 43200, Circuits: 5}, 0.55},
+		{receipt.Receipt{TaskID: "relay", CompletionTokens: 1000, DurationMs: 86400_000}, 1},
+		{receipt.Receipt{TaskID: "relay", DurationMs: 86400_000}, 0},
+	} {
+		if got := Units(c.r); math.Abs(got-c.want) > 1e-9 {
+			t.Errorf("%+v: %v einheiten, erwartet %v", c.r, got, c.want)
+		}
+	}
+}
