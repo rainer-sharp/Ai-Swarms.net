@@ -2,7 +2,7 @@
 
 [English](../speech.md) · **Deutsch**
 
-Stand: **umgesetzt** am 16.12.2026; Abnahme mit einem Sprachmodell auf zwei Anbietern erfüllt, dieselbe Stimme über zwei verschiedene Modelle nur in Unit-Tests geprüft; in Open WebUI am 18.12.2026 getestet (§ 8); Messungen in § 7; Diskussion: [Issue #9](https://github.com/rainer-sharp/Ai-Swarms.net/issues/9).
+Stand: **umgesetzt** am 16.12.2026; Abnahme mit einem Sprachmodell auf zwei Anbietern erfüllt; in Open WebUI am 18.12.2026 getestet, dieselbe Stimme bei zwei verschiedenen Modellen am 27.12.2026 (§ 8); Messungen in § 7; Diskussion: [Issue #9](https://github.com/rainer-sharp/Ai-Swarms.net/issues/9).
 
 Sprachausgabe liest Text vor: Antworten in Open WebUI, Benachrichtigungen, einen Sprachassistenten. Sprachmodelle wie Qwen3-TTS, Kokoro oder Piper können nicht chatten: Sie machen aus Text Audio und sonst nichts. Im Schwarm sind sie ein Werkzeugknoten, wie Transkriptions-, OCR-, Embedding- und Reranking-Modelle. Zusammen mit der Transkription (`/v1/audio/transcriptions`) ergibt das einen Sprachassistenten, dessen Teile auf verschiedenen Rechnern laufen dürfen: einer hört, einer denkt, einer spricht.
 
@@ -107,12 +107,12 @@ Gemessen am 16.12.2026 mit Qwen3-TTS (`Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`) in
 
 ## 8. Abnahme
 
-**Erfüllt am 16.12.2026 mit einem Sprachmodell**; dieselbe Stimme über zwei verschiedene Modelle ist nur in Unit-Tests geprüft, weil auf den Testgeräten kein zweiter Sprachserver bereitstand. Aufbau: zwei Anbieterknoten auf einer VM, beide mit Qwen3-TTS (`Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`) in vLLM-Omni auf **demselben** GPU-Server; der anfragende Knoten auf derselben VM; alle vertrauen einander. Die Vollständigkeit wurde geprüft, indem das Audio über den Schwarm wieder abgeschrieben wurde (Nemotron Transcribe).
+**Erfüllt am 16.12.2026 mit einem Sprachmodell**; dieselbe Stimme bei zwei verschiedenen Modellen wurde am 27.12.2026 geprüft (unten). Aufbau: zwei Anbieterknoten auf einer VM, beide mit Qwen3-TTS (`Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`) in vLLM-Omni auf **demselben** GPU-Server; der anfragende Knoten auf derselben VM; alle vertrauen einander. Die Vollständigkeit wurde geprüft, indem das Audio über den Schwarm wieder abgeschrieben wurde (Nemotron Transcribe).
 
 | Anforderung | Ergebnis |
 |---|---|
 | Tests: Sprache nur an Agenten mit `audio.speech` und an Knoten, die `voices` melden, reine Sprachagenten bekommen keinen Chat, unbekannte Stimme vom Anbieter abgelehnt und vom Koordinator zugeordnet, Teilen an Satzenden, Zusammenfügen von `wav`, `pcm`, `mp3`, `opus`, `aac`, `flac`, Ausweichen eines Teils nur innerhalb des Modells, Wahl je Stimmenname gehalten und nach einer Stunde oder ohne das Modell neu getroffen, `reduced` bleibt auf vertrauten Geräten, `public` auch an Fremde, Fernzugriff nur mit Schlüssel | `internal/orchestrator/speech_test.go`, `internal/node/speech_test.go`, `internal/gateway/speech_test.go`, `internal/backend/speech_test.go`, `internal/audio/speech_test.go`, `internal/config`, `internal/remote` |
-| Dieselbe Stimme | zwei Sätze, wie Open WebUI sie schickt (`tts-1`, `alloy`): beide vom selben Modell mit der Stimme `vivian`. **Mit zwei verschiedenen Modellen nur in den Unit-Tests**; mit Open WebUI nicht getestet |
+| Dieselbe Stimme | zwei Sätze, wie Open WebUI sie schickt (`tts-1`, `alloy`): beide vom selben Modell mit der Stimme `vivian`. Mit zwei verschiedenen Modellen: siehe unten |
 | Vollständig | 3.825 Zeichen deutscher Text in 8 Teilen: beim Wiederabschreiben 585 und 586 von 586 Wörtern, Ähnlichkeit 0,992 bis 0,997, die Abweichungen einzelne verhörte Wörter („Lastkähnen“) |
 | Schneller durch Teilen | 35,9 s mit zwei Anbietern, 37,0 s mit einem, 122,7 s für dieselben 8 Teile direkt nacheinander. **Nicht wie geplant erfüllt (60 % eines Anbieters):** Beide Anbieter teilen sich einen GPU-Server, und schon ein Anbieter spricht vier Teile gleichzeitig. Der Gewinn kommt aus den parallelen Teilen: 29 % der Zeit nacheinander |
 | Ausweichen | ein Anbieter 8 s nach Beginn der 3.825 Zeichen gestoppt: alle 8 Teile vom anderen Anbieter desselben Modells, 38,3 s, der Text vollständig (Ähnlichkeit 0,997) |
@@ -123,6 +123,21 @@ Gemessen am 16.12.2026 mit Qwen3-TTS (`Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`) in
 **Open WebUI (18.12.2026):** Open WebUI 0.14.0 mit der Engine *OpenAI* für Sprache zu Text und Text zu Sprache, beide an der Fernzugriffsadresse eines Knotens mit Client-Schlüssel, Modell `swarmainet`, Stimme `vivian`. Spracheingabe: von Nemotron Transcribe über den Schwarm in 266 ms transkribiert. Vorlesen: eine Antwort mit 1.596 Zeichen als 19 Anfragen, eine je Satz, nacheinander geschickt; alle vom selben Modell mit der Stimme `vivian`, ohne Fehler, 66,6 s Rechenzeit für etwa 150 s Sprache, der erste Satz nach 3,3 s. Gehört: Stimme und Lautstärke wechselten von Satz zu Satz (siehe § 4), und Abkürzungen wie „354 n. Chr.“ wurden schlecht gelesen; das Modell schreibt sie nicht aus (wie bei Zahlen und Beträgen, § 7). Der Sprachmodus braucht im Browser eine sichere Herkunft (HTTPS oder `localhost`) für das Mikrofon.
 
 **Unterwegs (22.12.2026):** Open WebUI neben einem Knoten v0.24.0 auf einem Notebook ([`deploy/openwebui`](../../deploy/openwebui/de/README.md)), in einem fremden WLAN ohne VPN, nur über den Helfer auf einem VPS mit dem Netz zu Hause verbunden: Spracheingabe und Vorlesen funktionierten, ebenso Chat, Bilderzeugung, OCR und Dokumentensuche.
+
+**Zwei verschiedene Sprachmodelle (27.12.2026):** drei Knoten auf einer VM, die einander vertrauen: ein anfragender ohne Modelle, ein Anbieter mit Qwen3-TTS auf dem GPU-Server, einer mit Piper (`speaches-ai/piper-de_DE-thorsten-medium`, Stimme `thorsten`) in Speaches 0.8.3 auf der CPU der VM. Anfragen wie von Open WebUI (`tts-1`, eine je Satz, MP3), alle mit dem Stimmennamen `alloy` außer den Kontrollen. Alle 22 Anfragen gelangen; die Abtastrate jeder Datei (Piper 22,05 kHz, Qwen3-TTS 24 kHz) passte zum Modell im Antwort-Header.
+
+| Schritt | Gesprochen von |
+|---|---|
+| nur Piper im Netz, 1 Satz | Piper |
+| Qwen3-TTS kommt dazu; 6 Sätze nacheinander, 4 gleichzeitig | Piper, alle 10 |
+| Kontrolle: neuer Stimmenname | Qwen3-TTS, ohne das Gedächtnis (§ 4) hätte die Stimme also gewechselt |
+| Piper gestoppt, 3 Sätze | Qwen3-TTS, ein Wechsel im Log |
+| Piper zurück, 1 Satz | Qwen3-TTS |
+| Qwen3-TTS gestoppt, 2 Sätze | Piper, ein Wechsel im Log |
+| Qwen3-TTS zurück, 3 Sätze | Piper, alle 3 |
+| Kontrolle: neuer Stimmenname | Qwen3-TTS |
+
+Nicht getestet: ein Anbieter, der mitten in einem Satz ausfällt, die Stunde, nach der neu gewählt wird (nur Unit-Tests), und dieser Aufbau mit Open WebUI. Piper brauchte ohne GPU etwa 0,1 s je kurzem Satz, Qwen3-TTS 1 bis 2 s.
 
 **Was die Abnahme geändert hat:** `X-SwarmAiNet-Agents` nannte die beiden Anbieter als einen, weil beide dieselbe Agent-ID tragen; jetzt nennt es Agent und Peer (§ 2).
 

@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/speech.md)
 
-Status: **implemented** on 16 Dec 2026; acceptance met with one speech model on two providers, the same voice across two different models only tested in unit tests; tested in Open WebUI on 18 Dec 2026 (§ 8); measurements in § 7; discussion: [issue #9](https://github.com/rainer-sharp/Ai-Swarms.net/issues/9).
+Status: **implemented** on 16 Dec 2026; acceptance met with one speech model on two providers; tested in Open WebUI on 18 Dec 2026, the same voice with two different models on 27 Dec 2026 (§ 8); measurements in § 7; discussion: [issue #9](https://github.com/rainer-sharp/Ai-Swarms.net/issues/9).
 
 Speech output reads text aloud: answers in Open WebUI, notifications, a voice assistant. Speech models such as Qwen3-TTS, Kokoro or Piper cannot chat: they turn text into audio and nothing else. In the swarm they are a tool node, like transcription, OCR, embedding and reranking models. Together with transcription (`/v1/audio/transcriptions`), this makes a voice assistant whose parts may run on different computers: one hears, one thinks, one speaks.
 
@@ -107,12 +107,12 @@ Measured on 16 Dec 2026 with Qwen3-TTS (`Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`) 
 
 ## 8. Acceptance
 
-**Met on 16 Dec 2026 with one speech model**; the same voice across two different models was only checked in unit tests, because no second speech server was available on the test devices. Setup: two provider nodes on a VM, both with Qwen3-TTS (`Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`) in vLLM-Omni on **the same** GPU server; the requesting node on the same VM; all trusting each other. Completeness was checked by transcribing the audio again through the swarm (Nemotron Transcribe).
+**Met on 16 Dec 2026 with one speech model**; the same voice with two different models was checked on 27 Dec 2026 (below). Setup: two provider nodes on a VM, both with Qwen3-TTS (`Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`) in vLLM-Omni on **the same** GPU server; the requesting node on the same VM; all trusting each other. Completeness was checked by transcribing the audio again through the swarm (Nemotron Transcribe).
 
 | Requirement | Result |
 |---|---|
 | Tests: speech only to agents with `audio.speech` and to nodes that announce `voices`, speech-only agents get no chat, unknown voice refused by the provider and mapped by the coordinator, splitting at sentence ends, joining of `wav`, `pcm`, `mp3`, `opus`, `aac`, `flac`, failover of a part only within the model, the choice kept per voice name and renewed after an hour or when the model is gone, `reduced` stays with trusted devices, `public` also to strangers, remote access only with a key | `internal/orchestrator/speech_test.go`, `internal/node/speech_test.go`, `internal/gateway/speech_test.go`, `internal/backend/speech_test.go`, `internal/audio/speech_test.go`, `internal/config`, `internal/remote` |
-| Same voice | two sentences as Open WebUI sends them (`tts-1`, `alloy`): both from the same model with the voice `vivian`. **With two different models only in the unit tests**; not tested with Open WebUI |
+| Same voice | two sentences as Open WebUI sends them (`tts-1`, `alloy`): both from the same model with the voice `vivian`. With two different models: see below |
 | Complete | 3,825 characters of German text in 8 parts: 585 and 586 of 586 words when transcribed again, similarity 0.992 to 0.997, the differences single misheard words (“Lastkähnen”) |
 | Faster when split | 35.9 s with two providers, 37.0 s with one, 122.7 s for the same 8 parts one after another directly. **Not met as planned (60 % of one provider)**: both providers share one GPU server, and one provider already speaks four parts at the same time. The gain comes from the parallel parts: 29 % of the time one after another |
 | Failover | one provider stopped 8 s into the 3,825 characters: all 8 parts from the other provider of the same model, 38.3 s, the text complete (similarity 0.997) |
@@ -123,6 +123,21 @@ Measured on 16 Dec 2026 with Qwen3-TTS (`Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice`) 
 **Open WebUI (18 Dec 2026):** Open WebUI 0.14.0 with the engine *OpenAI* for speech to text and text to speech, both at the remote address of a node with a client key, model `swarmainet`, voice `vivian`. Speech input: transcribed by Nemotron Transcribe through the swarm in 266 ms. Read aloud: an answer of 1,596 characters as 19 requests, one per sentence, sent one after another; all from the same model with the voice `vivian`, no errors, 66.6 s of computing for about 150 s of speech, the first sentence after 3.3 s. Heard: the voice and the loudness changed from sentence to sentence (see § 4), and abbreviations such as “354 n. Chr.” were read badly; the model does not expand them (as with numbers and amounts, § 7). Voice mode needs a secure origin in the browser (HTTPS or `localhost`) for the microphone.
 
 **On the road (22 Dec 2026):** Open WebUI next to a node v0.24.0 on a notebook ([`deploy/openwebui`](../deploy/openwebui/README.md)), in a foreign Wi-Fi without a VPN, connected to the network at home only through the helper on a VPS: speech input and reading aloud worked, as did chat, image generation, OCR and document search.
+
+**Two different speech models (27 Dec 2026):** three nodes on a VM that trust each other: one requesting without models, one provider with Qwen3-TTS on the GPU server, one with Piper (`speaches-ai/piper-de_DE-thorsten-medium`, voice `thorsten`) in Speaches 0.8.3 on the CPU of the VM. Requests as from Open WebUI (`tts-1`, one per sentence, MP3), all with the voice name `alloy` except for the controls. All 22 requests succeeded; the sample rate of every file (Piper 22.05 kHz, Qwen3-TTS 24 kHz) matched the model named in the response header.
+
+| Step | Spoken by |
+|---|---|
+| only Piper in the network, 1 sentence | Piper |
+| Qwen3-TTS joins; 6 sentences one after another, 4 at the same time | Piper, all 10 |
+| control: new voice name | Qwen3-TTS, so without the memory (§ 4) the voice would have changed |
+| Piper stopped, 3 sentences | Qwen3-TTS, one change in the log |
+| Piper back, 1 sentence | Qwen3-TTS |
+| Qwen3-TTS stopped, 2 sentences | Piper, one change in the log |
+| Qwen3-TTS back, 3 sentences | Piper, all 3 |
+| control: new voice name | Qwen3-TTS |
+
+Not tested: a provider failing in the middle of a sentence, the hour after which the choice is made anew (unit tests only), and this setup with Open WebUI. Piper needed about 0.1 s per short sentence without a GPU, Qwen3-TTS 1 to 2 s.
 
 **What the acceptance changed:** `X-SwarmAiNet-Agents` named the two providers as one, because both have the same agent ID; it now names agent and peer (§ 2).
 
