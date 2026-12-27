@@ -207,6 +207,7 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 	n.Orch.RerankRef = n.reranks.accept
 	if n.Profile != nil {
 		n.Profile.SetSelection(n.selection())
+		n.Orch.FirstTokens = &n.Profile.FirstTokens
 	}
 	if cfg.Cooperation.Selection == "bandit" {
 		// Regler wirken nur mit dem Bandit (spec/cooperation.md § 4).

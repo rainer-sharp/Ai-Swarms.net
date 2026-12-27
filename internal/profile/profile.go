@@ -160,6 +160,10 @@ type Profile struct {
 	sel     Selection                          // Sollwerte für die Regler
 	tasks   []*task                            // Ringpuffer, älteste zuerst
 
+	// FirstTokens: Zeit bis zum ersten Token je Agent, mit eigener Sperre.
+	// Gespeichert wird mit dem nächsten Auftrag.
+	FirstTokens FirstTokens
+
 	// OnSignal, falls gesetzt, bekommt objektive Ergebnisse und Urteile
 	// bewährter Prüfer (Boni des Kredits). Läuft unter der Sperre des Profils
 	// und darf das Profil nicht benutzen.
@@ -177,6 +181,8 @@ type fileFormat struct {
 	Agents   map[string]*agentProfile           `json:"agents"`
 	Recipes  map[string]map[string]*RecipeStats `json:"recipes,omitempty"`
 	Controls map[string]*Controls               `json:"controls,omitempty"`
+	// FirstToken: spec/cooperation.md § 4.4; fehlt in älteren Dateien
+	FirstToken map[string]*firstToken `json:"first_token,omitempty"`
 }
 
 // Open lädt das Profil aus path oder beginnt leer. Eine unlesbare Datei wird
@@ -200,6 +206,7 @@ func Open(path string) *Profile {
 		p.agents = f.Agents
 	}
 	p.recipes, p.ctl = f.Recipes, f.Controls
+	p.FirstTokens.load(f.FirstToken, p.now())
 	return p
 }
 
@@ -494,7 +501,7 @@ func (p *Profile) saveLocked() {
 	if p.path == "" {
 		return
 	}
-	data, err := json.MarshalIndent(fileFormat{Version: 1, Agents: p.agents, Recipes: p.recipes, Controls: p.ctl}, "", " ")
+	data, err := json.MarshalIndent(fileFormat{Version: 1, Agents: p.agents, Recipes: p.recipes, Controls: p.ctl, FirstToken: p.FirstTokens.saved()}, "", " ")
 	if err == nil {
 		err = writeAtomic(p.path, data)
 	}

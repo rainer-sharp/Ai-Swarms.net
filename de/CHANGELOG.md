@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- **Ersatzanfragen behalten ihre Messwerte:** Die Zeiten bis zum ersten Token je Anbieter, aus denen der Knoten ableitet, wie lange er vor einer Ersatzanfrage wartet, stehen jetzt im Kompetenzprofil (`profile.json`) und überdauern einen Neustart. Messwerte eines Anbieters, der 30 Tage nicht gemessen wurde, verfallen. `GET /api/profile` zeigt sie unter `first_token`. ([Kooperation](../spec/de/cooperation.md) § 4.4)
+
 ## [0.25.0] – 2026-12-22
 
 Releases sind jetzt signiert: Ab dieser Version prüfen `install.sh` und `install.ps1` eine SSH-Signatur der Prüfsummen gegen den Schlüssel des Maintainers und lehnen ein Release ohne gültige Signatur ab. Der Quittungsspeicher wächst nicht mehr ohne Grenze und übersteht einen Absturz beim Schreiben; Arbeit für einen Koordinator, der keine Quittung schickt, bucht der Anbieter aus seiner eigenen Aufzeichnung. Go und die Abhängigkeiten stehen auf den Versionen, die `govulncheck` verlangt hat. Außerdem bekommen unbekannte Muster und fehlende Sprachmodelle jetzt klare Fehlercodes, und die P2P-Schicht, der Knotenschlüssel und das Rendern von PDFs haben Tests für ihre Prüfungen. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.25.0 und 0.13.x bis 0.24.0 arbeiten zusammen.

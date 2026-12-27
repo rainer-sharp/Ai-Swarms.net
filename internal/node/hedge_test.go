@@ -5,12 +5,14 @@ package node
 
 import (
 	"context"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/config"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/identity"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/orchestrator"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/profile"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 )
 
@@ -55,6 +57,12 @@ func TestHedgeOverNetwork(t *testing.T) {
 	if len(ans.Steps) != 2 || ans.Steps[0].AgentID != "fake/cold-qwen" || ans.Steps[0].Status != orchestrator.StepCancelled ||
 		ans.Steps[1].AgentID != "fake/warm-llama" {
 		t.Fatalf("schritte %+v", ans.Steps)
+	}
+	// Die Messung des Gewinners steht im gespeicherten Kompetenzprofil.
+	key := profile.AgentKey(c.P2P.ID().String(), "fake/warm-llama")
+	stored := profile.Open(filepath.Join(a.Cfg.Node.DataDir, "profile.json"))
+	if v := stored.FirstTokens.View(); len(v) != 1 || v[key].Samples != 1 {
+		t.Fatalf("gespeicherte messwerte %+v", v)
 	}
 	// Quittung nur für den fertigen Teilauftrag
 	waitFor(t, func() bool { return a.Receipts.Count() == 1 && c.Receipts.Count() == 1 })

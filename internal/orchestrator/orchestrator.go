@@ -24,6 +24,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/profile"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/pseudo"
 )
@@ -353,9 +354,13 @@ type Orchestrator struct {
 	// keine Messwerte vorliegen (spec/cooperation.md § 4.4); 0: keine
 	// Ersatzanfragen.
 	FirstToken time.Duration
+	// FirstTokens: gemessene Zeiten bis zum ersten Token; der Knoten nimmt die
+	// des Kompetenzprofils, damit sie einen Neustart überdauern. nil: nur im
+	// Speicher.
+	FirstTokens *profile.FirstTokens
 
 	load     loadTracker
-	ttft     ttftBook
+	ttft     profile.FirstTokens
 	router   routerState
 	embeds   partBook
 	reranks  partBook

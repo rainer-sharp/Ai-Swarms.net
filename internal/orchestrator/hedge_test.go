@@ -103,11 +103,11 @@ func TestHedgeNotWhenFast(t *testing.T) {
 		t.Fatalf("antwort %q, aufrufe %v, schritte %d", ans.Content, ex.calls, len(ans.Steps))
 	}
 	// gemessen: das erste Token kam schnell
-	if _, ok := o.ttft.p90("/cold"); ok {
+	if _, ok := o.ttft.P90("local/cold"); ok {
 		t.Fatal("p90 schon nach einer Messung")
 	}
-	if len(o.ttft.m["/cold"]) != 1 {
-		t.Fatalf("messungen %v", o.ttft.m)
+	if v := o.ttft.View(); v["local/cold"].Samples != 1 {
+		t.Fatalf("messungen %v", v)
 	}
 }
 
@@ -220,14 +220,14 @@ func TestFirstTokenTimeout(t *testing.T) {
 		t.Fatalf("ohne messwerte %v", d)
 	}
 	for _, s := range []float64{1, 1, 1, 1, 1, 1, 1, 1, 10, 10} {
-		o.ttft.add(a.key(), time.Duration(s*float64(time.Second)))
+		o.ttft.Add("p/m", time.Duration(s*float64(time.Second)))
 	}
 	if d := o.firstTokenTimeout(ctx, a); d != 30*time.Second {
 		t.Fatalf("gemessen %v, erwartet 3 × p90 = 30s", d)
 	}
 	b := Agent{ID: "fast", PeerID: "p"}
 	for range 5 {
-		o.ttft.add(b.key(), 200*time.Millisecond)
+		o.ttft.Add("p/fast", 200*time.Millisecond)
 	}
 	if d := o.firstTokenTimeout(ctx, b); d != hedgeMin {
 		t.Fatalf("schnell: %v, erwartet %v", d, hedgeMin)

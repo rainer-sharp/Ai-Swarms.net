@@ -115,5 +115,5 @@ func (n *Node) Feedback(fb profile.Feedback) error {
 // ProfileJSON zeigt das Kompetenzprofil (GET /api/profile).
 func (n *Node) ProfileJSON() any {
 	return map[string]any{"selection": n.Cfg.Cooperation.Selection, "agents": n.Profile.Snapshot(), "recipes": n.Profile.Recipes(),
-		"controls": n.Profile.Controls()}
+		"controls": n.Profile.Controls(), "first_token": n.Profile.FirstTokens.View()}
 }

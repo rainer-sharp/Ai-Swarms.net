@@ -7,10 +7,10 @@ import (
 	"context"
 	"log/slog"
 	"slices"
-	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/profile"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/pseudo"
 )
@@ -35,43 +35,14 @@ const (
 	hedgeFloor = 100 * time.Millisecond
 	// hedgeFactor: Vielfaches des p90 der Zeit bis zum ersten Token.
 	hedgeFactor = 3
-	// ttftSamples: so viele Messungen je Agent zählen; ab ttftMinSamples
-	// gilt das gemessene Zeitlimit statt der Vorgabe.
-	ttftSamples    = 20
-	ttftMinSamples = 5
-	// ttftAgents: Obergrenze der Agenten mit Messwerten (offenes Netz).
-	ttftAgents = 2000
 )
 
-// ttftBook: Zeit bis zum ersten Token je Agent (nur im Speicher).
-type ttftBook struct {
-	mu sync.Mutex
-	m  map[string][]time.Duration
-}
-
-func (b *ttftBook) add(key string, d time.Duration) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.m == nil || len(b.m) >= ttftAgents && b.m[key] == nil {
-		b.m = map[string][]time.Duration{}
+// firstTokens: die Messwerte des Kompetenzprofils, sonst nur im Speicher.
+func (o *Orchestrator) firstTokens() *profile.FirstTokens {
+	if o.FirstTokens != nil {
+		return o.FirstTokens
 	}
-	s := append(b.m[key], d)
-	if len(s) > ttftSamples {
-		s = s[len(s)-ttftSamples:]
-	}
-	b.m[key] = s
-}
-
-// p90 der letzten Messungen; ok=false bei zu wenigen.
-func (b *ttftBook) p90(key string) (time.Duration, bool) {
-	b.mu.Lock()
-	s := slices.Clone(b.m[key])
-	b.mu.Unlock()
-	if len(s) < ttftMinSamples {
-		return 0, false
-	}
-	slices.Sort(s)
-	return s[(len(s)*9+9)/10-1], true
+	return &o.ttft
 }
 
 // firstTokenTimeout: Wartezeit auf das erste Token, bevor eine Ersatzanfrage
@@ -82,7 +53,7 @@ func (o *Orchestrator) firstTokenTimeout(ctx context.Context, a Agent) time.Dura
 		return 0
 	}
 	d := o.FirstToken
-	if p, ok := o.ttft.p90(a.key()); ok {
+	if p, ok := o.firstTokens().P90(profile.AgentKey(a.PeerID, a.ID)); ok {
 		d = max(hedgeFactor*p, hedgeMin)
 	}
 	if dl, ok := ctx.Deadline(); ok {
@@ -212,7 +183,7 @@ func (r *run) race(ctx context.Context, rc *race, first *try, spare func() *try)
 		case ev := <-rc.events:
 			tr := ev.tr
 			if !ev.done {
-				r.o.ttft.add(tr.a.key(), time.Since(tr.start))
+				r.o.firstTokens().Add(profile.AgentKey(tr.a.PeerID, tr.a.ID), time.Since(tr.start))
 				lose(tr)
 				continue
 			}
@@ -222,7 +193,7 @@ func (r *run) race(ctx context.Context, rc *race, first *try, spare func() *try)
 			// ohne Stream (ältere Anbieter, Backend ohne Streaming): das
 			// Ergebnis ist das erste Lebenszeichen
 			if tr.err == nil && !tr.cancelled && rc.owner.CompareAndSwap(nil, tr) {
-				r.o.ttft.add(tr.a.key(), time.Since(tr.start))
+				r.o.firstTokens().Add(profile.AgentKey(tr.a.PeerID, tr.a.ID), time.Since(tr.start))
 				lose(tr)
 			}
 		}

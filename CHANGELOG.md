@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Changed
+
+- **Hedged requests keep their measurements:** the times to the first token per provider, from which the node derives how long it waits before a hedged request, are now stored in the competence profile (`profile.json`) and survive a restart. Measurements of a provider not seen for 30 days are dropped. `GET /api/profile` shows them under `first_token`. ([cooperation](spec/cooperation.md) § 4.4)
+
 ## [0.25.0] – 2026-12-22
 
 Releases are now signed: from this version on, `install.sh` and `install.ps1` check an SSH signature of the checksums against the key of the maintainer and refuse a release without a valid one. The receipt store no longer grows without bound and survives a crash while writing; work done for a coordinator that sends no receipt is booked from the provider's own record. Go and the dependencies are at the versions `govulncheck` asked for. In addition, unknown patterns and missing speech models now get clear error codes, and the P2P layer, the node key and PDF rendering have tests for their checks. The protocol stays at version 0.1; nodes with 0.25.0 and 0.13.x to 0.24.0 work together.
