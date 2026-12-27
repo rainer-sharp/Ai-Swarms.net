@@ -374,7 +374,50 @@ Rules:
 - A frozen provider without hedged requests held up the step for 36 s, not until the deadline: then the connection counted as lost. With the first default of 60 s for `first_token_timeout_s`, that case would not have been caught by the hedged request but by the connection loss; the default is therefore 20 s. A warm model usually sent its first token in less than 2 s.
 - `gemma3:4b` took 11.8 s to load the first time, from disk; `llama3.1:8b` came from the page cache in about 3 s. How long a cold start takes therefore depends on whether the model file is still cached.
 
-**Open questions:** should a provider report a cheap status "loading", so that the coordinator can tell a cold start from a stalled node? Should providers announce which models are loaded, so that the router prefers warm ones from the start?
+**Open questions:** should a provider report a cheap status "loading", so that the coordinator can tell a cold start from a stalled node? Announcing loaded models: draft in § 4.5.
+
+### 4.5 Preferring loaded models
+
+Status: **draft**, not implemented; discussion: [issue #13](https://github.com/rainer-sharp/Ai-Swarms.net/issues/13).
+
+The hedged request (§ 4.4) only helps after its time limit, usually 15 to 20 s. If the coordinator knows beforehand that one provider has the model loaded and another does not, it can ask the right one straight away.
+
+**Principle:** quality first. Whether a model is loaded decides only between providers of the **same model**, where the answer is equally good. It never makes a weaker model overtake a better one; otherwise the model that happens to be loaded would be chosen again and again, stay loaded because of that, and the others would never get a chance to be measured.
+
+Rules:
+
+1. **Announcement:** new optional field `loaded` in `AgentInfo` ([protocol](protocol-v0.1.md) § 4.1): `true` loaded, `false` not loaded, missing = unknown. Older nodes ignore it and count as unknown.
+2. **Only to trusted peers:** whether a model is loaded shows whether the computer was used in the last few minutes, and so whether somebody is at home. Strangers in the open network get the announcement without the field.
+3. **Source at the provider:** the node asks its server when an announcement is fetched, at most every 10 s, with a time limit of 1 s. These requests do not load a model.
+
+   | Server | Request | Loaded |
+   |---|---|---|
+   | any, with `preloaded: true` | none | always |
+   | Ollama | `GET /api/ps` | the model is listed and stays loaded for at least another 60 s (`expires_at`) |
+   | llama.cpp as router | `GET /models` | `status.value` is `loaded` |
+   | vLLM | `GET /v1/models` | the model is listed with `owned_by: vllm` |
+   | others, or no answer | – | unknown |
+
+   Own models of the coordinator are asked about in the same way.
+4. **Order:** the candidates are sorted as before (suitability, load, profile). Then, among agents of the same model with the same suitability that are not busy, loaded ones move ahead of unknown ones, and unknown ones ahead of those not loaded. They only swap places among each other; the places of other models stay. This is a second pass and not another criterion of the sorting, because "only within the same model" is not a consistent order over all agents.
+5. **Own observation:** announcements are up to a minute old. An agent that has just sent a first token counts as loaded until its next announcement.
+6. **Hedged request:** it goes to the first remaining candidate that is not reported as not loaded, also of another model, and only if there is none to the next one as before. A copy to a second provider that has to load as well would gain nothing.
+7. **Not binding:** `loaded` is a self-report. A provider that lies gets more tasks of this model, but no better rating; if it stays silent, the hedged request takes over.
+8. **Visible:** `loaded` per agent in `GET /api/status`.
+
+**Not included:** loading models in advance, moving tasks to keep a model loaded, and the parts of embeddings, reranking, OCR and speech output, which are distributed separately.
+
+**Acceptance criteria:**
+
+- Unit tests: each source with recorded answers of the servers, including a model name without `:latest`, an unload time that is about to pass, and a server that does not answer; the order of rule 4 with two models and four providers, a busy loaded provider stays behind; the choice of rule 6; strangers get no `loaded`.
+- Network test: an older node without the field and a new one work together.
+- Hardware: two providers with the same model in Ollama, one of them unloaded. Of 20 requests, none goes to the unloaded provider while the loaded one is free; the median time to the first token is at most 0.2 s above that of the loaded provider alone.
+
+**Open questions:**
+
+1. **Different models:** should a loaded model win against one that is not loaded if both are rated almost equally? Proposal: not in the first version; first measure how often hedged requests occur because of loading.
+2. **Strangers:** should providers in the open network with `preloaded: true` announce `loaded` to everyone? It says nothing about usage there. Proposal: later, if needed.
+3. **LM Studio** and other servers with a request of their own: add when somebody uses them.
 
 ## 5. Pattern: cascade
 

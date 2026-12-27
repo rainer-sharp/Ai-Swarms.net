@@ -374,7 +374,50 @@ Regeln:
 - Ein eingefrorener Anbieter hielt den Schritt ohne Ersatzanfrage 36 s auf, nicht bis zur Frist: Dann galt die Verbindung als verloren. Mit der ersten Vorgabe von 60 s für `first_token_timeout_s` hätte diesen Fall nicht die Ersatzanfrage, sondern der Verbindungsverlust gefangen; die Vorgabe ist deshalb 20 s. Ein warmes Modell schickte sein erstes Token meist in weniger als 2 s.
 - `gemma3:4b` brauchte beim ersten Laden von der Platte 11,8 s, `llama3.1:8b` kam in etwa 3 s aus dem Seitencache. Wie lange ein Kaltstart dauert, hängt also davon ab, ob die Modelldatei noch im Cache liegt.
 
-**Offene Fragen:** Soll ein Anbieter einen günstigen Status „lädt“ melden, damit der Koordinator einen Kaltstart von einem hängenden Knoten unterscheiden kann? Sollen Anbieter melden, welche Modelle geladen sind, damit der Router von Anfang an warme bevorzugt?
+**Offene Fragen:** Soll ein Anbieter einen günstigen Status „lädt“ melden, damit der Koordinator einen Kaltstart von einem hängenden Knoten unterscheiden kann? Geladene Modelle melden: Entwurf in § 4.5.
+
+### 4.5 Geladene Modelle bevorzugen
+
+Stand: **Entwurf**, nicht umgesetzt; Diskussion: [Issue #13](https://github.com/rainer-sharp/Ai-Swarms.net/issues/13).
+
+Die Ersatzanfrage (§ 4.4) hilft erst nach ihrem Zeitlimit, meist 15 bis 20 s. Weiß der Koordinator vorher, dass ein Anbieter das Modell geladen hat und ein anderer nicht, kann er gleich den richtigen fragen.
+
+**Grundsatz:** Qualität geht vor. Ob ein Modell geladen ist, entscheidet nur zwischen Anbietern **desselben Modells**, bei denen die Antwort gleich gut ist. Ein schwächeres Modell überholt damit nie ein besseres; sonst würde das zufällig geladene Modell immer wieder gewählt, bliebe deshalb geladen, und die anderen würden nie gemessen.
+
+Regeln:
+
+1. **Ankündigung:** neues optionales Feld `loaded` in `AgentInfo` ([Protokoll](protocol-v0.1.md) § 4.1): `true` geladen, `false` nicht geladen, fehlend = unbekannt. Ältere Knoten übergehen es und gelten als unbekannt.
+2. **Nur an vertraute Peers:** Ob ein Modell geladen ist, zeigt, ob der Rechner in den letzten Minuten benutzt wurde, und damit, ob jemand zu Hause ist. Fremde im offenen Netz bekommen die Ankündigung ohne das Feld.
+3. **Quelle beim Anbieter:** Der Knoten fragt seinen Server, wenn eine Ankündigung abgeholt wird, höchstens alle 10 s und mit 1 s Zeitgrenze. Diese Abfragen laden kein Modell.
+
+   | Server | Abfrage | Geladen |
+   |---|---|---|
+   | jeder, mit `preloaded: true` | keine | immer |
+   | Ollama | `GET /api/ps` | das Modell steht in der Liste und bleibt noch mindestens 60 s geladen (`expires_at`) |
+   | llama.cpp als Router | `GET /models` | `status.value` ist `loaded` |
+   | vLLM | `GET /v1/models` | das Modell steht mit `owned_by: vllm` in der Liste |
+   | andere, oder keine Antwort | – | unbekannt |
+
+   Nach den eigenen Modellen des Koordinators wird genauso gefragt.
+4. **Reihenfolge:** Die Kandidaten werden sortiert wie bisher (Eignung, Auslastung, Profil). Danach rücken unter Agenten desselben Modells mit gleicher Eignung, die nicht ausgelastet sind, geladene vor unbekannte und unbekannte vor nicht geladene. Sie tauschen nur untereinander die Plätze; die Plätze anderer Modelle bleiben. Das ist ein zweiter Durchgang und kein weiteres Sortierkriterium, weil „nur innerhalb desselben Modells“ keine widerspruchsfreie Ordnung über alle Agenten ergibt.
+5. **Eigene Beobachtung:** Ankündigungen sind bis zu einer Minute alt. Ein Agent, der gerade ein erstes Token geschickt hat, gilt bis zu seiner nächsten Ankündigung als geladen.
+6. **Ersatzanfrage:** Sie geht an den ersten verbleibenden Kandidaten, der nicht als nicht geladen gemeldet ist, auch eines anderen Modells, und nur wenn es keinen gibt, wie bisher an den nächsten. Eine Kopie an einen zweiten Anbieter, der ebenfalls laden muss, brächte nichts.
+7. **Nicht verbindlich:** `loaded` ist eine Selbstauskunft. Ein Anbieter, der lügt, bekommt mehr Aufträge dieses Modells, aber keine bessere Bewertung; bleibt er stumm, greift die Ersatzanfrage.
+8. **Sichtbar:** `loaded` je Agent in `GET /api/status`.
+
+**Nicht enthalten:** Modelle vorsorglich laden, Aufträge verschieben, damit ein Modell geladen bleibt, und die Teile von Embeddings, Reranking, OCR und Sprachausgabe, die eigens verteilt werden.
+
+**Abnahmekriterien:**
+
+- Unit-Tests: jede Quelle mit aufgezeichneten Antworten der Server, auch ein Modellname ohne `:latest`, ein gleich ablaufender Entladezeitpunkt und ein Server, der nicht antwortet; die Reihenfolge aus Regel 4 mit zwei Modellen und vier Anbietern, ein ausgelasteter geladener Anbieter bleibt hinten; die Wahl aus Regel 6; Fremde bekommen kein `loaded`.
+- Netztest: Ein älterer Knoten ohne das Feld und ein neuer arbeiten zusammen.
+- Hardware: zwei Anbieter mit demselben Modell in Ollama, einer davon entladen. Von 20 Anfragen geht keine an den entladenen Anbieter, solange der geladene frei ist; die Zeit bis zum ersten Token liegt im Median höchstens 0,2 s über der des geladenen Anbieters allein.
+
+**Offene Fragen:**
+
+1. **Verschiedene Modelle:** Soll ein geladenes Modell gegen ein nicht geladenes gewinnen, wenn beide fast gleich bewertet sind? Vorschlag: nicht in der ersten Fassung; zuerst messen, wie oft Ersatzanfragen wegen des Ladens vorkommen.
+2. **Fremde:** Sollen Anbieter im offenen Netz mit `preloaded: true` allen `loaded` melden? Über die Nutzung sagt es dort nichts. Vorschlag: später, bei Bedarf.
+3. **LM Studio** und andere Server mit eigener Abfrage: ergänzen, wenn jemand sie nutzt.
 
 ## 5. Muster: Kaskade
 
