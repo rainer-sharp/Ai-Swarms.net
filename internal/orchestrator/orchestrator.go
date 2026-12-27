@@ -59,6 +59,10 @@ type Agent struct {
 	// Voices: Stimmen eines Sprachagenten, der Sprachaufträge versteht
 	// (spec/speech.md § 5).
 	Voices []string `json:"voices,omitempty"`
+	// Loaded: Das Modell ist geladen; nil: unbekannt (loaded.go). LoadedAt:
+	// Zeitpunkt dieser Angabe.
+	Loaded   *bool     `json:"loaded,omitempty"`
+	LoadedAt time.Time `json:"-"`
 }
 
 func (a Agent) key() string { return a.PeerID + "/" + a.ID }
@@ -380,8 +384,9 @@ type loadTracker struct {
 
 type agentLoad struct {
 	inflight int
-	lastPick uint64 // 0 = noch nie gewählt
-	full     bool   // eigene laufende Teilaufträge belegen alle gemeldeten Slots des Peers
+	lastPick uint64    // 0 = noch nie gewählt
+	full     bool      // eigene laufende Teilaufträge belegen alle gemeldeten Slots des Peers
+	answered time.Time // letztes erstes Token
 }
 
 func (l *loadTracker) get(a Agent) agentLoad {
@@ -393,6 +398,15 @@ func (l *loadTracker) get(a Agent) agentLoad {
 	}
 	out.full = !a.Local && a.Slots > 0 && l.peers[a.PeerID] >= a.Slots
 	return out
+}
+
+// answered merkt sich, dass a eben ein erstes Token geschickt hat.
+func (l *loadTracker) answered(a Agent) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if s := l.agents[a.key()]; s != nil { // begin hat ihn angelegt
+		s.answered = time.Now()
+	}
 }
 
 // peerInflight liefert die eigenen laufenden Teilaufträge bei einem Peer.
@@ -875,6 +889,12 @@ func (r *run) rank(skill string, preferLocal, balance bool, exclude func(Agent) 
 		}
 		return out[i].ContextMax > out[j].ContextMax
 	})
+	r.preferLoaded(out, func(a Agent) float64 {
+		if preferLocal && a.Local {
+			return fitOf(a) + 0.5
+		}
+		return fitOf(a)
+	})
 	return out
 }
 
@@ -1054,7 +1074,7 @@ func (r *run) tryCandidates(ctx context.Context, role protocol.Role, cands []Age
 		var spare func() *try
 		if r.hedgeable() {
 			spare = func() *try {
-				for _, b := range cands[i+1:] {
+				for _, b := range r.spareOrder(cands[i+1:]) {
 					if used[b.key()] || ctx.Err() != nil {
 						continue
 					}

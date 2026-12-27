@@ -6,6 +6,10 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **Geladene Modelle bevorzugt:** Anbieter sagen vertrauten Peers, welche ihrer Modelle geladen sind (abgefragt bei Ollama, llama.cpp als Router und vLLM; `preloaded: true` gilt als geladen). Unter mehreren Anbietern desselben Modells fragt der Koordinator einen, der es geladen hat, und eine Ersatzanfrage meidet Anbieter, die erst laden müssten. Ein geladenes schwächeres Modell überholt nie ein besseres. Fremde im offenen Netz bekommen die Angabe nicht. `GET /api/status` zeigt sie als `loaded` je Agent. Arbeitet mit älteren Versionen zusammen, sie gelten einfach als unbekannt. ([Kooperation](../spec/de/cooperation.md) § 4.5, [Protokoll](../spec/de/protocol-v0.1.md) § 4.1)
+
 ### Geändert
 
 - **Ersatzanfragen behalten ihre Messwerte:** Die Zeiten bis zum ersten Token je Anbieter, aus denen der Knoten ableitet, wie lange er vor einer Ersatzanfrage wartet, stehen jetzt im Kompetenzprofil (`profile.json`) und überdauern einen Neustart. Messwerte eines Anbieters, der 30 Tage nicht gemessen wurde, verfallen. `GET /api/profile` zeigt sie unter `first_token`. ([Kooperation](../spec/de/cooperation.md) § 4.4)

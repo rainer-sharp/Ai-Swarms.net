@@ -36,6 +36,7 @@ type localAgent struct {
 	// oder läuft auf einem anderen Rechner; ein Auftrag braucht hier keinen
 	// zusätzlichen RAM, die RAM-Reserve gilt nicht.
 	preloaded bool
+	probe     *loadedProbe // welche Modelle des Servers geladen sind
 	// ocrPrompt: Anweisung an ein OCR-Modell (ocr_prompt).
 	ocrPrompt string
 	// speechLanguage: Der Server nimmt das Feld language an (speech_language).
@@ -47,6 +48,7 @@ type Local struct {
 	mu     sync.RWMutex // info.Embed und info.Rerank werden nach dem Start gesetzt
 	agents map[string]*localAgent
 	order  []string
+	probes []*loadedProbe // je Backend
 	rem    *rem.Manager
 }
 
@@ -57,7 +59,10 @@ func NewLocal(backends []config.Backend, m *rem.Manager) *Local {
 	for _, b := range backends {
 		ramFree := b.Preloaded || remoteBackend(b.URL)
 		c := backend.NewWithTimeout(b.URL, b.APIKey, time.Duration(b.TimeoutS)*time.Second)
+		p := &loadedProbe{client: c, preloaded: b.Preloaded}
+		l.probes = append(l.probes, p)
 		for _, md := range b.Models {
+			p.models = append(p.models, md.Name)
 			id := agentID(b.Name, md.Name)
 			fam := md.Family
 			if fam == "" {
@@ -84,6 +89,7 @@ func NewLocal(backends []config.Backend, m *rem.Manager) *Local {
 				client:         c,
 				offer:          md.Offer,
 				preloaded:      ramFree,
+				probe:          p,
 			}
 			l.order = append(l.order, id)
 		}
@@ -152,8 +158,10 @@ func (l *Local) Agents() []orchestrator.Agent {
 	defer l.mu.RUnlock()
 	for _, id := range l.order {
 		a := l.agents[id]
+		loaded, at := a.probe.get(a.model)
 		out = append(out, orchestrator.Agent{ID: id, Local: true, Trusted: true, Family: a.info.ModelFamily, Skills: a.info.Skills, ContextMax: a.info.ContextMax, Strength: a.info.Strength, Tools: a.info.Tools,
-			Vision: slices.Contains(a.info.Modalities, "image"), Embed: a.info.Embed, Rerank: a.info.Rerank, OCR: a.info.OCR, Voices: a.info.Voices})
+			Vision: slices.Contains(a.info.Modalities, "image"), Embed: a.info.Embed, Rerank: a.info.Rerank, OCR: a.info.OCR, Voices: a.info.Voices,
+			Loaded: loaded, LoadedAt: at})
 	}
 	return out
 }
@@ -229,6 +237,7 @@ func (l *Local) RunLocal(ctx context.Context, id string, t orchestrator.Task) (p
 	if !ok {
 		return protocol.Result{}, fmt.Errorf("agent %q unbekannt", id)
 	}
+	defer a.probe.stale.Store(true) // der Auftrag hat das Modell geladen, vielleicht ein anderes verdrängt
 	start := time.Now()
 	if t.Embed != nil {
 		return l.runEmbed(ctx, id, a, t, start)

@@ -6,6 +6,10 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Added
+
+- **Loaded models preferred:** providers tell trusted peers which of their models are loaded (asked from Ollama, llama.cpp as router and vLLM; `preloaded: true` counts as loaded). Among several providers of the same model, the coordinator asks one that has it loaded, and a hedged request avoids providers that would have to load first. A loaded weaker model never overtakes a better one. Strangers in the open network do not get this information. `GET /api/status` shows it as `loaded` per agent. Works together with older versions, which simply count as unknown. ([cooperation](spec/cooperation.md) § 4.5, [protocol](spec/protocol-v0.1.md) § 4.1)
+
 ### Changed
 
 - **Hedged requests keep their measurements:** the times to the first token per provider, from which the node derives how long it waits before a hedged request, are now stored in the competence profile (`profile.json`) and survive a restart. Measurements of a provider not seen for 30 days are dropped. `GET /api/profile` shows them under `first_token`. ([cooperation](spec/cooperation.md) § 4.4)

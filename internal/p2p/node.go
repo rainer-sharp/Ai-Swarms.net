@@ -60,6 +60,8 @@ const (
 type Provider interface {
 	Offer() []protocol.AgentInfo
 	SlotsNow() int
+	// Loaded: ob das Modell je Agent geladen ist; unbekannte fehlen.
+	Loaded(ctx context.Context) map[string]bool
 	// Admit: Ressourcenmanager für einen fremden Teilauftrag an agentID.
 	Admit(public bool, agentID string) (*rem.Slot, error)
 	RunLocal(ctx context.Context, agentID string, t orchestrator.Task) (protocol.Result, error)
@@ -134,7 +136,7 @@ type Node struct {
 	taskLimit, capLimit, pexLimit *rateLimiter
 
 	mu      sync.Mutex
-	caps    map[peer.ID]protocol.Capability
+	caps    map[peer.ID]peerCaps
 	trusted map[peer.ID]bool
 	static  map[peer.ID]bool
 	streams map[peer.ID]int
@@ -170,7 +172,7 @@ func New(ctx context.Context, o Options) (*Node, error) {
 		ctx: ctx, cancel: cancel, started: time.Now(),
 		opts: o, id: o.Identity,
 		replay:  protocol.NewReplayCache(100_000),
-		caps:    make(map[peer.ID]protocol.Capability),
+		caps:    make(map[peer.ID]peerCaps),
 		trusted: make(map[peer.ID]bool),
 		static:  make(map[peer.ID]bool),
 		streams: make(map[peer.ID]int),
@@ -640,6 +642,21 @@ func (n *Node) ownCapability() protocol.Capability {
 	return c
 }
 
+// addLoaded ergänzt, welche Modelle geladen sind. Nur für vertraute Peers: Die
+// Angabe zeigt, ob der Rechner gerade benutzt wurde (spec/cooperation.md § 4.5).
+func (n *Node) addLoaded(ctx context.Context, c *protocol.Capability) {
+	if len(c.Agents) == 0 {
+		return
+	}
+	loaded := n.opts.Provider.Loaded(ctx)
+	c.Agents = slices.Clone(c.Agents)
+	for i := range c.Agents {
+		if v, ok := loaded[c.Agents[i].AgentID]; ok {
+			c.Agents[i].Loaded = &v
+		}
+	}
+}
+
 func (n *Node) handleCapability(s network.Stream) {
 	if from := s.Conn().RemotePeer(); n.limited(from) && !n.capLimit.allow(from, time.Now()) {
 		_ = s.Reset()
@@ -647,7 +664,11 @@ func (n *Node) handleCapability(s network.Stream) {
 	}
 	defer s.Close()
 	_ = s.SetDeadline(time.Now().Add(10 * time.Second))
-	env, err := protocol.Seal(n.id, protocol.CapabilityAnnounce, "", capabilityTTL, n.ownCapability())
+	c := n.ownCapability()
+	if n.Trusted(s.Conn().RemotePeer()) {
+		n.addLoaded(context.Background(), &c)
+	}
+	env, err := protocol.Seal(n.id, protocol.CapabilityAnnounce, "", capabilityTTL, c)
 	if err != nil {
 		_ = s.Reset()
 		return
@@ -712,7 +733,7 @@ func (n *Node) fetchCapability(ctx context.Context, p peer.ID) error {
 		return fmt.Errorf("fähigkeitsanzeige von %s: %v", p, err)
 	}
 	n.mu.Lock()
-	n.caps[p] = c
+	n.caps[p] = peerCaps{Capability: c, at: time.Now()}
 	n.mu.Unlock()
 	return nil
 }
@@ -756,12 +777,19 @@ func (n *Node) RemoteAgents() []orchestrator.Agent {
 				ID: a.AgentID, PeerID: p.String(), Network: n.opts.NetworkID, Trusted: trusted,
 				Family: a.ModelFamily, Skills: a.Skills, ContextMax: a.ContextMax, Strength: a.Strength, Tools: a.Tools,
 				Vision: slices.Contains(a.Modalities, "image"), Embed: a.Embed, Rerank: a.Rerank, OCR: a.OCR, Voices: a.Voices,
+				Loaded: a.Loaded, LoadedAt: c.at,
 				Busy: c.Availability.SlotsNow == 0, Slots: c.Availability.SlotsNow,
 				ToolsRestricted: n.toolsRestricted(trusted), ToolsAllow: n.opts.AllowedTools,
 			})
 		}
 	}
 	return out
+}
+
+// peerCaps: Fähigkeitsanzeige eines Peers und wann sie hier ankam.
+type peerCaps struct {
+	protocol.Capability
+	at time.Time
 }
 
 type PeerInfo struct {

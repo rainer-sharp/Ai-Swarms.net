@@ -46,6 +46,9 @@ type testProvider struct {
 func (p *testProvider) Offer() []protocol.AgentInfo {
 	return []protocol.AgentInfo{{AgentID: testAgent, ModelFamily: "fake", Skills: []string{"general"}, Modalities: []string{"text"}, ContextMax: 8000}}
 }
+func (p *testProvider) Loaded(context.Context) map[string]bool {
+	return map[string]bool{testAgent: true}
+}
 func (p *testProvider) SlotsNow() int { return p.rem.SlotsNow() }
 func (p *testProvider) Admit(public bool, _ string) (*rem.Slot, error) {
 	if p.admitErr != nil {

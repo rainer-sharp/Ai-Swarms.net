@@ -64,6 +64,12 @@ func (r *run) cheapFirst(cands []Agent) []Agent {
 		}
 		return strengthOrDefault(a) - strengthOrDefault(b)
 	})
+	r.preferLoaded(out, func(a Agent) float64 {
+		if weak(a) {
+			return skillScore(a, r.req.Skill) - 100 // zu schwach Bewertete bleiben hinten
+		}
+		return skillScore(a, r.req.Skill)
+	})
 	return out
 }
 
@@ -91,6 +97,7 @@ func (r *run) bestFirst(cands []Agent, author Agent) []Agent {
 		}
 		return strengthOrDefault(b) - strengthOrDefault(a)
 	})
+	r.preferLoaded(out, func(a Agent) float64 { return skillScore(a, r.req.Skill) })
 	return out
 }
 

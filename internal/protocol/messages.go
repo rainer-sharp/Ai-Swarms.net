@@ -82,6 +82,9 @@ type AgentInfo struct {
 	// Voices: Stimmen eines Agenten mit audio.speech; nur Knoten, die
 	// ProposePayload.Speech verstehen, melden sie (spec/speech.md § 5).
 	Voices []string `json:"voices,omitempty"`
+	// Loaded: Das Modell ist geladen oder nicht; fehlt, wenn unbekannt und
+	// immer gegenüber Fremden (spec/cooperation.md § 4.5).
+	Loaded *bool `json:"loaded,omitempty"`
 }
 
 type Availability struct {

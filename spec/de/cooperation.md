@@ -374,11 +374,11 @@ Regeln:
 - Ein eingefrorener Anbieter hielt den Schritt ohne Ersatzanfrage 36 s auf, nicht bis zur Frist: Dann galt die Verbindung als verloren. Mit der ersten Vorgabe von 60 s für `first_token_timeout_s` hätte diesen Fall nicht die Ersatzanfrage, sondern der Verbindungsverlust gefangen; die Vorgabe ist deshalb 20 s. Ein warmes Modell schickte sein erstes Token meist in weniger als 2 s.
 - `gemma3:4b` brauchte beim ersten Laden von der Platte 11,8 s, `llama3.1:8b` kam in etwa 3 s aus dem Seitencache. Wie lange ein Kaltstart dauert, hängt also davon ab, ob die Modelldatei noch im Cache liegt.
 
-**Offene Fragen:** Soll ein Anbieter einen günstigen Status „lädt“ melden, damit der Koordinator einen Kaltstart von einem hängenden Knoten unterscheiden kann? Geladene Modelle melden: Entwurf in § 4.5.
+**Offene Fragen:** Soll ein Anbieter einen günstigen Status „lädt“ melden, damit der Koordinator einen Kaltstart von einem hängenden Knoten unterscheiden kann? Geladene Modelle melden: § 4.5.
 
 ### 4.5 Geladene Modelle bevorzugen
 
-Stand: **Entwurf**, nicht umgesetzt; Diskussion: [Issue #13](https://github.com/rainer-sharp/Ai-Swarms.net/issues/13).
+Stand: **umgesetzt** (`internal/backend/loaded.go`, `internal/node/loaded.go`, `internal/orchestrator/loaded.go`), Hardwaretest noch offen; Diskussion: [Issue #13](https://github.com/rainer-sharp/Ai-Swarms.net/issues/13).
 
 Die Ersatzanfrage (§ 4.4) hilft erst nach ihrem Zeitlimit, meist 15 bis 20 s. Weiß der Koordinator vorher, dass ein Anbieter das Modell geladen hat und ein anderer nicht, kann er gleich den richtigen fragen.
 
@@ -388,7 +388,7 @@ Regeln:
 
 1. **Ankündigung:** neues optionales Feld `loaded` in `AgentInfo` ([Protokoll](protocol-v0.1.md) § 4.1): `true` geladen, `false` nicht geladen, fehlend = unbekannt. Ältere Knoten übergehen es und gelten als unbekannt.
 2. **Nur an vertraute Peers:** Ob ein Modell geladen ist, zeigt, ob der Rechner in den letzten Minuten benutzt wurde, und damit, ob jemand zu Hause ist. Fremde im offenen Netz bekommen die Ankündigung ohne das Feld.
-3. **Quelle beim Anbieter:** Der Knoten fragt seinen Server, wenn eine Ankündigung abgeholt wird, höchstens alle 10 s und mit 1 s Zeitgrenze. Diese Abfragen laden kein Modell.
+3. **Quelle beim Anbieter:** Der Knoten fragt seinen Server, wenn eine Ankündigung abgeholt wird, höchstens alle 10 s und mit 1 s Zeitgrenze; eine eigene Anfrage fragt vor dem Start genauso die eigenen Server und wartet nicht mehr, sobald sie abgebrochen ist. Ein Server, der keine dieser Abfragen kennt, wird erst nach 10 Minuten wieder gefragt. Die Abfragen laden kein Modell.
 
    | Server | Abfrage | Geladen |
    |---|---|---|
@@ -398,10 +398,10 @@ Regeln:
    | vLLM | `GET /v1/models` | das Modell steht mit `owned_by: vllm` in der Liste |
    | andere, oder keine Antwort | – | unbekannt |
 
-   Nach den eigenen Modellen des Koordinators wird genauso gefragt.
-4. **Reihenfolge:** Die Kandidaten werden sortiert wie bisher (Eignung, Auslastung, Profil). Danach rücken unter Agenten desselben Modells mit gleicher Eignung, die nicht ausgelastet sind, geladene vor unbekannte und unbekannte vor nicht geladene. Sie tauschen nur untereinander die Plätze; die Plätze anderer Modelle bleiben. Das ist ein zweiter Durchgang und kein weiteres Sortierkriterium, weil „nur innerhalb desselben Modells“ keine widerspruchsfreie Ordnung über alle Agenten ergibt.
+   Nach jedem Auftrag wird neu gefragt, denn er kann ein Modell geladen und ein anderes verdrängt haben.
+4. **Reihenfolge:** Die Kandidaten werden sortiert wie bisher (Eignung, Auslastung, Profil). Danach rücken unter Agenten desselben Modells mit gleicher Eignung, die nicht ausgelastet sind, geladene vor unbekannte und unbekannte vor nicht geladene. Sie tauschen nur untereinander die Plätze; die Plätze anderer Modelle bleiben. Bei Planer und Synthese gelten eigene Modelle wie bisher als besser geeignet, ein eigenes nicht geladenes bleibt also vor einem geladenen anderswo. Das ist ein zweiter Durchgang und kein weiteres Sortierkriterium, weil „nur innerhalb desselben Modells“ keine widerspruchsfreie Ordnung über alle Agenten ergibt.
 5. **Eigene Beobachtung:** Ankündigungen sind bis zu einer Minute alt. Ein Agent, der gerade ein erstes Token geschickt hat, gilt bis zu seiner nächsten Ankündigung als geladen.
-6. **Ersatzanfrage:** Sie geht an den ersten verbleibenden Kandidaten, der nicht als nicht geladen gemeldet ist, auch eines anderen Modells, und nur wenn es keinen gibt, wie bisher an den nächsten. Eine Kopie an einen zweiten Anbieter, der ebenfalls laden muss, brächte nichts.
+6. **Ersatzanfrage:** Sie geht an den ersten verbleibenden Kandidaten, der weder als nicht geladen gemeldet noch ausgelastet ist, auch eines anderen Modells, und nur wenn es keinen gibt, wie bisher an den nächsten. Eine Kopie an einen zweiten Anbieter, der ebenfalls laden muss, brächte nichts.
 7. **Nicht verbindlich:** `loaded` ist eine Selbstauskunft. Ein Anbieter, der lügt, bekommt mehr Aufträge dieses Modells, aber keine bessere Bewertung; bleibt er stumm, greift die Ersatzanfrage.
 8. **Sichtbar:** `loaded` je Agent in `GET /api/status`.
 

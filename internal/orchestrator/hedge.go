@@ -183,7 +183,7 @@ func (r *run) race(ctx context.Context, rc *race, first *try, spare func() *try)
 		case ev := <-rc.events:
 			tr := ev.tr
 			if !ev.done {
-				r.o.firstTokens().Add(profile.AgentKey(tr.a.PeerID, tr.a.ID), time.Since(tr.start))
+				r.o.firstToken(tr.a, time.Since(tr.start))
 				lose(tr)
 				continue
 			}
@@ -193,7 +193,7 @@ func (r *run) race(ctx context.Context, rc *race, first *try, spare func() *try)
 			// ohne Stream (ältere Anbieter, Backend ohne Streaming): das
 			// Ergebnis ist das erste Lebenszeichen
 			if tr.err == nil && !tr.cancelled && rc.owner.CompareAndSwap(nil, tr) {
-				r.o.firstTokens().Add(profile.AgentKey(tr.a.PeerID, tr.a.ID), time.Since(tr.start))
+				r.o.firstToken(tr.a, time.Since(tr.start))
 				lose(tr)
 			}
 		}

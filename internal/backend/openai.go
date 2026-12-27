@@ -31,6 +31,10 @@ type Client struct {
 	HTTP    *http.Client
 	// noFormat: Das Backend hat response_format abgelehnt; nicht mehr senden.
 	noFormat atomic.Bool
+	// Serverart für Loaded (loaded.go); nil: noch unbekannt, vor loadedNext
+	// nicht erneut versuchen.
+	loadedBy   loadedQuery
+	loadedNext time.Time
 }
 
 // DefaultTimeout: Zeitgrenze eines Aufrufs, wenn keine eigene gesetzt ist.

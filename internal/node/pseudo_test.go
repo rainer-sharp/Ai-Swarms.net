@@ -27,6 +27,10 @@ func chatServer(t *testing.T, model string, answer func([]protocol.ChatMessage) 
 			_ = json.NewEncoder(w).Encode(map[string]any{"data": []map[string]string{{"id": model}}})
 			return
 		}
+		if r.URL.Path != "/v1/chat/completions" {
+			http.NotFound(w, r)
+			return
+		}
 		var req struct {
 			Messages []protocol.ChatMessage `json:"messages"`
 		}

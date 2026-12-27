@@ -330,6 +330,7 @@ func (n *Node) Ask(ctx context.Context, req orchestrator.Request) (*orchestrator
 	// (spec/cooperation.md § 2.6).
 	convKey := conversationKey(req)
 	n.regenerated(convKey)
+	n.Local.refreshLoaded(ctx)
 	start := time.Now()
 	ans, err := n.Orch.Run(ctx, req)
 	if errors.Is(err, orchestrator.ErrNoAgent) || errors.Is(err, orchestrator.ErrToolsNotAllowed) {
@@ -414,6 +415,7 @@ func netStatus(pn *p2p.Node) NetStatus {
 }
 
 func (n *Node) Status() Status {
+	n.Local.refreshLoaded(context.Background())
 	first := netStatus(n.P2P)
 	st := Status{
 		NetErrors: n.NetErrors,
