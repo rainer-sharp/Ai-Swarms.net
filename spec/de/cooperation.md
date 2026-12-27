@@ -378,7 +378,7 @@ Regeln:
 
 ### 4.5 Geladene Modelle bevorzugen
 
-Stand: **umgesetzt** (`internal/backend/loaded.go`, `internal/node/loaded.go`, `internal/orchestrator/loaded.go`), Hardwaretest noch offen; Diskussion: [Issue #13](https://github.com/rainer-sharp/Ai-Swarms.net/issues/13).
+Stand: **umgesetzt** (`internal/backend/loaded.go`, `internal/node/loaded.go`, `internal/orchestrator/loaded.go`), Hardwaretest am 27.12.2026 bestanden; Diskussion: [Issue #13](https://github.com/rainer-sharp/Ai-Swarms.net/issues/13).
 
 Die Ersatzanfrage (§ 4.4) hilft erst nach ihrem Zeitlimit, meist 15 bis 20 s. Weiß der Koordinator vorher, dass ein Anbieter das Modell geladen hat und ein anderer nicht, kann er gleich den richtigen fragen.
 
@@ -412,6 +412,17 @@ Regeln:
 - Unit-Tests: jede Quelle mit aufgezeichneten Antworten der Server, auch ein Modellname ohne `:latest`, ein gleich ablaufender Entladezeitpunkt und ein Server, der nicht antwortet; die Reihenfolge aus Regel 4 mit zwei Modellen und vier Anbietern, ein ausgelasteter geladener Anbieter bleibt hinten; die Wahl aus Regel 6; Fremde bekommen kein `loaded`.
 - Netztest: Ein älterer Knoten ohne das Feld und ein neuer arbeiten zusammen.
 - Hardware: zwei Anbieter mit demselben Modell in Ollama, einer davon entladen. Von 20 Anfragen geht keine an den entladenen Anbieter, solange der geladene frei ist; die Zeit bis zum ersten Token liegt im Median höchstens 0,2 s über der des geladenen Anbieters allein.
+
+**Hardwaretest (27.12.2026):** Koordinator ohne eigenes Modell, Anbieter A mit Ollama auf einem Rechner mit GPU, Anbieter B mit Ollama auf einem Rechner ohne, beide mit `gemma3:4b`; Muster `single`, Antworten mit höchstens 12 Token.
+
+| Lauf | Anfragen an A / B | Zeit bis zum ersten Token, Median | längste |
+|---|---|---|---|
+| nur A, geladen | 20 / – | 0,053 s | 0,07 s |
+| A geladen, B nicht | 20 / 0 | 0,052 s | 0,07 s |
+| dasselbe mit einem Koordinator der Version 0.25.0 | 4 / 4 | 0,179 s | 3,40 s |
+| B geladen, A nicht | 0 / 8 | 0,293 s | 0,30 s |
+
+Beide Kriterien sind erfüllt; in den Läufen mit dem neuen Koordinator blieb das nicht geladene Modell entladen. Die letzte Zeile zeigt den Preis der Regel: Ein langsamerer Rechner, der das Modell geladen hat, kommt vor einem schnelleren, der es nicht geladen hat. Nicht auf Hardware getestet: der llama.cpp-Router und vLLM als Server eines Anbieters sowie die Wahl der Ersatzanfrage.
 
 **Offene Fragen:**
 

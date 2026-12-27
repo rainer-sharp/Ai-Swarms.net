@@ -378,7 +378,7 @@ Rules:
 
 ### 4.5 Preferring loaded models
 
-Status: **implemented** (`internal/backend/loaded.go`, `internal/node/loaded.go`, `internal/orchestrator/loaded.go`), hardware test still open; discussion: [issue #13](https://github.com/rainer-sharp/Ai-Swarms.net/issues/13).
+Status: **implemented** (`internal/backend/loaded.go`, `internal/node/loaded.go`, `internal/orchestrator/loaded.go`), hardware test passed on 2026-12-27; discussion: [issue #13](https://github.com/rainer-sharp/Ai-Swarms.net/issues/13).
 
 The hedged request (§ 4.4) only helps after its time limit, usually 15 to 20 s. If the coordinator knows beforehand that one provider has the model loaded and another does not, it can ask the right one straight away.
 
@@ -412,6 +412,17 @@ Rules:
 - Unit tests: each source with recorded answers of the servers, including a model name without `:latest`, an unload time that is about to pass, and a server that does not answer; the order of rule 4 with two models and four providers, a busy loaded provider stays behind; the choice of rule 6; strangers get no `loaded`.
 - Network test: an older node without the field and a new one work together.
 - Hardware: two providers with the same model in Ollama, one of them unloaded. Of 20 requests, none goes to the unloaded provider while the loaded one is free; the median time to the first token is at most 0.2 s above that of the loaded provider alone.
+
+**Hardware test (2026-12-27):** coordinator without a model of its own, provider A with Ollama on a computer with a GPU, provider B with Ollama on a computer without one, both with `gemma3:4b`; pattern `single`, answers of at most 12 tokens.
+
+| Run | Requests to A / B | Time to the first token, median | longest |
+|---|---|---|---|
+| only A, loaded | 20 / – | 0.053 s | 0.07 s |
+| A loaded, B not | 20 / 0 | 0.052 s | 0.07 s |
+| the same with a coordinator of version 0.25.0 | 4 / 4 | 0.179 s | 3.40 s |
+| B loaded, A not | 0 / 8 | 0.293 s | 0.30 s |
+
+Both criteria are met; in the runs with the new coordinator, the model that was not loaded stayed unloaded. The last row shows the price of the rule: a slower computer that has the model loaded goes ahead of a faster one that has not. Not tested on hardware: the llama.cpp router and vLLM as the server of a provider, and the choice of a hedged request.
 
 **Open questions:**
 
