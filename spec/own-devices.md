@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/own-devices.md)
 
-Status: stage 1 **implemented** (`internal/rem/manager.go`, `internal/p2p`), hardware test passed on 2026-12-28; stage 2 is a draft; discussion: [issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
+Status: stage 1 **implemented** (`internal/rem/manager.go`, `internal/p2p`), hardware test passed on 2026-12-28; stage 2 **implemented** (`internal/rem/yield.go`), hardware test pending; discussion: [issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
 
 A node aborts foreign tasks as soon as it needs its models itself (`resources.prioritize_own_use`). That only covers requests that go through the node itself. A task from the operator's own laptop comes from another node, so the resource manager treats it like one from a stranger ([networks](../docs/networks.md#own-devices-count-as-foreign)). If a stranger's task holds the only slot (`hardware.max_parallel_jobs`, default 1), the laptop is refused with `keine freien slots` ("no free slots") and has to wait on its own computer.
 
@@ -69,16 +69,31 @@ Default `true`: with only own devices in the network nothing changes, because th
 
 ## 7. Several instances on one computer
 
-Private, group and open network run as separate instances, each with a resource manager of its own. An instance does not see that another one is computing. The displacement of § 2 therefore only works if the laptop reaches the **instance of the open network**, as a peer in its `trusted_peers`. A task through the private network does not displace a stranger in the open one.
+Private, group and open network run as separate instances, each with a resource manager of its own. Without further settings, an instance does not see that another one is computing, and a task through the private network does not displace a stranger in the open one. The instances of one operator can therefore name a common file:
 
-**Proposal for stage 2:** instances of the same operator name a common lock file (`resources.yield_lock`). An instance holds a shared lock on it while it runs a task of level 1 or 2; an instance with `yield: true` tests it once per second and treats a held lock like own use. The operating system releases the lock if a process crashes. The file contains nothing, neither peer ID nor network, so nothing links the identities outside the computer.
+```yaml
+# instance of the private network          # instance of the open network
+resources:                                 # resources:
+  yield_lock: ~/.swarmainet/priority.lock  #   yield_lock: ~/.swarmainet/priority.lock
+                                           #   yield: true
+```
+
+1. **Priority:** an instance without `yield` holds a shared lock of the operating system on `yield_lock` while it runs own use (with `prioritize_own_use`) or a task from an own device (with `prioritize_own_devices`).
+2. **Yielding:** an instance with `yield: true` tests this lock four times per second. While another one holds it, it aborts its tasks of level 3 and accepts no new ones, both as in § 3. It stays that way for another 5 s after the lock was last seen: between the steps of a task the lock is free for a moment, and otherwise a stranger's task would start there each time, only to be aborted.
+3. Tasks from own devices at the yielding instance keep running, because own devices do not displace each other (§ 2, rule 3).
+4. **The other direction:** while a yielding instance runs tasks of level 3, it holds a lock on a second file, `yield_lock` with the suffix `.foreign`. The instance with priority leaves out samples taken during that time when it averages the GPU utilisation for own devices (§ 2). Otherwise it would see a busy GPU without knowing why, refuse the own device and so never lock the first file.
+5. A yielding instance never locks the first file itself; its own use therefore has no priority in the others. If there is no order between two instances, both can yield to a third.
+6. If a process crashes, the operating system releases its locks. If the file cannot be created or locked at the start, the node does not start.
+7. Both files are empty, without peer ID or network. Towards the network the reason of a refusal is the same as for own use, so that nobody learns of the other instance. `GET /api/status` on localhost shows `yielding`.
+
+**Limits:** the file must lie on a local file system that all instances can write to (containers need a common volume), and the instances must run on the same computer; the lock says nothing about a model server elsewhere. Strangers may notice that two peer IDs become busy at the same time; whoever wants to rule that out leaves `yield_lock` unset. The baseline for `vram_budget_gib` and `extra_power_max_w` of the instance with priority still includes what the other instance uses.
 
 ## 8. Implementation in stages
 
 | Stage | Contents |
 |---|---|
 | 1 | levels, displacement, GPU utilisation, retry at the coordinator, `slots_now`, configuration, display |
-| 2 | common lock file for several instances (§ 7) |
+| 2 | common lock files for several instances (§ 7) |
 
 **Acceptance criteria, stage 1**
 
@@ -86,7 +101,13 @@ Private, group and open network run as separate instances, each with a resource 
 - Network tests (`internal/node`): the aborted coordinator moves to a second provider; with only one provider it gets its answer after the own device has finished, provided that is within 2 minutes and the deadline; `max_subtasks` is not charged; members abort nothing; `slots_now` differs between own device and stranger.
 - Hardware: a provider in the open network with one slot, a stranger with a long answer, a laptop in `trusted_peers`. The laptop gets its first token at most 2 s later than from the idle provider with the model loaded.
 
-**Hardware test (2026-12-28):** provider with Qwen3.8 Flash in vLLM on a GPU server, one slot, separate test network without a start node; stranger and own device (in `trusted_peers`) as two nodes without models on another computer in the LAN. The stranger asked for a very long answer, the own device for a short one.
+**Acceptance criteria, stage 2**
+
+- Unit tests (`internal/rem/yield_test.go`): an own device or own use at the instance with priority aborts strangers and members at the yielding one, own devices there keep running; new ones are refused until 5 s after the end; a member or stranger at the instance with priority locks nothing; foreign load at the yielding instance does not lock out an own device; several testing instances do not take each other for a lock; after a crash the lock is gone.
+- Network test (`internal/node`): laptop at the private instance, stranger at the open one; the stranger is aborted and gets its answer afterwards.
+- Hardware: as in stage 1, but with two instances on the provider's computer; at most 2 s more to the first token.
+
+**Hardware test of stage 1 (2026-12-28):** provider with Qwen3.8 Flash in vLLM on a GPU server, one slot, separate test network without a start node; stranger and own device (in `trusted_peers`) as two nodes without models on another computer in the LAN. The stranger asked for a very long answer, the own device for a short one.
 
 | Case | Time to the first token of the own device |
 |---|---|
@@ -99,6 +120,6 @@ The criterion (at most 2 s more) is met. The displaced stranger, with this provi
 
 ## 9. Decisions and open questions
 
-1. **Stage 2 now or later?** Decided: stage 1 first. Stage 2 decides how useful the priority is for operators with separate instances.
+1. **Stage 2 now or later?** Decided: stage 1 first. Stage 2 followed.
 2. **Almost finished tasks:** should a stranger's task be allowed to finish if it only needs a few more seconds? Implemented: no. The provider does not know how long an answer will be, and the own device would wait on a guess.
 3. **Direct use of the model server:** requests sent straight to Ollama stay invisible to the node, apart from the GPU utilisation. Proposal: a separate issue.

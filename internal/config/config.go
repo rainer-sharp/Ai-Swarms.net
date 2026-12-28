@@ -491,11 +491,16 @@ type Resources struct {
 	PrioritizeOwnUse bool `yaml:"prioritize_own_use"`
 	// PrioritizeOwnDevices: Aufträge eigener Geräte verdrängen Aufträge
 	// anderer (spec/own-devices.md).
-	PrioritizeOwnDevices bool     `yaml:"prioritize_own_devices"`
-	AcceptPublicTasks    bool     `yaml:"accept_public_tasks"`
-	Hardware             Hardware `yaml:"hardware"`
-	Schedule             Schedule `yaml:"schedule"`
-	Energy               Energy   `yaml:"energy"`
+	PrioritizeOwnDevices bool `yaml:"prioritize_own_devices"`
+	// YieldLock: gemeinsame Datei der Instanzen auf diesem Rechner, über die
+	// eigene Nutzung und Aufträge eigener Geräte auch bei den anderen Vorrang
+	// haben; Yield: diese Instanz weicht (spec/own-devices.md § 7).
+	YieldLock         string   `yaml:"yield_lock"`
+	Yield             bool     `yaml:"yield"`
+	AcceptPublicTasks bool     `yaml:"accept_public_tasks"`
+	Hardware          Hardware `yaml:"hardware"`
+	Schedule          Schedule `yaml:"schedule"`
+	Energy            Energy   `yaml:"energy"`
 }
 
 type Hardware struct {
@@ -664,6 +669,7 @@ func Load(path string) (Config, error) {
 	}
 	c.Node.DataDir = expandHome(c.Node.DataDir)
 	c.Node.NetworkKeyFile = expandHome(c.Node.NetworkKeyFile)
+	c.Resources.YieldLock = expandHome(c.Resources.YieldLock)
 	c.Remote.TLSCert, c.Remote.TLSKey = expandHome(c.Remote.TLSCert), expandHome(c.Remote.TLSKey)
 	if c.Feedback.OpenWebUI != nil {
 		c.Feedback.OpenWebUI.APIKeyFile = expandHome(c.Feedback.OpenWebUI.APIKeyFile)
@@ -758,6 +764,9 @@ func (c Config) Validate() error {
 	}
 	if c.Tasks.DeadlineS < 0 || c.Tasks.DecomposeDeadlineS < 0 || c.Tasks.JobDeadlineS < 0 || c.Tasks.FirstTokenTimeoutS < 0 {
 		return fmt.Errorf("tasks: fristen (deadline_s, decompose_deadline_s, job_deadline_s, first_token_timeout_s) dürfen nicht negativ sein")
+	}
+	if c.Resources.Yield && c.Resources.YieldLock == "" {
+		return errors.New("resources.yield braucht resources.yield_lock")
 	}
 	if c.Resources.Hardware.MaxParallelJobs < 0 {
 		return fmt.Errorf("max_parallel_jobs < 0")

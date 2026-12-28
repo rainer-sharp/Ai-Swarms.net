@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -177,5 +178,58 @@ func TestMemberIsNoOwnDevice(t *testing.T) {
 	waitFor(t, func() bool { return a.P2P.Trusted(idB.ID) })
 	if a.P2P.OwnDevice(idB.ID) {
 		t.Fatal("mitglied gilt als eigenes gerät")
+	}
+}
+
+// TestYieldAcrossInstances: Zwei Instanzen auf einem Rechner teilen sich
+// yield_lock. Ein Auftrag des Notebooks über die private verdrängt den
+// Fremden in der offenen; der bekommt seine Antwort danach.
+func TestYieldAcrossInstances(t *testing.T) {
+	ctx := t.Context()
+	idP, _ := identity.New()
+	idO, _ := identity.New()
+	idD, _ := identity.New()
+	idS, _ := identity.New()
+	lock := filepath.Join(t.TempDir(), "vorrang.lock")
+	var stuck atomic.Int32
+	be := stuckOnce(t, "gross", &stuck)
+	rules := func(c *config.Config) {
+		c.Cooperation.Selection = "rules"
+		c.Tasks.FirstTokenTimeoutS = 0
+	}
+	instance := func(yields bool) func(*config.Config) {
+		return func(c *config.Config) {
+			rules(c)
+			c.Resources.AcceptPublicTasks = yields
+			c.Resources.Hardware.MaxParallelJobs = 1
+			c.Resources.YieldLock, c.Resources.Yield = lock, yields
+			c.Backends[0].URL = be.URL + "/v1"
+		}
+	}
+	private := newTestNodeWith(t, ctx, idP, "gross", "qwen", []string{"general"}, 32000, true, instance(false), idD)
+	open := newTestNodeWith(t, ctx, idO, "gross", "qwen", []string{"general"}, 32000, true, instance(true))
+	d := newTestNodeWith(t, ctx, idD, "klein", "mistral", []string{"general"}, 32000, false, rules, idP)
+	s := newTestNodeWith(t, ctx, idS, "winzig", "mistral", []string{"general"}, 32000, false, rules)
+	if err := d.P2P.Connect(ctx, private.P2P.Addrs()[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.P2P.Connect(ctx, open.P2P.Addrs()[0]); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, func() bool { return slotsSeen(d, "fake/gross") == 1 && slotsSeen(s, "fake/gross") == 1 })
+
+	foreign := askSingle(ctx, s, "LANG", protocol.PrivacyPublic, "fake/gross")
+	waitFor(t, func() bool { return stuck.Load() == 1 })
+	// Der Auftrag des Notebooks dauert länger als ein Prüfabstand der Sperre.
+	own := <-askSingle(ctx, d, "kurz", protocol.PrivacyTrusted, "fake/gross")
+	if own.err != nil || own.ans.Content != "ok von gross" {
+		t.Fatalf("eigenes gerät: %+v %v", own.ans, own.err)
+	}
+	if !open.Status().REM.Yielding {
+		t.Fatal("offene instanz weicht nicht")
+	}
+	got := <-foreign
+	if got.err != nil || got.ans.Content != "ok von gross" || len(got.ans.Steps) != 2 {
+		t.Fatalf("fremder: %+v %v", got.ans, got.err)
 	}
 }

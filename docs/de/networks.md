@@ -58,7 +58,19 @@ Für den Ressourcenmanager ist jeder Auftrag, der von einem anderen Knoten kommt
 2. **Slots** (`hardware.max_parallel_jobs`, Standard **1**): höchstens so viele fremde Teilaufträge gleichzeitig. Alles darüber wird mit „keine freien slots“ abgelehnt; der anfragende Knoten schickt es kurz darauf erneut, es klappt also, aber langsamer.
 3. **Zeitfenster, GPU-Minuten, GPU-Auslastung, Temperatur, RAM-Reserve** (`schedule.windows`, `schedule.gpu_minutes_per_day`, `hardware.gpu_util_mean_max` …): In der Standardkonfiguration nimmt ein Knoten fremde Aufträge nur werktags von 22 bis 7 Uhr und am Wochenende an.
 
-**Vorrang vor Fremden** (`prioritize_own_devices`, Standard `true`): Findet ein Auftrag eines eigenen Geräts keinen freien Slot, weil ein Fremder oder ein Gruppenmitglied ihn belegt, bricht der Knoten dessen Auftrag ab und nimmt den des eigenen Geräts an. Eigene Geräte sind alle Knoten eines privaten Netzes und im offenen Netz die Peers in `trusted_peers`. Die übrigen Grenzen gelten weiter, und lehnt eine davon ab, wird niemand abgebrochen. Das wirkt innerhalb eines Knotens: Bei getrennten Instanzen für privates und offenes Netz verdrängt ein Auftrag über das private keinen Fremden im offenen ([Spezifikation](../../spec/de/own-devices.md)).
+**Vorrang vor Fremden** (`prioritize_own_devices`, Standard `true`): Findet ein Auftrag eines eigenen Geräts keinen freien Slot, weil ein Fremder oder ein Gruppenmitglied ihn belegt, bricht der Knoten dessen Auftrag ab und nimmt den des eigenen Geräts an. Eigene Geräte sind alle Knoten eines privaten Netzes und im offenen Netz die Peers in `trusted_peers`. Die übrigen Grenzen gelten weiter, und lehnt eine davon ab, wird niemand abgebrochen.
+
+Laufen privates und offenes Netz als getrennte Instanzen auf demselben Rechner, bekommen beide dasselbe `yield_lock` und die offene zusätzlich `yield: true`. Dann verdrängen Aufträge der eigenen Geräte und eigene Nutzung in der privaten Instanz auch Fremde in der offenen ([Spezifikation](../../spec/de/own-devices.md) § 7):
+
+```yaml
+# config.yaml der privaten Instanz
+resources:
+  yield_lock: ~/.swarmainet/priority.lock
+# config.yaml der offenen Instanz
+resources:
+  yield_lock: ~/.swarmainet/priority.lock
+  yield: true
+```
 
 Die Standardwerte schützen einen Rechner, der auch Fremde bedient. Ein Knoten, der nur die eigenen Geräte bedient, verträgt meist mehr: Server wie vLLM bearbeiten viele Anfragen gleichzeitig, und Ollama oder llama-swap reihen weitere selbst ein. Vorlesen Satz für Satz, OCR mit mehreren Seiten oder mehrere Geräte gleichzeitig warten dann nicht mehr auf den einen Slot. Für den Knoten des privaten Netzes auf einem solchen Server etwa:
 

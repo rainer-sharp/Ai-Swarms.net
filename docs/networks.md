@@ -58,7 +58,19 @@ For the resource manager, every task that comes from another node is a foreign t
 2. **Slots** (`hardware.max_parallel_jobs`, default **1**): at most this many foreign subtasks at a time. Everything beyond is refused with "keine freien slots" (no free slots); the requesting node sends it again a little later, so it works, but slower.
 3. **Time windows, GPU minutes, GPU utilisation, temperature, RAM reserve** (`schedule.windows`, `schedule.gpu_minutes_per_day`, `hardware.gpu_util_mean_max` …): in the default configuration, foreign tasks are only accepted on weekdays from 22:00 to 07:00 and at weekends.
 
-**Priority over strangers** (`prioritize_own_devices`, default `true`): if a task from an own device finds no free slot because a stranger or a group member holds it, the node aborts that task and takes the one from the own device. Own devices are all nodes of a private network and, in the open network, the peers in `trusted_peers`. The other limits still apply, and nobody is aborted if one of them refuses. This works within one node: with separate instances for the private and the open network, a task through the private one does not displace a stranger in the open one ([specification](../spec/own-devices.md)).
+**Priority over strangers** (`prioritize_own_devices`, default `true`): if a task from an own device finds no free slot because a stranger or a group member holds it, the node aborts that task and takes the one from the own device. Own devices are all nodes of a private network and, in the open network, the peers in `trusted_peers`. The other limits still apply, and nobody is aborted if one of them refuses.
+
+If the private and the open network run as separate instances on the same computer, give both the same `yield_lock` and set `yield: true` in the open one. Then tasks from own devices and own use in the private instance also displace strangers in the open one ([specification](../spec/own-devices.md) § 7):
+
+```yaml
+# config.yaml of the private instance
+resources:
+  yield_lock: ~/.swarmainet/priority.lock
+# config.yaml of the open instance
+resources:
+  yield_lock: ~/.swarmainet/priority.lock
+  yield: true
+```
 
 The defaults protect a computer that also serves strangers. A node that only serves your own devices can usually take more: servers such as vLLM process many requests at the same time, and Ollama or llama-swap queue additional ones themselves. Reading an answer aloud sentence by sentence, OCR with several pages or several devices at once then no longer wait for the one slot. For the node of the private network on such a server, for example:
 

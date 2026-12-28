@@ -34,7 +34,10 @@ type Manager struct {
 	nextID   int
 	foreign  map[int]*Slot
 	lastDeny string
-	extra    extraState // Zusatzlast durch Fremdaufträge (extra.go)
+	lock     *yieldLock // Vorrang über Instanzen hinweg (yield.go); nil: aus
+	// yieldUntil: bis dahin hat eine andere Instanz Vorrang (nur mit yield).
+	yieldUntil time.Time
+	extra      extraState // Zusatzlast durch Fremdaufträge (extra.go)
 }
 
 type Slot struct {
@@ -46,6 +49,7 @@ type Slot struct {
 	ctx     context.Context
 	cancel  context.CancelCauseFunc
 	once    sync.Once
+	unhold  func() // löst die Sperre für andere Instanzen (yield.go)
 }
 
 // Context endet, wenn der REM den Job abbricht (Eigenbedarf, Temperatur, Sofort-Stopp).
@@ -54,6 +58,7 @@ func (s *Slot) Context() context.Context { return s.ctx }
 func (s *Slot) Release() {
 	s.once.Do(func() {
 		s.cancel(nil)
+		s.unhold()
 		m := s.m
 		m.mu.Lock()
 		delete(m.foreign, s.id) // fehlt schon, wenn der Job verdrängt wurde
@@ -76,10 +81,14 @@ func New(cfg config.Resources, hw HWSensor, energy EnergySource, usage *UsageCou
 	if span <= 0 {
 		span = 120 * time.Second
 	}
+	lock, err := openYieldLock(cfg.YieldLock, cfg.Yield)
+	if err != nil {
+		return nil, err
+	}
 	return &Manager{
 		cfg: cfg, hw: hw, energy: energy, usage: usage, now: time.Now,
 		pv: NewPVController(cfg.Energy), hwWin: &window{span: span},
-		foreign: make(map[int]*Slot), extra: newExtraState(),
+		foreign: make(map[int]*Slot), extra: newExtraState(), lock: lock,
 	}, nil
 }
 
@@ -89,6 +98,9 @@ func (m *Manager) Run(ctx context.Context) {
 	enT := time.NewTicker(15 * time.Second)
 	defer hwT.Stop()
 	defer enT.Stop()
+	if m.cfg.Yield {
+		go m.watchYield(ctx)
+	}
 	m.pollHW(ctx)
 	m.pollEnergy(ctx)
 	for {
@@ -107,7 +119,11 @@ func (m *Manager) pollHW(ctx context.Context) {
 	if m.hw == nil {
 		return
 	}
-	m.ObserveHW(m.hw.Sample(ctx))
+	s := m.hw.Sample(ctx)
+	// Die Gegenseite sagt, ob eine Instanz, die weicht, gerade Aufträge
+	// anderer ausführt.
+	s.ForeignElsewhere = !m.cfg.Yield && m.lock.peerHolds()
+	m.ObserveHW(s)
 }
 
 // ObserveHW verarbeitet einen Hardware-Messwert; bei Übertemperatur werden
@@ -146,6 +162,10 @@ func (m *Manager) ObserveEnergy(s EnergySample) {
 // BeginOwnUse markiert eigene Nutzung. Mit vorrang_eigene_nutzung werden
 // laufende Fremdjobs abgebrochen und neue abgelehnt, bis done aufgerufen wird.
 func (m *Manager) BeginOwnUse() (done func()) {
+	unhold := func() {}
+	if m.cfg.PrioritizeOwnUse && !m.cfg.Yield {
+		unhold = m.lock.hold()
+	}
 	m.mu.Lock()
 	m.ownUse++
 	if m.cfg.PrioritizeOwnUse {
@@ -158,6 +178,7 @@ func (m *Manager) BeginOwnUse() (done func()) {
 			m.mu.Lock()
 			m.ownUse--
 			m.mu.Unlock()
+			unhold()
 		})
 	}
 }
@@ -246,6 +267,19 @@ func (m *Manager) displaceLocked(req AdmitRequest) {
 // Aufrufer Slot.Release aufrufen. Verdrängt wird erst, wenn keine Grenze
 // mehr ablehnt (spec/own-devices.md § 2).
 func (m *Manager) Admit(req AdmitRequest) (*Slot, error) {
+	s, err := m.admit(req)
+	if err != nil {
+		return nil, err
+	}
+	// Andere Instanzen erfahren, dass hier ein eigenes Gerät rechnet oder,
+	// mit yield, ein anderer.
+	if m.displacesLocked(req) != m.cfg.Yield {
+		s.unhold = m.lock.hold()
+	}
+	return s, nil
+}
+
+func (m *Manager) admit(req AdmitRequest) (*Slot, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if reason := m.denyLocked(req); reason != "" {
@@ -257,7 +291,7 @@ func (m *Manager) Admit(req AdmitRequest) (*Slot, error) {
 	}
 	ctx, cancel := context.WithCancelCause(context.Background())
 	m.nextID++
-	s := &Slot{m: m, id: m.nextID, started: m.now(), level: req.level(), peer: req.Peer, ctx: ctx, cancel: cancel}
+	s := &Slot{m: m, id: m.nextID, started: m.now(), level: req.level(), peer: req.Peer, ctx: ctx, cancel: cancel, unhold: func() {}}
 	m.foreign[s.id] = s
 	return s, nil
 }
@@ -272,7 +306,8 @@ func (m *Manager) denyLocked(req AdmitRequest) string {
 		return "manuell pausiert"
 	case req.Public && !c.AcceptPublicTasks:
 		return "fremde aufträge nicht freigegeben (accept_public_tasks)"
-	case c.PrioritizeOwnUse && m.ownUse > 0:
+	case c.PrioritizeOwnUse && m.ownUse > 0, m.yieldsLocked(req.level()) && now.Before(m.yieldUntil):
+		// derselbe Grund, damit niemand im Netz von der anderen Instanz erfährt
 		return "eigene nutzung hat vorrang"
 	case m.slotsLocked(req) <= 0:
 		return "keine freien slots"
@@ -378,11 +413,13 @@ func (m *Manager) levelsLocked() (l ForeignLevels) {
 }
 
 type Status struct {
-	Paused         bool       `json:"paused"`
-	Stopped        bool       `json:"stopped"`
-	Since          *time.Time `json:"since,omitempty"` // seit wann pausiert oder gestoppt
-	OwnUse         bool       `json:"own_use"`
-	ForeignRunning int        `json:"foreign_running"`
+	Paused  bool       `json:"paused"`
+	Stopped bool       `json:"stopped"`
+	Since   *time.Time `json:"since,omitempty"` // seit wann pausiert oder gestoppt
+	OwnUse  bool       `json:"own_use"`
+	// Yielding: Eine andere Instanz auf diesem Rechner hat Vorrang (yield).
+	Yielding       bool `json:"yielding,omitempty"`
+	ForeignRunning int  `json:"foreign_running"`
 	// ForeignLevels: ForeignRunning, aufgeteilt nach eigenen Geräten,
 	// Mitgliedern und Fremden.
 	ForeignLevels  ForeignLevels `json:"foreign_levels"`
@@ -405,6 +442,10 @@ func (m *Manager) Status() Status {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	reason := m.denyLocked(AdmitRequest{})
+	yielding := m.now().Before(m.yieldUntil)
+	if yielding && !m.paused && !m.stopped {
+		reason = "eine andere instanz auf diesem rechner hat vorrang"
+	}
 	slots := 0
 	if reason == "" {
 		slots = m.cfg.Hardware.MaxParallelJobs - len(m.foreign)
@@ -423,7 +464,7 @@ func (m *Manager) Status() Status {
 	}
 	return Status{
 		ExtraPowerW: extraPower, ExtraVRAMGiB: extraVRAM, Unmeasurable: m.unmeasurableLocked(),
-		Paused: m.paused, Stopped: m.stopped, Since: since, OwnUse: m.ownUse > 0,
+		Paused: m.paused, Stopped: m.stopped, Since: since, OwnUse: m.ownUse > 0, Yielding: yielding,
 		ForeignRunning: len(m.foreign), ForeignLevels: m.levelsLocked(), SlotsNow: slots,
 		GPUMinutesUsed: m.usage.Used(m.now()).Minutes(),
 		GPUUtilMean:    m.hwWin.meanGPUUtil(),

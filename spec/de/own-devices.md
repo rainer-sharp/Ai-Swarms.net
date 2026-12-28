@@ -2,7 +2,7 @@
 
 [English](../own-devices.md) · **Deutsch**
 
-Stand: Ausbaustufe 1 **umgesetzt** (`internal/rem/manager.go`, `internal/p2p`), Hardwaretest am 28.12.2026 bestanden; Ausbaustufe 2 ist ein Entwurf; Diskussion: [Issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
+Stand: Ausbaustufe 1 **umgesetzt** (`internal/rem/manager.go`, `internal/p2p`), Hardwaretest am 28.12.2026 bestanden; Ausbaustufe 2 **umgesetzt** (`internal/rem/yield.go`), Hardwaretest steht aus; Diskussion: [Issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
 
 Ein Knoten bricht Fremdaufträge ab, sobald er seine Modelle selbst braucht (`resources.prioritize_own_use`). Das gilt nur für Anfragen, die über den Knoten selbst laufen. Ein Auftrag vom eigenen Notebook kommt von einem anderen Knoten, der Ressourcenmanager behandelt ihn deshalb wie den eines Fremden ([Netze](../../docs/de/networks.md#eigene-geräte-zählen-als-fremd)). Belegt der Auftrag eines Fremden den einzigen Slot (`hardware.max_parallel_jobs`, Standard 1), wird das Notebook mit `keine freien slots` abgelehnt und muss am eigenen Rechner warten.
 
@@ -69,16 +69,31 @@ Standard `true`: Sind nur eigene Geräte im Netz, ändert sich nichts, weil es n
 
 ## 7. Mehrere Instanzen auf einem Rechner
 
-Privates Netz, Gruppennetz und offenes Netz laufen als getrennte Instanzen, jede mit eigenem Ressourcenmanager. Eine Instanz sieht nicht, dass eine andere rechnet. Die Verdrängung aus § 2 wirkt deshalb nur, wenn das Notebook die **Instanz des offenen Netzes** erreicht, als Peer in deren `trusted_peers`. Ein Auftrag über das private Netz verdrängt keinen Fremden im offenen.
+Privates Netz, Gruppennetz und offenes Netz laufen als getrennte Instanzen, jede mit eigenem Ressourcenmanager. Ohne weitere Einstellung sieht eine Instanz nicht, dass eine andere rechnet, und ein Auftrag über das private Netz verdrängt keinen Fremden im offenen. Die Instanzen eines Betreibers können deshalb eine gemeinsame Datei nennen:
 
-**Vorschlag für Ausbaustufe 2:** Instanzen desselben Betreibers nennen eine gemeinsame Sperrdatei (`resources.yield_lock`). Eine Instanz hält darauf eine geteilte Sperre, solange sie einen Auftrag der Stufe 1 oder 2 ausführt; eine Instanz mit `yield: true` prüft sie einmal je Sekunde und behandelt eine gehaltene Sperre wie eigene Nutzung. Stürzt ein Prozess ab, gibt das Betriebssystem die Sperre frei. Die Datei enthält nichts, weder Peer-ID noch Netz; außerhalb des Rechners verknüpft also nichts die Identitäten.
+```yaml
+# Instanz des privaten Netzes              # Instanz des offenen Netzes
+resources:                                 # resources:
+  yield_lock: ~/.swarmainet/priority.lock  #   yield_lock: ~/.swarmainet/priority.lock
+                                           #   yield: true
+```
+
+1. **Vorrang:** Eine Instanz ohne `yield` hält eine geteilte Sperre des Betriebssystems auf `yield_lock`, solange sie eigene Nutzung (mit `prioritize_own_use`) oder einen Auftrag eines eigenen Geräts (mit `prioritize_own_devices`) ausführt.
+2. **Weichen:** Eine Instanz mit `yield: true` prüft diese Sperre viermal je Sekunde. Solange eine andere sie hält, bricht sie ihre Aufträge der Stufe 3 ab und nimmt keine neuen an, beides wie in § 3. Das gilt noch 5 s, nachdem sie die Sperre zuletzt gesehen hat: Zwischen den Schritten eines Auftrags ist die Sperre kurz frei, und sonst begänne dort jedes Mal der Auftrag eines Fremden, der gleich wieder abgebrochen würde.
+3. Aufträge eigener Geräte bei der Instanz, die weicht, laufen weiter, denn eigene Geräte verdrängen sich nicht gegenseitig (§ 2, Regel 3).
+4. **Gegenrichtung:** Solange eine Instanz, die weicht, Aufträge der Stufe 3 ausführt, hält sie eine Sperre auf einer zweiten Datei, `yield_lock` mit der Endung `.foreign`. Die Instanz mit Vorrang lässt Messungen aus dieser Zeit weg, wenn sie die GPU-Auslastung für eigene Geräte mittelt (§ 2). Sonst sähe sie eine ausgelastete GPU, ohne den Grund zu kennen, lehnte das eigene Gerät ab und sperrte so die erste Datei nie.
+5. Eine Instanz, die weicht, sperrt die erste Datei nie selbst; ihre eigene Nutzung hat bei den anderen also keinen Vorrang. Gibt es zwischen zwei Instanzen keine Rangfolge, können beide einer dritten weichen.
+6. Stürzt ein Prozess ab, löst das Betriebssystem seine Sperren. Lässt sich die Datei beim Start nicht anlegen oder sperren, startet der Knoten nicht.
+7. Beide Dateien sind leer, ohne Peer-ID oder Netz. Gegenüber dem Netz ist der Grund einer Absage derselbe wie bei eigener Nutzung, damit niemand von der anderen Instanz erfährt. `GET /api/status` auf localhost zeigt `yielding`.
+
+**Grenzen:** Die Datei muss auf einem lokalen Dateisystem liegen, das alle Instanzen beschreiben können (Container brauchen ein gemeinsames Volume), und die Instanzen müssen auf demselben Rechner laufen; über einen Modellserver anderswo sagt die Sperre nichts. Fremden kann auffallen, dass zwei Peer-IDs gleichzeitig ausgelastet sind; wer das ausschließen will, lässt `yield_lock` weg. Der Grundwert für `vram_budget_gib` und `extra_power_max_w` der Instanz mit Vorrang enthält weiterhin, was die andere Instanz belegt.
 
 ## 8. Umsetzung in Ausbaustufen
 
 | Ausbaustufe | Inhalt |
 |---|---|
 | 1 | Stufen, Verdrängung, GPU-Auslastung, neuer Versuch beim Koordinator, `slots_now`, Konfiguration, Anzeige |
-| 2 | gemeinsame Sperrdatei für mehrere Instanzen (§ 7) |
+| 2 | gemeinsame Sperrdateien für mehrere Instanzen (§ 7) |
 
 **Abnahmekriterien, Ausbaustufe 1**
 
@@ -86,7 +101,13 @@ Privates Netz, Gruppennetz und offenes Netz laufen als getrennte Instanzen, jede
 - Netztests (`internal/node`): Der abgebrochene Koordinator weicht auf einen zweiten Anbieter aus; mit nur einem Anbieter bekommt er seine Antwort, nachdem das eigene Gerät fertig ist, sofern das innerhalb von 2 Minuten und der Frist geschieht; `max_subtasks` wird nicht belastet; Mitglieder brechen nichts ab; `slots_now` unterscheidet sich zwischen eigenem Gerät und Fremdem.
 - Hardware: ein Anbieter im offenen Netz mit einem Slot, ein Fremder mit einer langen Antwort, ein Notebook in `trusted_peers`. Das Notebook bekommt sein erstes Token höchstens 2 s später als vom unbelegten Anbieter mit geladenem Modell.
 
-**Hardwaretest (28.12.2026):** Anbieter mit Qwen3.8 Flash in vLLM auf einem GPU-Server, ein Slot, eigenes Testnetz ohne Startknoten; Fremder und eigenes Gerät (in `trusted_peers`) als zwei Knoten ohne Modelle auf einem anderen Rechner im LAN. Der Fremde verlangte eine sehr lange Antwort, das eigene Gerät eine kurze.
+**Abnahmekriterien, Ausbaustufe 2**
+
+- Unit-Tests (`internal/rem/yield_test.go`): Ein eigenes Gerät oder eigene Nutzung bei der Instanz mit Vorrang bricht Fremde und Mitglieder bei der anderen ab, eigene Geräte laufen dort weiter; neue werden bis 5 s nach dem Ende abgelehnt; ein Mitglied oder Fremder bei der Instanz mit Vorrang sperrt nichts; fremde Last bei der Instanz, die weicht, sperrt ein eigenes Gerät nicht aus; mehrere prüfende Instanzen halten sich nicht gegenseitig für eine Sperre; nach einem Absturz ist die Sperre weg.
+- Netztest (`internal/node`): Notebook an der privaten Instanz, Fremder an der offenen; der Fremde wird abgebrochen und bekommt seine Antwort danach.
+- Hardware: wie Ausbaustufe 1, aber mit zwei Instanzen auf dem Rechner des Anbieters; höchstens 2 s mehr bis zum ersten Token.
+
+**Hardwaretest der Ausbaustufe 1 (28.12.2026):** Anbieter mit Qwen3.8 Flash in vLLM auf einem GPU-Server, ein Slot, eigenes Testnetz ohne Startknoten; Fremder und eigenes Gerät (in `trusted_peers`) als zwei Knoten ohne Modelle auf einem anderen Rechner im LAN. Der Fremde verlangte eine sehr lange Antwort, das eigene Gerät eine kurze.
 
 | Fall | Zeit bis zum ersten Token des eigenen Geräts |
 |---|---|
@@ -99,6 +120,6 @@ Das Kriterium (höchstens 2 s mehr) ist erfüllt. Der verdrängte Fremde, für d
 
 ## 9. Entscheidungen und offene Fragen
 
-1. **Ausbaustufe 2 gleich oder später?** Entschieden: zuerst Ausbaustufe 1. Von Ausbaustufe 2 hängt ab, wie viel der Vorrang Betreibern mit getrennten Instanzen nützt.
+1. **Ausbaustufe 2 gleich oder später?** Entschieden: zuerst Ausbaustufe 1. Ausbaustufe 2 folgte danach.
 2. **Fast fertige Aufträge:** Soll der Auftrag eines Fremden zu Ende laufen dürfen, wenn er nur noch wenige Sekunden braucht? Umgesetzt: nein. Der Anbieter weiß nicht, wie lang eine Antwort wird, und das eigene Gerät würde auf eine Schätzung warten.
 3. **Direkte Nutzung des Modellservers:** Anfragen direkt an Ollama bleiben für den Knoten unsichtbar, abgesehen von der GPU-Auslastung. Vorschlag: ein eigenes Issue.

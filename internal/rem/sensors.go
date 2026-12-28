@@ -24,6 +24,9 @@ type HWSample struct {
 	// Foreign: Zahl der laufenden Fremdaufträge beim Messen; setzt der
 	// Manager (ObserveHW), nicht der Sensor.
 	Foreign int
+	// ForeignElsewhere: Eine andere Instanz auf diesem Rechner, die weicht
+	// (yield), führte beim Messen Aufträge anderer aus; setzt der Manager.
+	ForeignElsewhere bool
 }
 
 type HWSensor interface {
@@ -150,7 +153,7 @@ const minIdleSamples = 3
 func (w *window) meanIdleGPUUtil() float64 {
 	idle := window{}
 	for _, s := range w.samples {
-		if s.Foreign == 0 && s.GPUUtil >= 0 {
+		if s.Foreign == 0 && !s.ForeignElsewhere && s.GPUUtil >= 0 {
 			idle.samples = append(idle.samples, s)
 		}
 	}
