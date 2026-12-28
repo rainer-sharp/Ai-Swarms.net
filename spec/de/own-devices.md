@@ -2,7 +2,7 @@
 
 [English](../own-devices.md) · **Deutsch**
 
-Stand: Ausbaustufe 1 **umgesetzt** (`internal/rem/manager.go`, `internal/p2p`), Hardwaretest steht aus; Ausbaustufe 2 ist ein Entwurf; Diskussion: [Issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
+Stand: Ausbaustufe 1 **umgesetzt** (`internal/rem/manager.go`, `internal/p2p`), Hardwaretest am 28.12.2026 bestanden; Ausbaustufe 2 ist ein Entwurf; Diskussion: [Issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
 
 Ein Knoten bricht Fremdaufträge ab, sobald er seine Modelle selbst braucht (`resources.prioritize_own_use`). Das gilt nur für Anfragen, die über den Knoten selbst laufen. Ein Auftrag vom eigenen Notebook kommt von einem anderen Knoten, der Ressourcenmanager behandelt ihn deshalb wie den eines Fremden ([Netze](../../docs/de/networks.md#eigene-geräte-zählen-als-fremd)). Belegt der Auftrag eines Fremden den einzigen Slot (`hardware.max_parallel_jobs`, Standard 1), wird das Notebook mit `keine freien slots` abgelehnt und muss am eigenen Rechner warten.
 
@@ -85,6 +85,17 @@ Privates Netz, Gruppennetz und offenes Netz laufen als getrennte Instanzen, jede
 - Unit-Tests (`internal/rem`): Ein Slot, belegt von einem Fremden: Ein eigenes Gerät wird angenommen, der Fremde abgebrochen; umgekehrt wird der Fremde abgelehnt; bei freiem Slot wird nichts abgebrochen; bei mehreren Fremden geht der jüngste, ein Mitglied erst nach ihnen; eigene Geräte verdrängen sich nicht; außerhalb der Zeitfenster wird das eigene Gerät abgelehnt, **und der Fremde läuft weiter**; 100 % GPU-Auslastung durch einen Fremdauftrag sperrt ein eigenes Gerät nicht, ohne Fremdauftrag schon.
 - Netztests (`internal/node`): Der abgebrochene Koordinator weicht auf einen zweiten Anbieter aus; mit nur einem Anbieter bekommt er seine Antwort, nachdem das eigene Gerät fertig ist, sofern das innerhalb von 2 Minuten und der Frist geschieht; `max_subtasks` wird nicht belastet; Mitglieder brechen nichts ab; `slots_now` unterscheidet sich zwischen eigenem Gerät und Fremdem.
 - Hardware: ein Anbieter im offenen Netz mit einem Slot, ein Fremder mit einer langen Antwort, ein Notebook in `trusted_peers`. Das Notebook bekommt sein erstes Token höchstens 2 s später als vom unbelegten Anbieter mit geladenem Modell.
+
+**Hardwaretest (28.12.2026):** Anbieter mit Qwen3.8 Flash in vLLM auf einem GPU-Server, ein Slot, eigenes Testnetz ohne Startknoten; Fremder und eigenes Gerät (in `trusted_peers`) als zwei Knoten ohne Modelle auf einem anderen Rechner im LAN. Der Fremde verlangte eine sehr lange Antwort, das eigene Gerät eine kurze.
+
+| Fall | Zeit bis zum ersten Token des eigenen Geräts |
+|---|---|
+| Anbieter unbelegt | 0,052 s (Median aus 6, höchstens 0,057 s) |
+| Slot vom Fremden belegt, verdrängt | 0,145 s (Median aus 5, höchstens 0,162 s) |
+| ebenso nach 42 s Last des Fremden, mittlere GPU-Auslastung 72 % bei einer Grenze von 60 % | 0,158 s |
+| Slot vom Fremden belegt, alle Knoten mit Version 0.25.0 | keines nach 35 s, dann abgebrochen; der Fremde lief noch |
+
+Das Kriterium (höchstens 2 s mehr) ist erfüllt. Der verdrängte Fremde, für den dies der einzige Anbieter war, versuchte es erneut und bekam seine vollständige Antwort nach insgesamt 14,7 s. Für Fremde gilt die Grenze der GPU-Auslastung weiter: Nach längerer Last lehnt der Anbieter sie ab, bis das Mittel gesunken ist, auch einen gerade verdrängten. Der Anbieter war ein vLLM-Server, der mehrere Anfragen zugleich rechnet; bei einem Server, der eine nach der anderen bearbeitet, wartet das eigene Gerät zusätzlich, bis die abgebrochene Anfrage beendet ist. Nicht auf Hardware getestet: Mitglieder eines Mitgliedsnetzes, mehrere Slots und Knoten an verschiedenen Standorten.
 
 ## 9. Entscheidungen und offene Fragen
 

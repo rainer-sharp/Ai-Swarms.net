@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/own-devices.md)
 
-Status: stage 1 **implemented** (`internal/rem/manager.go`, `internal/p2p`), hardware test pending; stage 2 is a draft; discussion: [issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
+Status: stage 1 **implemented** (`internal/rem/manager.go`, `internal/p2p`), hardware test passed on 2026-12-28; stage 2 is a draft; discussion: [issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
 
 A node aborts foreign tasks as soon as it needs its models itself (`resources.prioritize_own_use`). That only covers requests that go through the node itself. A task from the operator's own laptop comes from another node, so the resource manager treats it like one from a stranger ([networks](../docs/networks.md#own-devices-count-as-foreign)). If a stranger's task holds the only slot (`hardware.max_parallel_jobs`, default 1), the laptop is refused with `keine freien slots` ("no free slots") and has to wait on its own computer.
 
@@ -85,6 +85,17 @@ Private, group and open network run as separate instances, each with a resource 
 - Unit tests (`internal/rem`): one slot held by a stranger, an own device is accepted and the stranger aborted; the other way round the stranger is refused; with a free slot nothing is aborted; with several strangers the most recent one goes, a member only after them; own devices do not displace each other; outside the time windows the own device is refused **and the stranger keeps running**; GPU utilisation of 100 % caused by a foreign task does not block an own device, without a foreign task it does.
 - Network tests (`internal/node`): the aborted coordinator moves to a second provider; with only one provider it gets its answer after the own device has finished, provided that is within 2 minutes and the deadline; `max_subtasks` is not charged; members abort nothing; `slots_now` differs between own device and stranger.
 - Hardware: a provider in the open network with one slot, a stranger with a long answer, a laptop in `trusted_peers`. The laptop gets its first token at most 2 s later than from the idle provider with the model loaded.
+
+**Hardware test (2026-12-28):** provider with Qwen3.8 Flash in vLLM on a GPU server, one slot, separate test network without a start node; stranger and own device (in `trusted_peers`) as two nodes without models on another computer in the LAN. The stranger asked for a very long answer, the own device for a short one.
+
+| Case | Time to the first token of the own device |
+|---|---|
+| provider idle | 0.052 s (median of 6, at most 0.057 s) |
+| slot held by the stranger, displaced | 0.145 s (median of 5, at most 0.162 s) |
+| the same after 42 s of the stranger's load, mean GPU utilisation 72 % with a limit of 60 % | 0.158 s |
+| slot held by the stranger, all nodes with version 0.25.0 | none after 35 s, then stopped; the stranger was still running |
+
+The criterion (at most 2 s more) is met. The displaced stranger, with this provider as its only one, tried again and got its complete answer after 14.7 s in total. The GPU utilisation limit still applies to strangers: after a longer load, the provider refuses them until the mean has dropped, also one that was just displaced. The provider was a vLLM server, which computes several requests at once; with a server that works on one request at a time, the own device additionally waits until the aborted request has ended. Not tested on hardware: members of a membership network, several slots, and nodes at different sites.
 
 ## 9. Decisions and open questions
 
