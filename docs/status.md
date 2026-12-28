@@ -32,6 +32,8 @@ AI-Swarms.net is a **prototype under active development**. The network layer is 
 - **Open network across sites:** a VM behind a FritzBox and a notebook on a mobile network found each other solely via the DNS seed and a start node on a VPS, without an invitation. A public task ran, a confidential one stayed on the notebook. Hole punching over IPv6/QUIC succeeded, the connection ran directly. Foreign models only saw the tools allowed with `allowed_tools`. Details: [`spec/p2p-layer.md`](../spec/p2p-layer.md) § 15.
 - **Tools:** Open WebUI with Open Terminal via the swarm, tool calls and streaming.
 - **Open WebUI with all services:** chat, speech input, reading aloud, image generation, OCR and document search from Open WebUI 0.14.0 in Docker through one node with remote access and TLS (18 Dec 2026; [usage](usage.md#open-webui)).
+- **Loaded models preferred:** of two Ollama providers with the same model, one loaded and one not, the loaded one got 20 of 20 requests, first token after 0.05 s in the median; a coordinator with 0.25.0 split them evenly and waited up to 3.4 s (27 Dec 2026; [cooperation](../spec/cooperation.md) § 4.5).
+- **Priority for own devices:** with a stranger's task in the only slot, an own device got its first token after 0.15 s, across two instances on one computer after 0.21 s; with 0.25.0 it still had none after 35 s. The displaced stranger got its answer afterwards (28 Dec 2026, vLLM; [own devices](../spec/own-devices.md) § 8).
 
 ## Benchmark
 
@@ -54,6 +56,7 @@ Hypothesis 2 (team of small specialists), probe run of 29 Nov 2026 ([report](../
 **Resources**
 
 - `vram_budget_gib` and `extra_power_max_w` (off by default) count what foreign tasks use beyond the value without them; they can only be measured via `nvidia-smi` and do not apply without it (also not for VRAM on machines with unified memory). Own use during a foreign task counts too. GPU measurement only via `nvidia-smi` (ROCm and macOS to follow).
+- Priority for own devices: not tested on hardware with a membership network, several slots, containers, or the lock between instances on Windows and macOS. Requests sent straight to the model server (e.g. Ollama) bypass the node and have no priority.
 - Energy source only Home Assistant (REST, read-only); MQTT and Modbus/SunSpec to follow.
 
 **Network**

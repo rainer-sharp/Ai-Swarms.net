@@ -32,6 +32,8 @@ AI-Swarms.net ist ein **Prototyp in aktiver Entwicklung**. Die Netzschicht ist a
 - **Offenes Netz über Standorte:** VM hinter einer FritzBox und Notebook im Mobilfunknetz fanden sich allein über den DNS-Seed und einen Startknoten auf einem VPS, ohne Einladung. Ein öffentlicher Auftrag lief, ein vertraulicher blieb auf dem Notebook. Hole Punching über IPv6/QUIC gelang, die Verbindung lief direkt. Fremde Modelle sahen nur die mit `allowed_tools` freigegebenen Werkzeuge. Einzelheiten: [`spec/de/p2p-layer.md`](../../spec/de/p2p-layer.md) § 15.
 - **Werkzeuge:** Open WebUI mit Open Terminal über den Schwarm, Werkzeug-Aufrufe und Streaming.
 - **Open WebUI mit allen Diensten:** Chat, Spracheingabe, Vorlesen, Bilderzeugung, OCR und Dokumentensuche aus Open WebUI 0.14.0 in Docker über einen Knoten mit Fernzugriff und TLS (18.12.2026; [Nutzung](usage.md#open-webui)).
+- **Geladene Modelle bevorzugt:** Von zwei Ollama-Anbietern mit demselben Modell, einer geladen, einer nicht, bekam der geladene 20 von 20 Anfragen, erstes Token im Median nach 0,05 s; ein Koordinator mit 0.25.0 teilte sie gleichmäßig auf und wartete bis zu 3,4 s (27.12.2026; [Kooperation](../../spec/de/cooperation.md) § 4.5).
+- **Vorrang für eigene Geräte:** Mit dem Auftrag eines Fremden im einzigen Slot bekam ein eigenes Gerät sein erstes Token nach 0,15 s, über zwei Instanzen auf einem Rechner nach 0,21 s; mit 0.25.0 hatte es nach 35 s noch keines. Der verdrängte Fremde bekam seine Antwort danach (28.12.2026, vLLM; [eigene Geräte](../../spec/de/own-devices.md) § 8).
 
 ## Benchmark
 
@@ -54,6 +56,7 @@ Hypothese 2 (Team kleiner Spezialisten), Probelauf vom 29.11.2026 ([Bericht](../
 **Ressourcen**
 
 - `vram_budget_gib` und `extra_power_max_w` (standardmäßig aus) zählen, was Fremdaufträge über den Wert ohne sie hinaus belegen; messbar nur über `nvidia-smi`, ohne greifen sie nicht (auch nicht für den Grafikspeicher bei gemeinsamem Speicher). Eigene Nutzung während eines Fremdauftrags zählt mit. GPU-Messung nur über `nvidia-smi` (ROCm und macOS folgen).
+- Vorrang für eigene Geräte: nicht auf Hardware getestet mit einem Mitgliedsnetz, mehreren Slots, Containern und der Sperre zwischen Instanzen unter Windows und macOS. Anfragen direkt an den Modellserver (etwa Ollama) gehen am Knoten vorbei und haben keinen Vorrang.
 - Energiequelle nur Home Assistant (REST, lesend); MQTT und Modbus/SunSpec folgen.
 
 **Netz**

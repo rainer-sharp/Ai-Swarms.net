@@ -6,19 +6,29 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.26.0] – 2026-12-28
+
+Whoever shares a computer with strangers no longer has to wait on it: tasks from own devices now displace those of others, also across separate instances on the same computer. Among several providers of the same model, the coordinator prefers one that has it loaded already, and what it has learned about response times survives a restart. A task aborted by its provider is tried again instead of failing. The protocol stays at version 0.1; nodes with 0.26.0 and 0.13.x to 0.25.0 work together.
+
+### Upgrade notes
+
+- **`trusted_peers` in the open network now have priority:** tasks from these peers displace those of strangers if no slot is free, also if the entry is a friend's. `resources.prioritize_own_devices: false` restores the previous behaviour. ([networks](docs/networks.md#own-devices-count-as-foreign))
+- **Several instances on one computer** only take each other into account once `resources.yield_lock` is set in both and `resources.yield: true` in the one that gives way; without it, nothing changes.
+- **Going back to an older version:** versions up to 0.25.0 do not know the keys `prioritize_own_devices`, `yield_lock` and `yield` and refuse to start with them; remove them from `config.yaml` first.
+
 ### Added
 
 - **Loaded models preferred:** providers tell trusted peers which of their models are loaded (asked from Ollama, llama.cpp as router and vLLM; `preloaded: true` counts as loaded). Among several providers of the same model, the coordinator asks one that has it loaded, and a hedged request avoids providers that would have to load first. A loaded weaker model never overtakes a better one. Strangers in the open network do not get this information. `GET /api/status` shows it as `loaded` per agent. Works together with older versions, which simply count as unknown. ([cooperation](spec/cooperation.md) § 4.5, [protocol](spec/protocol-v0.1.md) § 4.1)
-
 - **Priority for own devices:** if a task from an own device finds no free slot, the node aborts a task from a stranger or a group member and takes it, strangers first and the most recently started first. Own devices are the nodes of a private network and, in the open network, the peers in `trusted_peers`. All other limits stay in force; only the GPU load of foreign tasks no longer locks own devices out. On by default, off with `resources.prioritize_own_devices: false`. For separate instances on one computer, name the same file under `resources.yield_lock` in both and set `resources.yield: true` in the one that gives way: own use and tasks from own devices in one then also displace strangers in the other. `GET /api/status` shows the running tasks per level under `resources.foreign_levels`. ([own devices](spec/own-devices.md))
-
-### Fixed
-
-- **Abort by the provider is no longer final:** if a provider aborted a subtask because its operator needed the models, the coordinator went to the next candidate, but failed the step if there was none, and the attempt used up a place in `max_subtasks`. It now waits and tries again, as when a backend fails. ([protocol](spec/protocol-v0.1.md) § 7)
+- **Guide for your own DNS seed:** how to run a start node of the open network, with configuration, DNS records and checks. ([networks](docs/networks.md#running-your-own-dns-seed))
 
 ### Changed
 
 - **Hedged requests keep their measurements:** the times to the first token per provider, from which the node derives how long it waits before a hedged request, are now stored in the competence profile (`profile.json`) and survive a restart. Measurements of a provider not seen for 30 days are dropped. `GET /api/profile` shows them under `first_token`. ([cooperation](spec/cooperation.md) § 4.4)
+
+### Fixed
+
+- **Abort by the provider is no longer final:** if a provider aborted a subtask because its operator needed the models, the coordinator went to the next candidate, but failed the step if there was none, and the attempt used up a place in `max_subtasks`. It now waits and tries again, as when a backend fails. ([protocol](spec/protocol-v0.1.md) § 7)
 
 ## [0.25.0] – 2026-12-22
 
@@ -594,6 +604,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.26.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.0...v0.23.1

@@ -6,19 +6,29 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+## [0.26.0] – 2026-12-28
+
+Wer seinen Rechner mit Fremden teilt, muss daran nicht mehr warten: Aufträge eigener Geräte verdrängen jetzt die anderer, auch über getrennte Instanzen auf demselben Rechner hinweg. Unter mehreren Anbietern desselben Modells bevorzugt der Koordinator einen, der es schon geladen hat, und was er über Antwortzeiten gelernt hat, übersteht einen Neustart. Ein vom Anbieter abgebrochener Auftrag wird erneut versucht, statt zu scheitern. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.26.0 und 0.13.x bis 0.25.0 arbeiten zusammen.
+
+### Hinweise zum Umstieg
+
+- **`trusted_peers` im offenen Netz haben jetzt Vorrang:** Aufträge dieser Peers verdrängen die von Fremden, wenn kein Slot frei ist, auch wenn es der Eintrag eines Freundes ist. `resources.prioritize_own_devices: false` stellt das bisherige Verhalten wieder her. ([Netzarten](../docs/de/networks.md#eigene-geräte-zählen-als-fremd))
+- **Mehrere Instanzen auf einem Rechner** nehmen erst Rücksicht aufeinander, wenn `resources.yield_lock` in beiden und `resources.yield: true` in der gesetzt ist, die weicht; ohne das ändert sich nichts.
+- **Zurück zu einer älteren Version:** Versionen bis 0.25.0 kennen die Schlüssel `prioritize_own_devices`, `yield_lock` und `yield` nicht und starten damit nicht; vorher aus `config.yaml` entfernen.
+
 ### Hinzugefügt
 
 - **Geladene Modelle bevorzugt:** Anbieter sagen vertrauten Peers, welche ihrer Modelle geladen sind (abgefragt bei Ollama, llama.cpp als Router und vLLM; `preloaded: true` gilt als geladen). Unter mehreren Anbietern desselben Modells fragt der Koordinator einen, der es geladen hat, und eine Ersatzanfrage meidet Anbieter, die erst laden müssten. Ein geladenes schwächeres Modell überholt nie ein besseres. Fremde im offenen Netz bekommen die Angabe nicht. `GET /api/status` zeigt sie als `loaded` je Agent. Arbeitet mit älteren Versionen zusammen, sie gelten einfach als unbekannt. ([Kooperation](../spec/de/cooperation.md) § 4.5, [Protokoll](../spec/de/protocol-v0.1.md) § 4.1)
-
 - **Vorrang für eigene Geräte:** Findet ein Auftrag eines eigenen Geräts keinen freien Slot, bricht der Knoten einen Auftrag eines Fremden oder Gruppenmitglieds ab und nimmt ihn an, Fremde zuerst und den zuletzt gestarteten zuerst. Eigene Geräte sind die Knoten eines privaten Netzes und im offenen Netz die Peers in `trusted_peers`. Alle anderen Grenzen gelten weiter; nur die GPU-Last von Fremdaufträgen sperrt eigene Geräte nicht mehr aus. Standardmäßig an, aus mit `resources.prioritize_own_devices: false`. Bei getrennten Instanzen auf einem Rechner nennen beide dieselbe Datei unter `resources.yield_lock`, und die, die weicht, bekommt `resources.yield: true`: Eigene Nutzung und Aufträge eigener Geräte in der einen verdrängen dann auch Fremde in der anderen. `GET /api/status` zeigt die laufenden Aufträge je Stufe unter `resources.foreign_levels`. ([eigene Geräte](../spec/de/own-devices.md))
-
-### Behoben
-
-- **Abbruch durch den Anbieter ist nicht mehr endgültig:** Brach ein Anbieter einen Teilauftrag ab, weil sein Betreiber die Modelle selbst brauchte, ging der Koordinator zum nächsten Kandidaten, ließ den Schritt aber scheitern, wenn es keinen gab, und der Versuch verbrauchte einen Platz in `max_subtasks`. Jetzt wartet er und versucht es erneut, wie bei einem gescheiterten Backend. ([Protokoll](../spec/de/protocol-v0.1.md) § 7)
+- **Anleitung für einen eigenen DNS-Seed:** wie man einen Startknoten des offenen Netzes betreibt, mit Konfiguration, DNS-Einträgen und Prüfung. ([Netzarten](../docs/de/networks.md#eigenen-dns-seed-betreiben))
 
 ### Geändert
 
 - **Ersatzanfragen behalten ihre Messwerte:** Die Zeiten bis zum ersten Token je Anbieter, aus denen der Knoten ableitet, wie lange er vor einer Ersatzanfrage wartet, stehen jetzt im Kompetenzprofil (`profile.json`) und überdauern einen Neustart. Messwerte eines Anbieters, der 30 Tage nicht gemessen wurde, verfallen. `GET /api/profile` zeigt sie unter `first_token`. ([Kooperation](../spec/de/cooperation.md) § 4.4)
+
+### Behoben
+
+- **Abbruch durch den Anbieter ist nicht mehr endgültig:** Brach ein Anbieter einen Teilauftrag ab, weil sein Betreiber die Modelle selbst brauchte, ging der Koordinator zum nächsten Kandidaten, ließ den Schritt aber scheitern, wenn es keinen gab, und der Versuch verbrauchte einen Platz in `max_subtasks`. Jetzt wartet er und versucht es erneut, wie bei einem gescheiterten Backend. ([Protokoll](../spec/de/protocol-v0.1.md) § 7)
 
 ## [0.25.0] – 2026-12-22
 
@@ -595,6 +605,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.26.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.1...v0.24.0
 [0.23.1]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.0...v0.23.1
