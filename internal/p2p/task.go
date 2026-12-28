@@ -26,6 +26,7 @@ import (
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/orchestrator"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/receipt"
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/rem"
 )
 
 const (
@@ -348,7 +349,7 @@ func (n *Node) handleTask(s network.Stream) {
 			slog.Info("teilauftrag über unchoking angenommen", "peer", from)
 		}
 	}
-	slot, err := n.opts.Provider.Admit(!trusted, agent.AgentID)
+	slot, err := n.opts.Provider.Admit(rem.AdmitRequest{Public: !trusted, OwnDevice: n.OwnDevice(from), Peer: from.String()}, agent.AgentID)
 	if err != nil {
 		// Den genauen Grund (Energie, Last, Zeitfenster, Speicher) erfahren
 		// nur vertraute Peers; für Fremde bleibt er lokal.
@@ -424,7 +425,7 @@ func (n *Node) handleTask(s network.Stream) {
 		reason := reasonExecFailed
 		switch {
 		case context.Cause(slot.Context()) != nil:
-			reason = "abbruch durch anbieter"
+			reason = reasonProviderAbort
 		case errors.Is(err, protocol.ErrTokenLimit):
 			reason = protocol.ReasonTokenLimit
 		}
@@ -577,6 +578,10 @@ var ErrRejected = errors.New("teilauftrag abgelehnt")
 // reasonExecFailed: Abbruchgrund, wenn das Backend des Anbieters scheiterte.
 const reasonExecFailed = "ausführung fehlgeschlagen"
 
+// reasonProviderAbort: Der Ressourcenmanager des Anbieters brach ab, etwa
+// wegen eigener Nutzung oder für ein eigenes Gerät (spec/own-devices.md § 3).
+const reasonProviderAbort = "abbruch durch anbieter"
+
 // unavailable kennzeichnet einen Ausfall des Anbieters (Verbindung, Absturz,
 // Backend) als vorübergehend, damit der Orchestrator es später erneut
 // versucht; ein Abbruch durch den Auftraggeber selbst bleibt, was er ist.
@@ -702,8 +707,9 @@ func (n *Node) Execute(ctx context.Context, a orchestrator.Agent, t orchestrator
 			if c.Reason == protocol.ReasonTokenLimit {
 				return protocol.Result{}, fmt.Errorf("anbieter brach ab: %w", protocol.ErrTokenLimit)
 			}
-			if c.Reason == reasonExecFailed {
-				// Fehler des Backends beim Anbieter, oft vorübergehend
+			if c.Reason == reasonExecFailed || c.Reason == reasonProviderAbort {
+				// Fehler des Backends beim Anbieter oder Vorrang anderer
+				// Aufträge dort, beides oft vorübergehend
 				return protocol.Result{}, unavailable(ctx, fmt.Errorf("anbieter brach ab: %s", c.Reason))
 			}
 			return protocol.Result{}, fmt.Errorf("anbieter brach ab: %s", c.Reason)

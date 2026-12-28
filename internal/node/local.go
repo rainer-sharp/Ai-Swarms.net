@@ -179,11 +179,12 @@ func (l *Local) Offer() []protocol.AgentInfo {
 	return out
 }
 
-func (l *Local) SlotsNow() int { return l.rem.SlotsNow() }
+func (l *Local) SlotsNow(ownDevice bool) int { return l.rem.SlotsNow(ownDevice) }
 
-func (l *Local) Admit(public bool, agentID string) (*rem.Slot, error) {
+func (l *Local) Admit(req rem.AdmitRequest, agentID string) (*rem.Slot, error) {
 	a := l.agents[agentID]
-	return l.rem.Admit(rem.AdmitRequest{Public: public, Preloaded: a != nil && a.preloaded})
+	req.Preloaded = a != nil && a.preloaded
+	return l.rem.Admit(req)
 }
 
 // withSchema ergänzt den Schema-Hinweis. Steht schon eine System-Nachricht am

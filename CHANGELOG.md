@@ -10,6 +10,12 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 - **Loaded models preferred:** providers tell trusted peers which of their models are loaded (asked from Ollama, llama.cpp as router and vLLM; `preloaded: true` counts as loaded). Among several providers of the same model, the coordinator asks one that has it loaded, and a hedged request avoids providers that would have to load first. A loaded weaker model never overtakes a better one. Strangers in the open network do not get this information. `GET /api/status` shows it as `loaded` per agent. Works together with older versions, which simply count as unknown. ([cooperation](spec/cooperation.md) § 4.5, [protocol](spec/protocol-v0.1.md) § 4.1)
 
+- **Priority for own devices:** if a task from an own device finds no free slot, the node aborts a task from a stranger or a group member and takes it, strangers first and the most recently started first. Own devices are the nodes of a private network and, in the open network, the peers in `trusted_peers`. All other limits stay in force; only the GPU load of foreign tasks no longer locks own devices out. On by default, off with `resources.prioritize_own_devices: false`. Works within one node, not across separate instances on the same computer. `GET /api/status` shows the running tasks per level under `resources.foreign_levels`. ([own devices](spec/own-devices.md))
+
+### Fixed
+
+- **Abort by the provider is no longer final:** if a provider aborted a subtask because its operator needed the models, the coordinator went to the next candidate, but failed the step if there was none, and the attempt used up a place in `max_subtasks`. It now waits and tries again, as when a backend fails. ([protocol](spec/protocol-v0.1.md) § 7)
+
 ### Changed
 
 - **Hedged requests keep their measurements:** the times to the first token per provider, from which the node derives how long it waits before a hedged request, are now stored in the competence profile (`profile.json`) and survive a restart. Measurements of a provider not seen for 30 days are dropped. `GET /api/profile` shows them under `first_token`. ([cooperation](spec/cooperation.md) § 4.4)

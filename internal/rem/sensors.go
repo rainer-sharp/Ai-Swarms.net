@@ -140,6 +140,26 @@ func (w *window) meanGPUUtil() float64 {
 	return sum / float64(n)
 }
 
+// minIdleSamples: so viele Messungen ohne Fremdauftrag braucht
+// meanIdleGPUUtil; eine einzelne kann noch die Last des Auftrags zeigen, der
+// gerade endete.
+const minIdleSamples = 3
+
+// meanIdleGPUUtil: wie meanGPUUtil, aber nur Messungen ohne Fremdauftrag; -1
+// bei weniger als minIdleSamples.
+func (w *window) meanIdleGPUUtil() float64 {
+	idle := window{}
+	for _, s := range w.samples {
+		if s.Foreign == 0 && s.GPUUtil >= 0 {
+			idle.samples = append(idle.samples, s)
+		}
+	}
+	if len(idle.samples) < minIdleSamples {
+		return -1
+	}
+	return idle.meanGPUUtil()
+}
+
 // meanPower: mittlere Leistung der Messungen mit (busy) oder ohne
 // Fremdauftrag im Fenster; -1 ohne solche Messwerte.
 func (w *window) meanPower(busy bool) float64 {

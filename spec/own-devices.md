@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/own-devices.md)
 
-Status: **draft**, not implemented; discussion: [issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
+Status: stage 1 **implemented** (`internal/rem/manager.go`, `internal/p2p`), hardware test pending; stage 2 is a draft; discussion: [issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
 
 A node aborts foreign tasks as soon as it needs its models itself (`resources.prioritize_own_use`). That only covers requests that go through the node itself. A task from the operator's own laptop comes from another node, so the resource manager treats it like one from a stranger ([networks](../docs/networks.md#own-devices-count-as-foreign)). If a stranger's task holds the only slot (`hardware.max_parallel_jobs`, default 1), the laptop is refused with `keine freien slots` ("no free slots") and has to wait on its own computer.
 
@@ -35,12 +35,12 @@ A node aborts foreign tasks as soon as it needs its models itself (`resources.pr
 5. With `max_parallel_jobs: 0` there is nothing to displace.
 6. Choosing, aborting and occupying happen under one lock, so that two own devices do not displace the same task.
 
-**GPU utilisation:** `gpu_util_mean_max` (default 60 %) is a mean over `gpu_window_s` (default 120 s) and includes the load of foreign tasks. A stranger's task that has been running for a while pushes it above the limit, and the own device would be refused although the slot could be freed. For tasks from own devices, the node therefore only averages the samples without a foreign task; if there are none in the window, this limit does not apply. For all others the limit stays as it is. The temperature limit and `ram_reserve_gib` stay unchanged for everyone.
+**GPU utilisation:** `gpu_util_mean_max` (default 60 %) is a mean over `gpu_window_s` (default 120 s) and includes the load of foreign tasks. A stranger's task that has been running for a while pushes it above the limit, and the own device would be refused although the slot could be freed. For tasks from own devices, the node therefore only averages the samples without a foreign task; with fewer than three such samples in the window, this limit does not apply, because a single one can still show the load of a task that has just ended. For all others the limit stays as it is. The temperature limit and `ram_reserve_gib` stay unchanged for everyone.
 
 ## 3. The aborted coordinator
 
 1. The provider sends `TASK_CANCEL` with the reason `abbruch durch anbieter` ("aborted by provider"), as with own use. It does not say who caused it.
-2. **Change at the coordinator:** today it treats this reason as final. It goes on to the next candidate, but if there is none, the whole step fails, and the aborted attempt uses up a place in `max_subtasks`. In future the reason counts as temporarily unavailable, like a failed backend: the attempt returns its place, and if no other candidate is left, the coordinator tries again after about a second. If the provider then refuses with `keine kapazität` because the own device is still computing, the usual waiting time for busy providers applies, at most 2 minutes or until the deadline ([protocol](protocol-v0.1.md) § 7). This also corrects the case of own use.
+2. **Change at the coordinator:** today it treats this reason as final. It goes on to the next candidate, but if there is none, the whole step fails, and the aborted attempt uses up a place in `max_subtasks`. In future the reason counts as temporarily unavailable, like a failed backend: the attempt returns its place, and if no other candidate is left, the coordinator tries again after about a second. If the provider then refuses with `keine kapazität` because the own device is still computing, the usual waiting time for busy providers applies, at most 2 minutes or until the deadline ([protocol](protocol-v0.1.md) § 7). This also corrects the case of own use, and it applies to every abort by the resource manager (temperature, emergency stop), because the reason does not tell them apart.
 3. The abort does not change the rating: the competence profile only rates verdicts and feedback on successful steps. It stays visible in `steps[]` as `failed`.
 4. There is no receipt and no credit for aborted work, as before. The time counts towards the GPU minutes and the unchoking budget ([credit](credit.md) § 5), because it was used.
 
@@ -57,7 +57,7 @@ resources:
   prioritize_own_devices: true   # tasks from own devices displace tasks from others
 ```
 
-Default `true`: with only own devices in the network nothing changes, because there is nobody to displace. `GET /api/status` shows the number of running tasks per level; the log names a displacement with both peers (`fremdauftrag verdrängt`).
+Default `true`: with only own devices in the network nothing changes, because there is nobody to displace. `GET /api/status` shows the number of running tasks per level (`resources.foreign_levels` with `own_devices`, `members`, `strangers`); the log names a displacement with both peers (`fremdauftrag verdrängt`).
 
 ## 6. Threats
 
@@ -86,8 +86,8 @@ Private, group and open network run as separate instances, each with a resource 
 - Network tests (`internal/node`): the aborted coordinator moves to a second provider; with only one provider it gets its answer after the own device has finished, provided that is within 2 minutes and the deadline; `max_subtasks` is not charged; members abort nothing; `slots_now` differs between own device and stranger.
 - Hardware: a provider in the open network with one slot, a stranger with a long answer, a laptop in `trusted_peers`. The laptop gets its first token at most 2 s later than from the idle provider with the model loaded.
 
-## 9. Open questions
+## 9. Decisions and open questions
 
-1. **Stage 2 now or later?** Proposal: later, but it decides how useful the priority is for operators with separate instances.
-2. **Almost finished tasks:** should a stranger's task be allowed to finish if it only needs a few more seconds? Proposal: no. The provider does not know how long an answer will be, and the own device would wait on a guess.
+1. **Stage 2 now or later?** Decided: stage 1 first. Stage 2 decides how useful the priority is for operators with separate instances.
+2. **Almost finished tasks:** should a stranger's task be allowed to finish if it only needs a few more seconds? Implemented: no. The provider does not know how long an answer will be, and the own device would wait on a guess.
 3. **Direct use of the model server:** requests sent straight to Ollama stay invisible to the node, apart from the GPU utilisation. Proposal: a separate issue.

@@ -41,7 +41,7 @@ Today, `swarmainet setup` writes the configuration once; every later change mean
 
 | Area | Keys | Takes effect |
 |---|---|---|
-| Offer | `resources.accept_public_tasks`, `resources.prioritize_own_use`, `offer` per model | next request |
+| Offer | `resources.accept_public_tasks`, `resources.prioritize_own_use`, `resources.prioritize_own_devices`, `offer` per model | next request |
 | Limits | `resources.hardware.max_parallel_jobs`, `gpu_util_mean_max`, `ram_reserve_gib`, `temperature_stop_c`, `vram_budget_gib`, `extra_power_max_w` | next admission check |
 | Time | `resources.schedule.windows`, `gpu_minutes_per_day` | next admission check |
 | Clients | remote access clients: add (key shown once, optionally as QR code), revoke ([remote access](remote-access.md) § 4) | within 5 s, as today |

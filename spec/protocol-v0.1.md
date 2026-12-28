@@ -91,6 +91,8 @@ Receivers MUST discard the message if
 }
 ```
 
+`availability.slots_now` is the number of subtasks the provider would accept now. Towards own devices of the operator it MAY also count slots that their tasks would free by displacing others ([own devices](own-devices.md) § 4).
+
 `strength` (optional, 1–10, missing = unknown) is the provider's self-assessment. Coordinators only use it to order equally suitable agents, e.g. when choosing the verifier; it is not verified (see threat model).
 
 `tools` (optional, missing = false) indicates that the model can handle tool calls in the OpenAI format (configuration `models[].tools: true`).
@@ -187,4 +189,4 @@ A transition into the same state is allowed (idempotent repetition).
 | `reduced` | accept* | only with `accept_public_tasks: true`*, minimised and pseudonymised by the coordinator ([privacy classes](privacy-classes.md), rule 9) |
 | `public` | accept* | only with `accept_public_tasks: true`* |
 
-\* provided the resource manager agrees. If it refuses for lack of capacity (reason `keine kapazität`, "no capacity"), the rate limit applies (`busy`) or the requester has exhausted its credit (`kredit ausgeschöpft`, [credit](credit.md) § 4), the coordinator tries other candidates and, if all are busy, retries with increasing intervals (1 s to 8 s, at most 2 minutes or until the deadline). The same applies, for at most 30 seconds, if every candidate was only busy or temporarily unavailable: not reachable, connection lost during the subtask, or the provider aborted because its backend failed; a node that is restarting is often back within seconds. Other refusals and errors are final. A peer is trusted if its key is listed under `trusted_peers`, if it is a participant of a private swarm (PSK) or if it is an admitted peer with role `member` or `issuer` in a [membership network](membership.md).
+\* provided the resource manager agrees. If it refuses for lack of capacity (reason `keine kapazität`, "no capacity"), the rate limit applies (`busy`) or the requester has exhausted its credit (`kredit ausgeschöpft`, [credit](credit.md) § 4), the coordinator tries other candidates and, if all are busy, retries with increasing intervals (1 s to 8 s, at most 2 minutes or until the deadline). The same applies, for at most 30 seconds, if every candidate was only busy or temporarily unavailable: not reachable, connection lost during the subtask, or the provider aborted because its backend failed or its resource manager needed the slot (`abbruch durch anbieter`, "aborted by provider", [own devices](own-devices.md) § 3); a node that is restarting is often back within seconds. Other refusals and errors are final. A peer is trusted if its key is listed under `trusted_peers`, if it is a participant of a private swarm (PSK) or if it is an admitted peer with role `member` or `issuer` in a [membership network](membership.md).

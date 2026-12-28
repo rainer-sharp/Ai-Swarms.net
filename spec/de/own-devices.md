@@ -2,7 +2,7 @@
 
 [English](../own-devices.md) · **Deutsch**
 
-Stand: **Entwurf**, nicht umgesetzt; Diskussion: [Issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
+Stand: Ausbaustufe 1 **umgesetzt** (`internal/rem/manager.go`, `internal/p2p`), Hardwaretest steht aus; Ausbaustufe 2 ist ein Entwurf; Diskussion: [Issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
 
 Ein Knoten bricht Fremdaufträge ab, sobald er seine Modelle selbst braucht (`resources.prioritize_own_use`). Das gilt nur für Anfragen, die über den Knoten selbst laufen. Ein Auftrag vom eigenen Notebook kommt von einem anderen Knoten, der Ressourcenmanager behandelt ihn deshalb wie den eines Fremden ([Netze](../../docs/de/networks.md#eigene-geräte-zählen-als-fremd)). Belegt der Auftrag eines Fremden den einzigen Slot (`hardware.max_parallel_jobs`, Standard 1), wird das Notebook mit `keine freien slots` abgelehnt und muss am eigenen Rechner warten.
 
@@ -35,12 +35,12 @@ Ein Knoten bricht Fremdaufträge ab, sobald er seine Modelle selbst braucht (`re
 5. Mit `max_parallel_jobs: 0` gibt es nichts zu verdrängen.
 6. Auswählen, Abbrechen und Belegen geschehen unter einer Sperre, damit zwei eigene Geräte nicht denselben Auftrag verdrängen.
 
-**GPU-Auslastung:** `gpu_util_mean_max` (Standard 60 %) ist ein Mittel über `gpu_window_s` (Standard 120 s) und enthält die Last der Fremdaufträge. Läuft der Auftrag eines Fremden schon eine Weile, liegt es über der Grenze, und das eigene Gerät würde abgelehnt, obwohl der Slot frei werden könnte. Für Aufträge eigener Geräte mittelt der Knoten deshalb nur die Messungen ohne Fremdauftrag; gibt es im Fenster keine, greift diese Grenze nicht. Für alle anderen bleibt die Grenze, wie sie ist. Temperaturgrenze und `ram_reserve_gib` bleiben für alle unverändert.
+**GPU-Auslastung:** `gpu_util_mean_max` (Standard 60 %) ist ein Mittel über `gpu_window_s` (Standard 120 s) und enthält die Last der Fremdaufträge. Läuft der Auftrag eines Fremden schon eine Weile, liegt es über der Grenze, und das eigene Gerät würde abgelehnt, obwohl der Slot frei werden könnte. Für Aufträge eigener Geräte mittelt der Knoten deshalb nur die Messungen ohne Fremdauftrag; bei weniger als drei solchen Messungen im Fenster greift diese Grenze nicht, denn eine einzelne kann noch die Last eines gerade beendeten Auftrags zeigen. Für alle anderen bleibt die Grenze, wie sie ist. Temperaturgrenze und `ram_reserve_gib` bleiben für alle unverändert.
 
 ## 3. Der abgebrochene Koordinator
 
 1. Der Anbieter schickt `TASK_CANCEL` mit dem Grund `abbruch durch anbieter`, wie bei eigener Nutzung. Wer den Abbruch ausgelöst hat, sagt er nicht.
-2. **Änderung beim Koordinator:** Heute gilt dieser Grund als endgültig. Der Koordinator geht zum nächsten Kandidaten, aber wenn es keinen gibt, scheitert der ganze Schritt, und der abgebrochene Versuch verbraucht einen Platz in `max_subtasks`. Künftig zählt der Grund als vorübergehend nicht verfügbar, wie ein gescheitertes Backend: Der Versuch gibt seinen Platz zurück, und ist kein anderer Kandidat übrig, versucht es der Koordinator nach etwa einer Sekunde erneut. Lehnt der Anbieter dann mit `keine kapazität` ab, weil das eigene Gerät noch rechnet, gilt die übliche Wartezeit für ausgelastete Anbieter, höchstens 2 Minuten oder bis zur Frist ([Protokoll](protocol-v0.1.md) § 7). Das berichtigt auch den Fall der eigenen Nutzung.
+2. **Änderung beim Koordinator:** Heute gilt dieser Grund als endgültig. Der Koordinator geht zum nächsten Kandidaten, aber wenn es keinen gibt, scheitert der ganze Schritt, und der abgebrochene Versuch verbraucht einen Platz in `max_subtasks`. Künftig zählt der Grund als vorübergehend nicht verfügbar, wie ein gescheitertes Backend: Der Versuch gibt seinen Platz zurück, und ist kein anderer Kandidat übrig, versucht es der Koordinator nach etwa einer Sekunde erneut. Lehnt der Anbieter dann mit `keine kapazität` ab, weil das eigene Gerät noch rechnet, gilt die übliche Wartezeit für ausgelastete Anbieter, höchstens 2 Minuten oder bis zur Frist ([Protokoll](protocol-v0.1.md) § 7). Das berichtigt auch den Fall der eigenen Nutzung und gilt für jeden Abbruch durch den Ressourcenmanager (Temperatur, Sofort-Stopp), weil der Grund sie nicht unterscheidet.
 3. Der Abbruch ändert die Bewertung nicht: Das Kompetenzprofil bewertet nur Urteile und Rückmeldungen zu erfolgreichen Schritten. In `steps[]` bleibt er als `failed` sichtbar.
 4. Für abgebrochene Arbeit gibt es wie bisher keine Quittung und keinen Kredit. Die Zeit zählt zu den GPU-Minuten und zum Unchoking-Budget ([Kredit](credit.md) § 5), denn sie wurde verbraucht.
 
@@ -57,7 +57,7 @@ resources:
   prioritize_own_devices: true   # Aufträge eigener Geräte verdrängen Aufträge anderer
 ```
 
-Standard `true`: Sind nur eigene Geräte im Netz, ändert sich nichts, weil es niemanden zu verdrängen gibt. `GET /api/status` zeigt die Zahl der laufenden Aufträge je Stufe; das Log nennt eine Verdrängung mit beiden Peers (`fremdauftrag verdrängt`).
+Standard `true`: Sind nur eigene Geräte im Netz, ändert sich nichts, weil es niemanden zu verdrängen gibt. `GET /api/status` zeigt die Zahl der laufenden Aufträge je Stufe (`resources.foreign_levels` mit `own_devices`, `members`, `strangers`); das Log nennt eine Verdrängung mit beiden Peers (`fremdauftrag verdrängt`).
 
 ## 6. Bedrohungen
 
@@ -86,8 +86,8 @@ Privates Netz, Gruppennetz und offenes Netz laufen als getrennte Instanzen, jede
 - Netztests (`internal/node`): Der abgebrochene Koordinator weicht auf einen zweiten Anbieter aus; mit nur einem Anbieter bekommt er seine Antwort, nachdem das eigene Gerät fertig ist, sofern das innerhalb von 2 Minuten und der Frist geschieht; `max_subtasks` wird nicht belastet; Mitglieder brechen nichts ab; `slots_now` unterscheidet sich zwischen eigenem Gerät und Fremdem.
 - Hardware: ein Anbieter im offenen Netz mit einem Slot, ein Fremder mit einer langen Antwort, ein Notebook in `trusted_peers`. Das Notebook bekommt sein erstes Token höchstens 2 s später als vom unbelegten Anbieter mit geladenem Modell.
 
-## 9. Offene Fragen
+## 9. Entscheidungen und offene Fragen
 
-1. **Ausbaustufe 2 gleich oder später?** Vorschlag: später; von ihr hängt aber ab, wie viel der Vorrang Betreibern mit getrennten Instanzen nützt.
-2. **Fast fertige Aufträge:** Soll der Auftrag eines Fremden zu Ende laufen dürfen, wenn er nur noch wenige Sekunden braucht? Vorschlag: nein. Der Anbieter weiß nicht, wie lang eine Antwort wird, und das eigene Gerät würde auf eine Schätzung warten.
+1. **Ausbaustufe 2 gleich oder später?** Entschieden: zuerst Ausbaustufe 1. Von Ausbaustufe 2 hängt ab, wie viel der Vorrang Betreibern mit getrennten Instanzen nützt.
+2. **Fast fertige Aufträge:** Soll der Auftrag eines Fremden zu Ende laufen dürfen, wenn er nur noch wenige Sekunden braucht? Umgesetzt: nein. Der Anbieter weiß nicht, wie lang eine Antwort wird, und das eigene Gerät würde auf eine Schätzung warten.
 3. **Direkte Nutzung des Modellservers:** Anfragen direkt an Ollama bleiben für den Knoten unsichtbar, abgesehen von der GPU-Auslastung. Vorschlag: ein eigenes Issue.

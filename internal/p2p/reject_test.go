@@ -49,12 +49,12 @@ func (p *testProvider) Offer() []protocol.AgentInfo {
 func (p *testProvider) Loaded(context.Context) map[string]bool {
 	return map[string]bool{testAgent: true}
 }
-func (p *testProvider) SlotsNow() int { return p.rem.SlotsNow() }
-func (p *testProvider) Admit(public bool, _ string) (*rem.Slot, error) {
+func (p *testProvider) SlotsNow(own bool) int { return p.rem.SlotsNow(own) }
+func (p *testProvider) Admit(req rem.AdmitRequest, _ string) (*rem.Slot, error) {
 	if p.admitErr != nil {
 		return nil, p.admitErr
 	}
-	return p.rem.Admit(rem.AdmitRequest{Public: public})
+	return p.rem.Admit(req)
 }
 func (p *testProvider) RunLocal(_ context.Context, id string, t orchestrator.Task) (protocol.Result, error) {
 	p.runs.Add(1)
@@ -96,7 +96,7 @@ func newProvider(t *testing.T, ctx context.Context, mod func(*Options), trusted 
 		t.Fatal(err)
 	}
 	go m.Run(ctx)
-	waitFor(t, func() bool { return m.SlotsNow() > 0 }) // erste Messung abwarten
+	waitFor(t, func() bool { return m.SlotsNow(false) > 0 }) // erste Messung abwarten
 	tp := &testProvider{rem: m}
 	n := newTestNode(t, ctx, func(o *Options) {
 		o.Provide, o.AcceptsPublic, o.Provider = true, true, tp

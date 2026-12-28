@@ -31,7 +31,7 @@
 | Replay | Nonce + Ablaufzeit + Signatur | umgesetzt |
 | Identitätsfälschung | Absender = Gegenstelle der Verbindung, Signatur über Peer-ID-Schlüssel | umgesetzt |
 | Überlastung des Anbieters | REM: Slots, Zeitfenster, GPU-Minuten, mittlere Auslastung, Temperatur, RAM-Reserve; max. 4 Streams pro Peer; 4 MiB pro Nachricht | umgesetzt |
-| Eigenbedarf verdrängt | eigene Nutzung bricht Fremdjobs ab | umgesetzt |
+| Eigenbedarf verdrängt | eigene Nutzung bricht Fremdjobs ab; Aufträge eigener Geräte brechen die anderer ab ([eigene Geräte](own-devices.md)) | umgesetzt |
 | Koordinator liest oder missbraucht übergebene Aufträge | nur an beidseitig vertraute Peers, Koordination als Opt-in (`coordinate_for_others`), `local` nie; höchstens 4 Aufträge für andere, 2 je Peer; jeder Auftraggeber sieht nur seine eigenen. Der Koordinator sieht den Auftrag im Klartext und wendet die Freigabeklasse mit seiner eigenen Vertrauensliste an. Ein Ersatzkoordinator (der den Auftrag ebenfalls sieht) nur auf Wunsch je Auftrag und nur, wenn er dem Auftraggeber vertraut; Prüfpunkte nur im Speicher. Doppelte Ausführung nach einer Übernahme: Anbieter lehnen ältere Lease-Epochen ab | umgesetzt |
 | Zugriff auf Gateway von außen | Verwaltung nur an localhost gebunden, Prüfung von Absender und Host-Header | umgesetzt |
 | Webseite im Browser löst Verwaltungsaktionen aus (CSRF) | ändernde Anfragen an `/api/` nur als JSON, mit eigenem Ursprung und einem Token je Start ([Einstellungen in der Weboberfläche](settings.md) § 6) | umgesetzt |

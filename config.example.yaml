@@ -93,6 +93,7 @@ backends:
 
 resources:
   prioritize_own_use: true
+  prioritize_own_devices: true      # Aufträge eigener Geräte (privates Netz, trusted_peers) verdrängen die anderer
   accept_public_tasks: false        # Opt-in
   hardware:
     max_parallel_jobs: 1

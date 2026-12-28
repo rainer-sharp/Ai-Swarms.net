@@ -278,7 +278,7 @@ A node can be a member of one or more private networks and of the open network a
 
 - Per network, a **separate libp2p host** runs with its own port, its own DHT, its own peer cache and its own mDNS service. This is necessary because `pnet` applies to all connections of a host.
 - **Identity:** every network SHOULD get its own key (`<data_dir>/identity-<network_id>.key`). Otherwise it would be recognisable in the open network by the peer ID which node is also a member of a certain private network. Whoever accepts the linkage MAY use the same key with `identity: shared`.
-- **Shared** are orchestrator, backends, resource manager and receipt store. Foreign tasks from all networks share the same slots; own use still displaces everything.
+- **Shared** are orchestrator, backends, resource manager and receipt store. Foreign tasks from all networks share the same slots; own use still displaces everything, and tasks from own devices displace those of others ([own devices](own-devices.md)).
 - **Assignment when coordinating:** the orchestrator sees agents from all networks with the network marked. A task of class `trusted` or `reduced` only goes to peers of a private network or to `trusted_peers`. A task of class `public` may go into any network. A task is never passed on from one network to another; a provider's subtasks stay in the network the task came from.
 - The gateway (`127.0.0.1:7711`) remains single and bound to localhost only.
 - `accept_public_tasks` is checked by the P2P layer per network; the resource manager admits public tasks as soon as one network accepts them. Receipts are kept in a shared store, the status summarises them across all own peer IDs.

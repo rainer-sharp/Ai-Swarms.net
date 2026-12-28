@@ -488,11 +488,14 @@ type Model struct {
 }
 
 type Resources struct {
-	PrioritizeOwnUse  bool     `yaml:"prioritize_own_use"`
-	AcceptPublicTasks bool     `yaml:"accept_public_tasks"`
-	Hardware          Hardware `yaml:"hardware"`
-	Schedule          Schedule `yaml:"schedule"`
-	Energy            Energy   `yaml:"energy"`
+	PrioritizeOwnUse bool `yaml:"prioritize_own_use"`
+	// PrioritizeOwnDevices: Aufträge eigener Geräte verdrängen Aufträge
+	// anderer (spec/own-devices.md).
+	PrioritizeOwnDevices bool     `yaml:"prioritize_own_devices"`
+	AcceptPublicTasks    bool     `yaml:"accept_public_tasks"`
+	Hardware             Hardware `yaml:"hardware"`
+	Schedule             Schedule `yaml:"schedule"`
+	Energy               Energy   `yaml:"energy"`
 }
 
 type Hardware struct {
@@ -593,8 +596,9 @@ func Default() Config {
 			URL:  "http://127.0.0.1:11434/v1",
 		}},
 		Resources: Resources{
-			PrioritizeOwnUse:  true,
-			AcceptPublicTasks: false,
+			PrioritizeOwnUse:     true,
+			PrioritizeOwnDevices: true,
+			AcceptPublicTasks:    false,
 			Hardware: Hardware{
 				MaxParallelJobs:  1,
 				GPUUtilMeanMax:   60,

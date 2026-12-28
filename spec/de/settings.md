@@ -41,7 +41,7 @@ Heute schreibt `swarmainet setup` die Konfiguration einmal; jede spätere Änder
 
 | Bereich | Schlüssel | Wirkt |
 |---|---|---|
-| Angebot | `resources.accept_public_tasks`, `resources.prioritize_own_use`, `offer` je Modell | ab der nächsten Anfrage |
+| Angebot | `resources.accept_public_tasks`, `resources.prioritize_own_use`, `resources.prioritize_own_devices`, `offer` je Modell | ab der nächsten Anfrage |
 | Grenzen | `resources.hardware.max_parallel_jobs`, `gpu_util_mean_max`, `ram_reserve_gib`, `temperature_stop_c`, `vram_budget_gib`, `extra_power_max_w` | ab der nächsten Zulassungsprüfung |
 | Zeit | `resources.schedule.windows`, `gpu_minutes_per_day` | ab der nächsten Zulassungsprüfung |
 | Clients | Clients des Fernzugriffs: hinzufügen (Schlüssel einmal angezeigt, wahlweise als QR-Code), widerrufen ([Fernzugriff](remote-access.md) § 4) | binnen 5 s, wie heute |

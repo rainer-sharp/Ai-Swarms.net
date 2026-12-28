@@ -33,12 +33,12 @@ func TestPreloadedSkipsRAMReserve(t *testing.T) {
 		{Name: "vllm", URL: "http://127.0.0.1:1/v1", Preloaded: true, Models: []config.Model{{Name: "m", Offer: true}}},
 		{Name: "ollama", URL: "http://127.0.0.1:1/v1", Models: []config.Model{{Name: "m", Offer: true}}},
 	}, m)
-	s, err := l.Admit(false, "vllm/m")
+	s, err := l.Admit(rem.AdmitRequest{}, "vllm/m")
 	if err != nil {
 		t.Fatalf("geladenes modell abgelehnt: %v", err)
 	}
 	s.Release()
-	if _, err := l.Admit(false, "ollama/m"); err == nil || !strings.Contains(err.Error(), "ram-reserve") {
+	if _, err := l.Admit(rem.AdmitRequest{}, "ollama/m"); err == nil || !strings.Contains(err.Error(), "ram-reserve") {
 		t.Fatalf("ram-reserve beim nachladenden backend nicht geprüft: %v", err)
 	}
 }

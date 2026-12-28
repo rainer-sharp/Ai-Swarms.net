@@ -120,11 +120,12 @@ func (m *Manager) extraVRAMLocked() (float64, bool) {
 	return max(0, s.VRAMUsedGiB-m.extra.baseVRAMGiB), true
 }
 
-// denyExtraLocked: Grund, keinen weiteren Fremdauftrag anzunehmen, oder "".
-func (m *Manager) denyExtraLocked(now time.Time) string {
+// denyExtraLocked: Grund, keinen weiteren Fremdauftrag anzunehmen, oder "";
+// running: so viele liefen mit ihm (verdrängte zählen nicht).
+func (m *Manager) denyExtraLocked(now time.Time, running int) string {
 	h := m.cfg.Hardware
 	x := m.extra
-	next := float64(len(m.foreign) + 1)
+	next := float64(running)
 	if lim := h.ExtraPowerMaxW; lim > 0 {
 		if e, ok := m.extraPowerLocked(); ok && e >= lim {
 			return fmt.Sprintf("zusätzliche gpu-leistung %.0f W ≥ %.0f W", e, lim)

@@ -41,6 +41,8 @@ type Slot struct {
 	m       *Manager
 	id      int
 	started time.Time
+	level   level
+	peer    string
 	ctx     context.Context
 	cancel  context.CancelCauseFunc
 	once    sync.Once
@@ -54,7 +56,7 @@ func (s *Slot) Release() {
 		s.cancel(nil)
 		m := s.m
 		m.mu.Lock()
-		delete(m.foreign, s.id)
+		delete(m.foreign, s.id) // fehlt schon, wenn der Job verdrängt wurde
 		m.mu.Unlock()
 		now := m.now()
 		if err := m.usage.Add(now, now.Sub(s.started)); err != nil {
@@ -166,16 +168,83 @@ func (m *Manager) cancelForeignLocked(cause error) {
 	}
 }
 
+// level: Rang eines Auftrags von einem anderen Knoten (spec/own-devices.md
+// § 1). Eigene Nutzung steht darüber und belegt keinen Slot.
+type level int
+
+const (
+	levelStranger  level = iota // nicht vertraut
+	levelMember                 // vertraut, aber kein eigenes Gerät (Mitgliedsnetz)
+	levelOwnDevice              // eigenes Gerät, verdrängt die anderen
+)
+
 // AdmitRequest beschreibt einen fremden Auftrag.
 type AdmitRequest struct {
 	Public bool // von einem nicht vertrauten Peer
+	// OwnDevice: von einem eigenen Gerät (privates Netz oder trusted_peers).
+	OwnDevice bool
+	// Peer: nur für das Log.
+	Peer string
 	// Preloaded: Das Modell ist dauerhaft geladen; die RAM-Reserve schützt
 	// vor dem Nachladen und gilt dann nicht.
 	Preloaded bool
 }
 
+func (r AdmitRequest) level() level {
+	switch {
+	case r.Public:
+		return levelStranger
+	case r.OwnDevice:
+		return levelOwnDevice
+	}
+	return levelMember
+}
+
+// displacesLocked: Der Auftrag darf andere verdrängen (prioritize_own_devices).
+func (m *Manager) displacesLocked(req AdmitRequest) bool {
+	return m.cfg.PrioritizeOwnDevices && req.level() == levelOwnDevice
+}
+
+// slotsLocked: Slots, die der Auftrag bekommen könnte; für eigene Geräte
+// auch die, die andere belegen.
+func (m *Manager) slotsLocked(req AdmitRequest) int {
+	n := m.cfg.Hardware.MaxParallelJobs - len(m.foreign)
+	if m.displacesLocked(req) {
+		for _, s := range m.foreign {
+			if s.level != levelOwnDevice {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// displaceLocked bricht so viele Aufträge anderer ab, dass ein Slot frei ist:
+// Fremde vor Mitgliedern, darunter den zuletzt gestarteten zuerst. Der Slot
+// ist sofort frei, auch wenn der Modellserver noch kurz weiterrechnet.
+func (m *Manager) displaceLocked(req AdmitRequest) {
+	for len(m.foreign) >= m.cfg.Hardware.MaxParallelJobs {
+		var victim *Slot
+		for _, s := range m.foreign {
+			if s.level == levelOwnDevice {
+				continue
+			}
+			if victim == nil || s.level < victim.level || s.level == victim.level && s.id > victim.id {
+				victim = s
+			}
+		}
+		if victim == nil {
+			return
+		}
+		slog.Info("fremdauftrag verdrängt", "peer", victim.peer, "durch", req.Peer, "lief", m.now().Sub(victim.started).Round(time.Second))
+		victim.cancel(fmt.Errorf("vorrang für eigenes gerät"))
+		delete(m.foreign, victim.id)
+	}
+}
+
 // Admit prüft alle Grenzen; es gilt die strengste. Bei Erfolg muss der
-// Aufrufer Slot.Release aufrufen.
+// Aufrufer Slot.Release aufrufen. Verdrängt wird erst, wenn keine Grenze
+// mehr ablehnt (spec/own-devices.md § 2).
 func (m *Manager) Admit(req AdmitRequest) (*Slot, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -183,9 +252,12 @@ func (m *Manager) Admit(req AdmitRequest) (*Slot, error) {
 		m.lastDeny = reason
 		return nil, fmt.Errorf("abgelehnt: %s", reason)
 	}
+	if m.displacesLocked(req) {
+		m.displaceLocked(req)
+	}
 	ctx, cancel := context.WithCancelCause(context.Background())
 	m.nextID++
-	s := &Slot{m: m, id: m.nextID, started: m.now(), ctx: ctx, cancel: cancel}
+	s := &Slot{m: m, id: m.nextID, started: m.now(), level: req.level(), peer: req.Peer, ctx: ctx, cancel: cancel}
 	m.foreign[s.id] = s
 	return s, nil
 }
@@ -202,7 +274,7 @@ func (m *Manager) denyLocked(req AdmitRequest) string {
 		return "fremde aufträge nicht freigegeben (accept_public_tasks)"
 	case c.PrioritizeOwnUse && m.ownUse > 0:
 		return "eigene nutzung hat vorrang"
-	case len(m.foreign) >= c.Hardware.MaxParallelJobs:
+	case m.slotsLocked(req) <= 0:
 		return "keine freien slots"
 	case !InWindow(now, c.Schedule.Windows):
 		return "außerhalb der zeitfenster"
@@ -211,7 +283,13 @@ func (m *Manager) denyLocked(req AdmitRequest) string {
 		return "gpu-minuten für heute verbraucht"
 	}
 	if lim := c.Hardware.GPUUtilMeanMax; lim > 0 {
-		if u := m.hwWin.meanGPUUtil(); u >= lim {
+		u := m.hwWin.meanGPUUtil()
+		if m.displacesLocked(req) {
+			// Die Last der Aufträge, die es verdrängen darf, soll ein
+			// eigenes Gerät nicht aussperren.
+			u = m.hwWin.meanIdleGPUUtil()
+		}
+		if u >= lim {
 			return fmt.Sprintf("mittlere gpu-auslastung %.0f %% ≥ %.0f %%", u, lim)
 		}
 	}
@@ -223,7 +301,7 @@ func (m *Manager) denyLocked(req AdmitRequest) string {
 			return fmt.Sprintf("ram-reserve unterschritten (%.1f GiB frei)", s.RAMAvailGiB)
 		}
 	}
-	if reason := m.denyExtraLocked(now); reason != "" {
+	if reason := m.denyExtraLocked(now, min(len(m.foreign), c.Hardware.MaxParallelJobs-1)+1); reason != "" {
 		return reason
 	}
 	if ok, reason := m.pv.Decide(now); !ok {
@@ -266,14 +344,37 @@ func (m *Manager) EmergencyStop() error {
 }
 
 // SlotsNow liefert die aktuell freien Slots (0, wenn eine Grenze greift).
-// Nur diese Zahl geht ins Netz, nicht der Grund.
-func (m *Manager) SlotsNow() int {
+// Nur diese Zahl geht ins Netz, nicht der Grund. Für ein eigenes Gerät zählen
+// auch Slots, die es durch Verdrängen bekäme (spec/own-devices.md § 4).
+func (m *Manager) SlotsNow(ownDevice bool) int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.denyLocked(AdmitRequest{}) != "" {
+	req := AdmitRequest{OwnDevice: ownDevice}
+	if m.denyLocked(req) != "" {
 		return 0
 	}
-	return m.cfg.Hardware.MaxParallelJobs - len(m.foreign)
+	return m.slotsLocked(req)
+}
+
+// ForeignLevels: laufende Aufträge anderer Knoten je Stufe.
+type ForeignLevels struct {
+	OwnDevices int `json:"own_devices"`
+	Members    int `json:"members"`
+	Strangers  int `json:"strangers"`
+}
+
+func (m *Manager) levelsLocked() (l ForeignLevels) {
+	for _, s := range m.foreign {
+		switch s.level {
+		case levelOwnDevice:
+			l.OwnDevices++
+		case levelMember:
+			l.Members++
+		default:
+			l.Strangers++
+		}
+	}
+	return l
 }
 
 type Status struct {
@@ -282,11 +383,14 @@ type Status struct {
 	Since          *time.Time `json:"since,omitempty"` // seit wann pausiert oder gestoppt
 	OwnUse         bool       `json:"own_use"`
 	ForeignRunning int        `json:"foreign_running"`
-	SlotsNow       int        `json:"slots_now"`
-	GPUMinutesUsed float64    `json:"gpu_minutes_used_today"`
-	GPUUtilMean    float64    `json:"gpu_util_mean"`
-	PVOn           bool       `json:"pv_on"`
-	Blocked        string     `json:"blocked,omitempty"`
+	// ForeignLevels: ForeignRunning, aufgeteilt nach eigenen Geräten,
+	// Mitgliedern und Fremden.
+	ForeignLevels  ForeignLevels `json:"foreign_levels"`
+	SlotsNow       int           `json:"slots_now"`
+	GPUMinutesUsed float64       `json:"gpu_minutes_used_today"`
+	GPUUtilMean    float64       `json:"gpu_util_mean"`
+	PVOn           bool          `json:"pv_on"`
+	Blocked        string        `json:"blocked,omitempty"`
 	// Zusatzlast durch laufende Fremdaufträge; fehlt ohne Messung oder
 	// wenn keiner läuft.
 	ExtraPowerW  *float64 `json:"extra_power_w,omitempty"`
@@ -320,7 +424,7 @@ func (m *Manager) Status() Status {
 	return Status{
 		ExtraPowerW: extraPower, ExtraVRAMGiB: extraVRAM, Unmeasurable: m.unmeasurableLocked(),
 		Paused: m.paused, Stopped: m.stopped, Since: since, OwnUse: m.ownUse > 0,
-		ForeignRunning: len(m.foreign), SlotsNow: slots,
+		ForeignRunning: len(m.foreign), ForeignLevels: m.levelsLocked(), SlotsNow: slots,
 		GPUMinutesUsed: m.usage.Used(m.now()).Minutes(),
 		GPUUtilMean:    m.hwWin.meanGPUUtil(),
 		PVOn:           m.pv.On(), Blocked: reason,

@@ -82,7 +82,7 @@ async function refresh() {
   const r = s.resources;
   document.getElementById('rem').innerHTML =
     `<span class="pill">${s.provide ? 'Bereitstellung aktiv' : 'Bereitstellung aus'}</span> ` +
-    `<span class="pill">freie Slots: ${r.slots_now}</span> <span class="pill">Fremdjobs: ${r.foreign_running}</span> ` +
+    `<span class="pill">freie Slots: ${r.slots_now}</span> <span class="pill">Fremdjobs: ${r.foreign_running}${r.foreign_levels && r.foreign_levels.own_devices ? ` (eigene Geräte: ${r.foreign_levels.own_devices})` : ''}</span> ` +
     `<span class="pill">GPU-Minuten heute: ${r.gpu_minutes_used_today.toFixed(1)}</span> ` +
     (r.gpu_util_mean >= 0 ? `<span class="pill">GPU Ø ${r.gpu_util_mean.toFixed(0)} %</span> ` : '') +
     `<span class="pill">PV: ${r.pv_on ? 'Überschuss' : '–'}</span>` +

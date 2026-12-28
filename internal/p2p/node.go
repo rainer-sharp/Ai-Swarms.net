@@ -59,11 +59,13 @@ const (
 // Provider ist die lokale Seite, die fremde Teilaufträge ausführt.
 type Provider interface {
 	Offer() []protocol.AgentInfo
-	SlotsNow() int
+	// SlotsNow: freie Slots; für ein eigenes Gerät auch die, die es durch
+	// Verdrängen bekäme.
+	SlotsNow(ownDevice bool) int
 	// Loaded: ob das Modell je Agent geladen ist; unbekannte fehlen.
 	Loaded(ctx context.Context) map[string]bool
 	// Admit: Ressourcenmanager für einen fremden Teilauftrag an agentID.
-	Admit(public bool, agentID string) (*rem.Slot, error)
+	Admit(req rem.AdmitRequest, agentID string) (*rem.Slot, error)
 	RunLocal(ctx context.Context, agentID string, t orchestrator.Task) (protocol.Result, error)
 }
 
@@ -609,6 +611,11 @@ func (n *Node) Trusted(p peer.ID) bool {
 	return n.trusted[p]
 }
 
+// OwnDevice: Peer, dessen Aufträge denen anderer vorgehen (spec/own-devices.md
+// § 1): im privaten Netz alle, im offenen trusted_peers. Mitglieder eines
+// Mitgliedsnetzes sind vertraut, aber andere Leute.
+func (n *Node) OwnDevice(p peer.ID) bool { return n.member == nil && n.Trusted(p) }
+
 // CreditExempt: Peer, den die Kreditgrenze nie trifft (spec/credit.md § 4):
 // vertraute Peers, privates Netz, Mitglieder außer bei credit.members.
 func (n *Node) CreditExempt(p peer.ID) bool {
@@ -625,7 +632,7 @@ func (n *Node) Addrs() []string {
 
 // --- Fähigkeitsanzeigen ---
 
-func (n *Node) ownCapability() protocol.Capability {
+func (n *Node) ownCapability(to peer.ID) protocol.Capability {
 	accepts := []string{"trusted"}
 	if n.opts.AcceptsPublic {
 		accepts = append(accepts, "public")
@@ -637,7 +644,7 @@ func (n *Node) ownCapability() protocol.Capability {
 	}
 	if n.opts.Provide && n.opts.Provider != nil {
 		c.Agents = n.opts.Provider.Offer()
-		c.Availability.SlotsNow = n.opts.Provider.SlotsNow()
+		c.Availability.SlotsNow = n.opts.Provider.SlotsNow(n.OwnDevice(to))
 	}
 	return c
 }
@@ -664,7 +671,7 @@ func (n *Node) handleCapability(s network.Stream) {
 	}
 	defer s.Close()
 	_ = s.SetDeadline(time.Now().Add(10 * time.Second))
-	c := n.ownCapability()
+	c := n.ownCapability(s.Conn().RemotePeer())
 	if n.Trusted(s.Conn().RemotePeer()) {
 		n.addLoaded(context.Background(), &c)
 	}
