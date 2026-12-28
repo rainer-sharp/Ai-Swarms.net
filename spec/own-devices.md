@@ -1,0 +1,93 @@
+# Priority for own devices (phase 4)
+
+**English** · [Deutsch](de/own-devices.md)
+
+Status: **draft**, not implemented; discussion: [issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
+
+A node aborts foreign tasks as soon as it needs its models itself (`resources.prioritize_own_use`). That only covers requests that go through the node itself. A task from the operator's own laptop comes from another node, so the resource manager treats it like one from a stranger ([networks](../docs/networks.md#own-devices-count-as-foreign)). If a stranger's task holds the only slot (`hardware.max_parallel_jobs`, default 1), the laptop is refused with `keine freien slots` ("no free slots") and has to wait on its own computer.
+
+**Goals**
+
+1. Tasks from own devices go ahead of tasks from others, without the operator having to reserve slots.
+2. The limits of the operator stay in force; only the slot is freed.
+3. The aborted stranger does not lose the task, only time.
+
+**Already possible today:** an application that uses the node through [remote access](remote-access.md) with a key counts as own use and already has priority. This draft is for devices that run a node of their own.
+
+## 1. Levels
+
+| Level | Who | Displaces |
+|---|---|---|
+| 1 own use | requests through this node, also by remote access | all tasks of other nodes (as before, `prioritize_own_use`) |
+| 2 own device | peers of a private network (PSK); in the open network peers in `trusted_peers` | level 3 |
+| 3 others | members of a membership network, strangers | nothing |
+
+1. Members of a membership network are trusted, but they are other people; `trusted_peers` has no effect there, as before.
+2. The level follows from the network and the authenticated peer ID, never from a statement in the task. It therefore needs no new field in the protocol.
+3. Whoever enters a friend in `trusted_peers` gives them this priority as well. `docs/configuration.md` has to say so.
+
+## 2. Displacement
+
+1. If a task from an own device finds no free slot, the node first checks all other limits as if the slot were free: pause and stop, own use, time windows, GPU minutes, GPU utilisation, temperature, RAM reserve, extra load, energy. Only if none of them refuses does it abort a task. Nobody is aborted for a task that is then refused.
+2. It aborts exactly as many tasks of level 3 as needed, strangers before members, and among these the most recently started first, because the least work is lost there.
+3. Tasks of own devices never abort each other. If only they hold the slots, the new one is refused as before and tries again.
+4. The aborted task gives up its slot at once; the new one does not wait until the model server has stopped. For a short time both may be running; own use behaves the same way today.
+5. With `max_parallel_jobs: 0` there is nothing to displace.
+6. Choosing, aborting and occupying happen under one lock, so that two own devices do not displace the same task.
+
+**GPU utilisation:** `gpu_util_mean_max` (default 60 %) is a mean over `gpu_window_s` (default 120 s) and includes the load of foreign tasks. A stranger's task that has been running for a while pushes it above the limit, and the own device would be refused although the slot could be freed. For tasks from own devices, the node therefore only averages the samples without a foreign task; if there are none in the window, this limit does not apply. For all others the limit stays as it is. The temperature limit and `ram_reserve_gib` stay unchanged for everyone.
+
+## 3. The aborted coordinator
+
+1. The provider sends `TASK_CANCEL` with the reason `abbruch durch anbieter` ("aborted by provider"), as with own use. It does not say who caused it.
+2. **Change at the coordinator:** today it treats this reason as final. It goes on to the next candidate, but if there is none, the whole step fails, and the aborted attempt uses up a place in `max_subtasks`. In future the reason counts as temporarily unavailable, like a failed backend: the attempt returns its place, and if no other candidate is left, the coordinator tries again after about a second. If the provider then refuses with `keine kapazität` because the own device is still computing, the usual waiting time for busy providers applies, at most 2 minutes or until the deadline ([protocol](protocol-v0.1.md) § 7). This also corrects the case of own use.
+3. The abort does not change the rating: the competence profile only rates verdicts and feedback on successful steps. It stays visible in `steps[]` as `failed`.
+4. There is no receipt and no credit for aborted work, as before. The time counts towards the GPU minutes and the unchoking budget ([credit](credit.md) § 5), because it was used.
+
+Older coordinators treat the abort as final, as they already do with own use.
+
+## 4. Announcement
+
+`slots_now` towards an own device also counts the slots held by level 3. Otherwise it would see the node as busy and ask it last. If another limit applies, the value stays 0. Everyone else sees the free slots as before. The own device cannot tell from the number whether a slot is free or would be freed.
+
+## 5. Configuration and display
+
+```yaml
+resources:
+  prioritize_own_devices: true   # tasks from own devices displace tasks from others
+```
+
+Default `true`: with only own devices in the network nothing changes, because there is nobody to displace. `GET /api/status` shows the number of running tasks per level; the log names a displacement with both peers (`fremdauftrag verdrängt`).
+
+## 6. Threats
+
+| Attack | Countermeasure |
+|---|---|
+| A stranger pretends to be an own device | the level depends on the peer ID authenticated by the transport and on the key of the private network |
+| A compromised own device keeps displacing strangers | it can already use the node anyway; remove it from `trusted_peers` or change the key |
+| A stranger infers from aborts when the operator is active | already possible today with own use; the reason stays general |
+
+## 7. Several instances on one computer
+
+Private, group and open network run as separate instances, each with a resource manager of its own. An instance does not see that another one is computing. The displacement of § 2 therefore only works if the laptop reaches the **instance of the open network**, as a peer in its `trusted_peers`. A task through the private network does not displace a stranger in the open one.
+
+**Proposal for stage 2:** instances of the same operator name a common lock file (`resources.yield_lock`). An instance holds a shared lock on it while it runs a task of level 1 or 2; an instance with `yield: true` tests it once per second and treats a held lock like own use. The operating system releases the lock if a process crashes. The file contains nothing, neither peer ID nor network, so nothing links the identities outside the computer.
+
+## 8. Implementation in stages
+
+| Stage | Contents |
+|---|---|
+| 1 | levels, displacement, GPU utilisation, retry at the coordinator, `slots_now`, configuration, display |
+| 2 | common lock file for several instances (§ 7) |
+
+**Acceptance criteria, stage 1**
+
+- Unit tests (`internal/rem`): one slot held by a stranger, an own device is accepted and the stranger aborted; the other way round the stranger is refused; with a free slot nothing is aborted; with several strangers the most recent one goes, a member only after them; own devices do not displace each other; outside the time windows the own device is refused **and the stranger keeps running**; GPU utilisation of 100 % caused by a foreign task does not block an own device, without a foreign task it does.
+- Network tests (`internal/node`): the aborted coordinator moves to a second provider; with only one provider it gets its answer after the own device has finished, provided that is within 2 minutes and the deadline; `max_subtasks` is not charged; members abort nothing; `slots_now` differs between own device and stranger.
+- Hardware: a provider in the open network with one slot, a stranger with a long answer, a laptop in `trusted_peers`. The laptop gets its first token at most 2 s later than from the idle provider with the model loaded.
+
+## 9. Open questions
+
+1. **Stage 2 now or later?** Proposal: later, but it decides how useful the priority is for operators with separate instances.
+2. **Almost finished tasks:** should a stranger's task be allowed to finish if it only needs a few more seconds? Proposal: no. The provider does not know how long an answer will be, and the own device would wait on a guess.
+3. **Direct use of the model server:** requests sent straight to Ollama stay invisible to the node, apart from the GPU utilisation. Proposal: a separate issue.
