@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/own-devices.md)
 
-Status: stage 1 **implemented** (`internal/rem/manager.go`, `internal/p2p`), hardware test passed on 2026-12-28; stage 2 **implemented** (`internal/rem/yield.go`), hardware test pending; discussion: [issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
+Status: stage 1 **implemented** (`internal/rem/manager.go`, `internal/p2p`), stage 2 **implemented** (`internal/rem/yield.go`); hardware tests of both passed on 2026-12-28; discussion: [issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
 
 A node aborts foreign tasks as soon as it needs its models itself (`resources.prioritize_own_use`). That only covers requests that go through the node itself. A task from the operator's own laptop comes from another node, so the resource manager treats it like one from a stranger ([networks](../docs/networks.md#own-devices-count-as-foreign)). If a stranger's task holds the only slot (`hardware.max_parallel_jobs`, default 1), the laptop is refused with `keine freien slots` ("no free slots") and has to wait on its own computer.
 
@@ -117,6 +117,19 @@ resources:                                 # resources:
 | slot held by the stranger, all nodes with version 0.25.0 | none after 35 s, then stopped; the stranger was still running |
 
 The criterion (at most 2 s more) is met. The displaced stranger, with this provider as its only one, tried again and got its complete answer after 14.7 s in total. The GPU utilisation limit still applies to strangers: after a longer load, the provider refuses them until the mean has dropped, also one that was just displaced. The provider was a vLLM server, which computes several requests at once; with a server that works on one request at a time, the own device additionally waits until the aborted request has ended. Not tested on hardware: members of a membership network, several slots, and nodes at different sites.
+
+**Hardware test of stage 2 (2026-12-28):** same computers and model, but two instances on the GPU server, one with priority for the own device and one with `yield: true` for the stranger, each in a test network of its own.
+
+| Case | Result |
+|---|---|
+| both instances idle | first token of the own device after 0.053 s (median of 6, at most 0.054 s) |
+| stranger computing at the yielding instance | first token after 0.21 s (median of 6, at most 0.24 s); the stranger was aborted every time |
+| the same after 64 s of the stranger's load, mean GPU utilisation 67 % with a limit of 60 % | first token after 0.17 s |
+| the same without `yield_lock`, mean 74 % | own device refused because of the GPU utilisation, no token within 8 s; the stranger kept running |
+| request through the gateway of the instance with priority (own use) | stranger aborted |
+| instance with priority killed (`SIGKILL`) while holding the lock | the yielding instance was free again after 5 s |
+
+The criterion (at most 2 s more) is met. In one run the stranger was allowed to finish: it was aborted, refused during the 5 s afterwards and then got its answer. The own device does not wait for the abort here, because the instance with priority has a free slot and vLLM computes several requests at once; with a server that works on one request at a time, up to 0.25 s for the test of the lock are added, plus the time until the aborted request has ended. The GPU utilisation limit of the yielding instance was off, so that it did not refuse the stranger first. Not tested on hardware: Windows and macOS, containers, more than two instances.
 
 ## 9. Decisions and open questions
 

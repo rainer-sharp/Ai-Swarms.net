@@ -2,7 +2,7 @@
 
 [English](../own-devices.md) · **Deutsch**
 
-Stand: Ausbaustufe 1 **umgesetzt** (`internal/rem/manager.go`, `internal/p2p`), Hardwaretest am 28.12.2026 bestanden; Ausbaustufe 2 **umgesetzt** (`internal/rem/yield.go`), Hardwaretest steht aus; Diskussion: [Issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
+Stand: Ausbaustufe 1 **umgesetzt** (`internal/rem/manager.go`, `internal/p2p`), Ausbaustufe 2 **umgesetzt** (`internal/rem/yield.go`); Hardwaretests beider am 28.12.2026 bestanden; Diskussion: [Issue #19](https://github.com/rainer-sharp/Ai-Swarms.net/issues/19).
 
 Ein Knoten bricht Fremdaufträge ab, sobald er seine Modelle selbst braucht (`resources.prioritize_own_use`). Das gilt nur für Anfragen, die über den Knoten selbst laufen. Ein Auftrag vom eigenen Notebook kommt von einem anderen Knoten, der Ressourcenmanager behandelt ihn deshalb wie den eines Fremden ([Netze](../../docs/de/networks.md#eigene-geräte-zählen-als-fremd)). Belegt der Auftrag eines Fremden den einzigen Slot (`hardware.max_parallel_jobs`, Standard 1), wird das Notebook mit `keine freien slots` abgelehnt und muss am eigenen Rechner warten.
 
@@ -117,6 +117,19 @@ resources:                                 # resources:
 | Slot vom Fremden belegt, alle Knoten mit Version 0.25.0 | keines nach 35 s, dann abgebrochen; der Fremde lief noch |
 
 Das Kriterium (höchstens 2 s mehr) ist erfüllt. Der verdrängte Fremde, für den dies der einzige Anbieter war, versuchte es erneut und bekam seine vollständige Antwort nach insgesamt 14,7 s. Für Fremde gilt die Grenze der GPU-Auslastung weiter: Nach längerer Last lehnt der Anbieter sie ab, bis das Mittel gesunken ist, auch einen gerade verdrängten. Der Anbieter war ein vLLM-Server, der mehrere Anfragen zugleich rechnet; bei einem Server, der eine nach der anderen bearbeitet, wartet das eigene Gerät zusätzlich, bis die abgebrochene Anfrage beendet ist. Nicht auf Hardware getestet: Mitglieder eines Mitgliedsnetzes, mehrere Slots und Knoten an verschiedenen Standorten.
+
+**Hardwaretest der Ausbaustufe 2 (28.12.2026):** dieselben Rechner und dasselbe Modell, aber zwei Instanzen auf dem GPU-Server, eine mit Vorrang für das eigene Gerät und eine mit `yield: true` für den Fremden, jede in einem eigenen Testnetz.
+
+| Fall | Ergebnis |
+|---|---|
+| beide Instanzen unbelegt | erstes Token des eigenen Geräts nach 0,053 s (Median aus 6, höchstens 0,054 s) |
+| Fremder rechnet bei der Instanz, die weicht | erstes Token nach 0,21 s (Median aus 6, höchstens 0,24 s); der Fremde wurde jedes Mal abgebrochen |
+| ebenso nach 64 s Last des Fremden, mittlere GPU-Auslastung 67 % bei einer Grenze von 60 % | erstes Token nach 0,17 s |
+| ebenso ohne `yield_lock`, Mittel 74 % | eigenes Gerät wegen der GPU-Auslastung abgelehnt, kein Token in 8 s; der Fremde lief weiter |
+| Anfrage über das Gateway der Instanz mit Vorrang (eigene Nutzung) | Fremder abgebrochen |
+| Instanz mit Vorrang beendet (`SIGKILL`), während sie sperrte | die andere Instanz war nach 5 s wieder frei |
+
+Das Kriterium (höchstens 2 s mehr) ist erfüllt. In einem Lauf durfte der Fremde zu Ende kommen: Er wurde abgebrochen, in den 5 s danach abgelehnt und bekam dann seine Antwort. Das eigene Gerät wartet hier nicht auf den Abbruch, weil die Instanz mit Vorrang einen freien Slot hat und vLLM mehrere Anfragen zugleich rechnet; bei einem Server, der eine nach der anderen bearbeitet, kommen bis zu 0,25 s für die Prüfung der Sperre dazu und die Zeit, bis die abgebrochene Anfrage beendet ist. Die Grenze der GPU-Auslastung war bei der Instanz, die weicht, aus, damit sie den Fremden nicht vorher ablehnt. Nicht auf Hardware getestet: Windows und macOS, Container, mehr als zwei Instanzen.
 
 ## 9. Entscheidungen und offene Fragen
 
