@@ -40,7 +40,7 @@ Jeder Knoten führt für jeden Agenten, mit dem er arbeitet, je Fähigkeit eine 
 
 Glicko-2 statt einfachem Elo, weil es die Unsicherheit mitführt. Der Bandit (§ 3) braucht genau diese, um zwischen „schlecht“ und „unbekannt“ zu unterscheiden.
 
-Ablage: `<data_dir>/profile.json`, nur lokal, atomar geschrieben. Agenten werden nach Peer-ID und Agent-ID geführt (eigene als `local/<agent>`); weil jedes Netz eine eigene Peer-ID hat, bleiben Agenten verschiedener Netze getrennt. Werte von Agenten, die 90 Tage nicht beobachtet wurden, verlieren an Sicherheit (RD wächst wie in Glicko-2 vorgesehen um σ je Tag, höchstens bis zum Startwert 350).
+Ablage: `<data_dir>/profile.json`, nur lokal, atomar geschrieben. Agenten werden nach Peer-ID und Agent-ID geführt (eigene als `local/<agent>`); weil jedes Netz eine eigene Peer-ID hat, bleiben Agenten verschiedener Netze getrennt. Werte von Agenten, die 90 Tage nicht beobachtet wurden, verlieren an Sicherheit (RD wächst wie in Glicko-2 vorgesehen um σ je Tag, höchstens bis zum Startwert 350). Das Profil behält höchstens 2.000 Agenten; darüber fallen die am längsten nicht beurteilten weg, eigene nie.
 
 ### 2.2 Signale und Gewichte
 

@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 )
@@ -83,10 +84,13 @@ func skillOf(s Step, taskSkill string) string {
 	return taskSkill
 }
 
+// localPrefix: Anfang der Schlüssel eigener Agenten.
+const localPrefix = "local/"
+
 // AgentKey: Peer-ID und Agent-ID; eigene Agenten heißen "local/<agent>".
 func AgentKey(peerID, agentID string) string {
 	if peerID == "" {
-		peerID = "local"
+		return localPrefix + agentID
 	}
 	return peerID + "/" + agentID
 }
@@ -130,7 +134,13 @@ type agentProfile struct {
 	Family   string                    `json:"family,omitempty"`
 	Skills   map[string]*Rating        `json:"skills"`
 	Verifier map[string]*VerifierStats `json:"verifier,omitempty"`
+	// At: letzte Beurteilung; fehlt in älteren Dateien (Open leitet sie ab).
+	At time.Time `json:"at,omitzero"`
 }
+
+// maxAgents: Obergrenze der Agenten im Profil. Im offenen Netz wechseln die
+// Teilnehmer; darüber fällt weg, wer am längsten nicht beurteilt wurde.
+const maxAgents = 2000
 
 type task struct {
 	id      string
@@ -202,23 +212,60 @@ func Open(path string) *Profile {
 		_ = os.Rename(path, path+".bad")
 		return p
 	}
-	if f.Agents != nil {
-		p.agents = f.Agents
+	for k, a := range f.Agents {
+		if a == nil {
+			continue
+		}
+		if a.Skills == nil {
+			a.Skills = map[string]*Rating{}
+		}
+		if a.At.IsZero() {
+			for _, r := range a.Skills {
+				if r != nil && r.Updated.After(a.At) {
+					a.At = r.Updated
+				}
+			}
+		}
+		p.agents[k] = a
 	}
+	p.evict(maxAgents)
 	p.recipes, p.ctl = f.Recipes, f.Controls
 	p.FirstTokens.load(f.FirstToken, p.now())
 	return p
 }
 
+// evict löscht die am längsten nicht beurteilten Agenten, bis höchstens keep
+// übrig sind. Eigene bleiben: Ihre Zahl begrenzt die Konfiguration.
+func (p *Profile) evict(keep int) {
+	n := len(p.agents) - keep
+	if n <= 0 {
+		return
+	}
+	var keys []string
+	for k := range p.agents {
+		if !strings.HasPrefix(k, localPrefix) {
+			keys = append(keys, k)
+		}
+	}
+	slices.SortFunc(keys, func(a, b string) int { return p.agents[a].At.Compare(p.agents[b].At) })
+	for _, k := range keys[:min(n, len(keys))] {
+		delete(p.agents, k)
+	}
+}
+
+// agent liefert den Eintrag eines Agenten, der gerade beurteilt wird, und
+// legt ihn bei Bedarf an.
 func (p *Profile) agent(key, family string) *agentProfile {
 	a := p.agents[key]
 	if a == nil {
+		p.evict(maxAgents - 1)
 		a = &agentProfile{Skills: map[string]*Rating{}}
 		p.agents[key] = a
 	}
 	if family != "" {
 		a.Family = family
 	}
+	a.At = p.now().UTC().Truncate(time.Second)
 	return a
 }
 
@@ -255,11 +302,12 @@ func Reviewed(steps []Step, i int) int { return reviewed(steps, i) }
 func (p *Profile) VerifierTrusted(agent, skill string) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	return p.verifierTrusted(agent, skill)
+}
+
+func (p *Profile) verifierTrusted(agent, skill string) bool {
 	a := p.agents[agent]
-	if a == nil || a.Verifier[skill] == nil {
-		return false
-	}
-	return a.Verifier[skill].Trusted()
+	return a != nil && a.Verifier[skill] != nil && a.Verifier[skill].Trusted()
 }
 
 // reviewed: Index des Schritts, den der Prüfer in Schritt i beurteilt hat,
@@ -332,7 +380,7 @@ func (p *Profile) Record(ti TaskInfo) {
 			continue // nie sich selbst, nie dieselbe Familie
 		}
 		sk := skillOf(s, skill)
-		if !p.verifierStats(s.Agent, sk).Trusted() {
+		if !p.verifierTrusted(s.Agent, sk) {
 			continue
 		}
 		score := 0.0

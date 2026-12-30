@@ -40,7 +40,7 @@ For every agent it works with, each node keeps a rating per skill according to *
 
 Glicko-2 instead of simple Elo, because it carries the uncertainty along. The bandit (§ 3) needs exactly this to distinguish between "bad" and "unknown".
 
-Storage: `<data_dir>/profile.json`, local only, written atomically. Agents are keyed by peer ID and agent ID (own agents as `local/<agent>`); since every network has its own peer ID, agents of different networks are kept apart. Values of agents not observed for 90 days lose certainty (RD grows by σ per day, as provided for in Glicko-2, at most back to the starting value 350).
+Storage: `<data_dir>/profile.json`, local only, written atomically. Agents are keyed by peer ID and agent ID (own agents as `local/<agent>`); since every network has its own peer ID, agents of different networks are kept apart. Values of agents not observed for 90 days lose certainty (RD grows by σ per day, as provided for in Glicko-2, at most back to the starting value 350). The profile keeps at most 2,000 agents; beyond that, those not assessed for the longest time are dropped, own agents never.
 
 ### 2.2 Signals and weights
 
