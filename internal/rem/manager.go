@@ -33,6 +33,7 @@ type Manager struct {
 	ownUse   int
 	nextID   int
 	foreign  map[int]*Slot
+	billed   map[int]*Slot // bis Release, auch verdrängte: ihre Zeit zählt
 	lastDeny string
 	lock     *yieldLock // Vorrang über Instanzen hinweg (yield.go); nil: aus
 	// yieldUntil: bis dahin hat eine andere Instanz Vorrang (nur mit yield).
@@ -44,6 +45,7 @@ type Slot struct {
 	m       *Manager
 	id      int
 	started time.Time
+	booked  time.Time // bis hier zählt die Laufzeit schon als GPU-Zeit
 	level   level
 	peer    string
 	ctx     context.Context
@@ -62,12 +64,40 @@ func (s *Slot) Release() {
 		m := s.m
 		m.mu.Lock()
 		delete(m.foreign, s.id) // fehlt schon, wenn der Job verdrängt wurde
+		m.bookLocked(m.now())
+		delete(m.billed, s.id)
 		m.mu.Unlock()
-		now := m.now()
-		if err := m.usage.Add(now, now.Sub(s.started)); err != nil {
-			slog.Warn("gpu-minuten nicht gespeichert", "err", err)
-		}
+		m.saveUsage()
 	})
+}
+
+// bookLocked bucht die Laufzeit der laufenden Aufträge bis now, damit das
+// Tageslimit sie schon vor ihrem Ende sieht.
+func (m *Manager) bookLocked(now time.Time) {
+	for _, s := range m.billed {
+		if d := now.Sub(s.booked); d > 0 {
+			m.usage.Add(now, d)
+			s.booked = now
+		}
+	}
+}
+
+func (m *Manager) saveUsage() {
+	if err := m.usage.Save(); err != nil {
+		slog.Warn("gpu-minuten nicht gespeichert", "err", err)
+	}
+}
+
+// checkpointUsage speichert die Laufzeit laufender Aufträge; bei einem
+// Absturz fehlt höchstens die Zeit seit dem letzten Aufruf.
+func (m *Manager) checkpointUsage() {
+	m.mu.Lock()
+	n := len(m.billed)
+	m.bookLocked(m.now())
+	m.mu.Unlock()
+	if n > 0 {
+		m.saveUsage()
+	}
 }
 
 func New(cfg config.Resources, hw HWSensor, energy EnergySource, usage *UsageCounter) (*Manager, error) {
@@ -88,7 +118,7 @@ func New(cfg config.Resources, hw HWSensor, energy EnergySource, usage *UsageCou
 	return &Manager{
 		cfg: cfg, hw: hw, energy: energy, usage: usage, now: time.Now,
 		pv: NewPVController(cfg.Energy), hwWin: &window{span: span},
-		foreign: make(map[int]*Slot), extra: newExtraState(), lock: lock,
+		foreign: make(map[int]*Slot), billed: make(map[int]*Slot), extra: newExtraState(), lock: lock,
 	}, nil
 }
 
@@ -96,6 +126,8 @@ func New(cfg config.Resources, hw HWSensor, energy EnergySource, usage *UsageCou
 func (m *Manager) Run(ctx context.Context) {
 	hwT := time.NewTicker(5 * time.Second)
 	enT := time.NewTicker(15 * time.Second)
+	usT := time.NewTicker(time.Minute)
+	defer usT.Stop()
 	defer hwT.Stop()
 	defer enT.Stop()
 	if m.cfg.Yield {
@@ -111,6 +143,8 @@ func (m *Manager) Run(ctx context.Context) {
 			m.pollHW(ctx)
 		case <-enT.C:
 			m.pollEnergy(ctx)
+		case <-usT.C:
+			m.checkpointUsage()
 		}
 	}
 }
@@ -291,14 +325,17 @@ func (m *Manager) admit(req AdmitRequest) (*Slot, error) {
 	}
 	ctx, cancel := context.WithCancelCause(context.Background())
 	m.nextID++
-	s := &Slot{m: m, id: m.nextID, started: m.now(), level: req.level(), peer: req.Peer, ctx: ctx, cancel: cancel, unhold: func() {}}
+	now := m.now()
+	s := &Slot{m: m, id: m.nextID, started: now, booked: now, level: req.level(), peer: req.Peer, ctx: ctx, cancel: cancel, unhold: func() {}}
 	m.foreign[s.id] = s
+	m.billed[s.id] = s
 	return s, nil
 }
 
 func (m *Manager) denyLocked(req AdmitRequest) string {
 	c := m.cfg
 	now := m.now()
+	m.bookLocked(now)
 	switch {
 	case m.stopped:
 		return "teilnahme beendet (sofort-stopp)"

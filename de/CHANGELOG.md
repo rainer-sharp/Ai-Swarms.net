@@ -6,6 +6,11 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- **GPU-Minuten pro Tag zählen laufende Aufträge mit:** `schedule.gpu_minutes_per_day` sah nur beendete Aufträge; ein Knoten nahm deshalb neue an, obwohl die laufenden die Grenze schon ausgeschöpft hatten. Ihre Zeit zählt jetzt fortlaufend, auch in `GET /api/status`, und wird jede Minute gespeichert, sodass bei einem Absturz höchstens die letzte Minute fehlt. Laufende Aufträge werden an der Grenze nicht abgebrochen. Ein Auftrag über Mitternacht zählt am neuen Tag nur mit der Zeit nach Mitternacht. Ist `gpu-usage.json` beschädigt oder nicht lesbar, warnt der Knoten, statt stillschweigend bei null zu beginnen. ([Konfiguration](../docs/de/configuration.md))
+- **Speicher bei langer Laufzeit:** Der Koordinator behielt einen Eintrag für jeden Anbieter, den er je benutzt hatte. Jetzt behält er höchstens die 2.000 zuletzt benutzten; Einträge mit laufenden Teilaufträgen bleiben immer.
+
 ## [0.26.0] – 2026-12-28
 
 Wer seinen Rechner mit Fremden teilt, muss daran nicht mehr warten: Aufträge eigener Geräte verdrängen jetzt die anderer, auch über getrennte Instanzen auf demselben Rechner hinweg. Unter mehreren Anbietern desselben Modells bevorzugt der Koordinator einen, der es schon geladen hat, und was er über Antwortzeiten gelernt hat, übersteht einen Neustart. Ein vom Anbieter abgebrochener Auftrag wird erneut versucht, statt zu scheitern. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.26.0 und 0.13.x bis 0.25.0 arbeiten zusammen.

@@ -6,6 +6,11 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Fixed
+
+- **GPU minutes per day count running tasks:** `schedule.gpu_minutes_per_day` only saw finished tasks, so a node accepted new ones although those still running had already used up the limit. Their time now counts continuously, also in `GET /api/status`, and is saved every minute, so a crash loses at most the last minute. Running tasks are not aborted at the limit. A task running past midnight only counts towards the new day with the time after midnight. If `gpu-usage.json` is damaged or unreadable, the node warns instead of silently starting at zero. ([configuration](docs/configuration.md))
+- **Memory in long-running nodes:** the coordinator kept an entry for every provider it had ever used. It now keeps at most the 2,000 most recently used ones; entries with running subtasks always stay.
+
 ## [0.26.0] – 2026-12-28
 
 Whoever shares a computer with strangers no longer has to wait on it: tasks from own devices now displace those of others, also across separate instances on the same computer. Among several providers of the same model, the coordinator prefers one that has it loaded already, and what it has learned about response times survives a restart. A task aborted by its provider is tried again instead of failing. The protocol stays at version 0.1; nodes with 0.26.0 and 0.13.x to 0.25.0 work together.

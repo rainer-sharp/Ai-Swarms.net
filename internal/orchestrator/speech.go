@@ -228,6 +228,9 @@ func (o *Orchestrator) pickSpeech(agents []Agent, name, want, key string, now ti
 			o.voices.m = map[string]voiceChoice{}
 		}
 		o.voices.m[key] = voiceChoice{model: model, voice: voice, used: now}
+		pruneOldest(o.voices.m,
+			func(voiceChoice) bool { return false },
+			func(c voiceChoice) int64 { return c.used.UnixNano() })
 		o.voices.mu.Unlock()
 	}
 	return model, voice, cands, nil

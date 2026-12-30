@@ -4,7 +4,11 @@
 package rem
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -177,8 +181,9 @@ func TestGPUMeanAndTemperature(t *testing.T) {
 func TestGPUMinutesPersist(t *testing.T) {
 	path := t.TempDir() + "/usage.json"
 	u := LoadUsage(path)
-	now := time.Now()
-	if err := u.Add(now, 3*time.Minute); err != nil {
+	now := at("2026-10-14 12:00")
+	u.Add(now, 3*time.Minute)
+	if err := u.Save(); err != nil {
 		t.Fatal(err)
 	}
 	if got := LoadUsage(path).Used(now); got != 3*time.Minute {
@@ -186,6 +191,152 @@ func TestGPUMinutesPersist(t *testing.T) {
 	}
 	if got := LoadUsage(path).Used(now.Add(48 * time.Hour)); got != 0 {
 		t.Fatalf("tageswechsel nicht zurückgesetzt: %v", got)
+	}
+}
+
+// Das Tageslimit sieht laufende Aufträge, sperrt aber nur neue.
+func TestGPUMinutesCountRunning(t *testing.T) {
+	path := t.TempDir() + "/usage.json"
+	cfg := config.Default().Resources
+	cfg.Schedule.Windows = nil
+	cfg.Schedule.GPUMinutesPerDay = 180
+	cfg.Energy.Mode = "off"
+	cfg.Hardware.MaxParallelJobs = 3
+	usage := LoadUsage(path)
+	now := at("2026-10-14 12:00")
+	usage.Add(now, 175*time.Minute)
+	m, err := New(cfg, nil, nil, usage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.now = func() time.Time { return now }
+	admit := func() *Slot {
+		t.Helper()
+		s, err := m.Admit(AdmitRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	used := func(want time.Duration) {
+		t.Helper()
+		if got := m.Status().GPUMinutesUsed; got != want.Minutes() {
+			t.Fatalf("%v minuten verbraucht, erwartet %v", got, want.Minutes())
+		}
+	}
+	a := admit()
+	now = now.Add(2 * time.Minute)
+	b := admit()
+	now = now.Add(2 * time.Minute) // a 4, b 2
+	used(181 * time.Minute)
+	if _, err := m.Admit(AdmitRequest{}); err == nil {
+		t.Fatal("über dem tageslimit angenommen")
+	}
+	if a.Context().Err() != nil || b.Context().Err() != nil {
+		t.Fatal("laufender auftrag am tageslimit abgebrochen")
+	}
+	m.checkpointUsage()
+	if got := LoadUsage(path).Used(now); got != 181*time.Minute {
+		t.Fatalf("nach absturz %v", got)
+	}
+	a.Release()
+	now = now.Add(time.Minute)
+	b.Release()
+	used(182 * time.Minute) // nichts doppelt
+	if got := LoadUsage(path).Used(now); got != 182*time.Minute {
+		t.Fatalf("gespeichert %v", got)
+	}
+}
+
+// Ein verdrängter Auftrag zählt, bis er wirklich endet.
+func TestGPUMinutesDisplaced(t *testing.T) {
+	m := newTestManager(t, func(c *config.Resources) {
+		c.PrioritizeOwnDevices = true
+		c.Hardware.MaxParallelJobs = 1
+	})
+	now := at("2026-10-14 12:00")
+	m.now = func() time.Time { return now }
+	victim, err := m.Admit(AdmitRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(5 * time.Minute)
+	own, err := m.Admit(AdmitRequest{OwnDevice: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now = now.Add(time.Minute)
+	victim.Release()
+	own.Release()
+	if got := m.Status().GPUMinutesUsed; got != 7 {
+		t.Fatalf("%v minuten, erwartet 7", got)
+	}
+}
+
+func TestGPUMinutesMidnight(t *testing.T) {
+	for _, status := range []bool{false, true} { // true: auch zwischendurch gebucht
+		m := newTestManager(t, nil)
+		now := at("2026-10-14 23:50")
+		m.now = func() time.Time { return now }
+		s, err := m.Admit(AdmitRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if status {
+			now = at("2026-10-14 23:55")
+			if got := m.Status().GPUMinutesUsed; got != 5 {
+				t.Fatalf("vor mitternacht %v minuten, erwartet 5", got)
+			}
+		}
+		now = at("2026-10-15 00:20")
+		s.Release()
+		if got := m.Status().GPUMinutesUsed; got != 20 {
+			t.Fatalf("nach mitternacht %v minuten, erwartet 20", got)
+		}
+	}
+}
+
+func TestLoadUsageDamaged(t *testing.T) {
+	var log bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	defer slog.SetDefault(old)
+	now := at("2026-10-14 12:00")
+	dir := t.TempDir()
+	cases := []struct {
+		name, data string
+		warn       bool
+	}{
+		{"fehlt", "", false},
+		{"gültig", `{"date":"2026-10-14","secs":60}`, false},
+		{"abgeschnitten", `{"date":"2026-10-14","se`, true},
+		{"falscher typ", `{"secs":60,"date":5}`, true},
+		{"negativ", `{"date":"2026-10-14","secs":-60}`, true},
+		{"verzeichnis", "", true},
+	}
+	for _, c := range cases {
+		path := filepath.Join(dir, c.name)
+		switch {
+		case c.name == "verzeichnis":
+			if err := os.Mkdir(path, 0o700); err != nil {
+				t.Fatal(err)
+			}
+		case c.data != "":
+			if err := os.WriteFile(path, []byte(c.data), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		log.Reset()
+		want := time.Duration(0)
+		if c.name == "gültig" {
+			want = time.Minute
+		}
+		if got := LoadUsage(path).Used(now); got != want {
+			t.Errorf("%s: %v verbraucht, erwartet %v", c.name, got, want)
+		}
+		if got := log.Len() > 0; got != c.warn {
+			t.Errorf("%s: warnung %v, erwartet %v (%s)", c.name, got, c.warn, log.String())
+		}
 	}
 }
 

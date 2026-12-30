@@ -25,14 +25,24 @@ import (
 
 type partProvider struct {
 	inflight int
+	lastPick int64   // laufende Nummer der letzten Wahl
 	perItem  float64 // gleitender Mittelwert, Sekunden je Text oder Dokument; 0: unbekannt
 }
 
 // partBook: ein Buch je Art von Auftrag (Embeddings, Reranking).
 type partBook struct {
 	mu    sync.Mutex
+	seq   int64
 	prov  map[string]*partProvider
 	freed chan struct{} // wird bei jeder Freigabe geschlossen und ersetzt
+}
+
+// peek liest den Stand eines Anbieters, ohne ihn anzulegen.
+func (b *partBook) peek(a Agent) partProvider {
+	if p := b.prov[a.key()]; p != nil {
+		return *p
+	}
+	return partProvider{}
 }
 
 func (b *partBook) get(key string) *partProvider {
@@ -64,7 +74,7 @@ func (b *partBook) pick(cands []Agent, skip func(Agent) bool) (Agent, bool) {
 	defer b.mu.Unlock()
 	known := 0.0 // für unbekannte Anbieter: der schnellste bekannte, damit sie drankommen
 	for _, a := range cands {
-		if t := b.get(a.key()).perItem; t > 0 && (known == 0 || t < known) {
+		if t := b.peek(a).perItem; t > 0 && (known == 0 || t < known) {
 			known = t
 		}
 	}
@@ -75,20 +85,26 @@ func (b *partBook) pick(cands []Agent, skip func(Agent) bool) (Agent, bool) {
 		if skip(a) {
 			continue
 		}
-		p := b.get(a.key())
+		p := b.peek(a)
 		t := p.perItem
 		if t == 0 {
 			t = known
 		}
 		queue := float64(p.inflight/partWorkers(a) + 1)
-		if sc := queue * t; best < 0 || sc < score || sc == score && b.get(cands[best].key()).inflight >= partWorkers(cands[best]) {
+		if sc := queue * t; best < 0 || sc < score || sc == score && b.peek(cands[best]).inflight >= partWorkers(cands[best]) {
 			best, score = i, sc
 		}
 	}
-	if best < 0 || b.get(cands[best].key()).inflight >= partWorkers(cands[best]) {
+	if best < 0 || b.peek(cands[best]).inflight >= partWorkers(cands[best]) {
 		return Agent{}, false
 	}
-	b.get(cands[best].key()).inflight++
+	p := b.get(cands[best].key())
+	b.seq++
+	p.inflight++
+	p.lastPick = b.seq
+	pruneOldest(b.prov,
+		func(p *partProvider) bool { return p.inflight > 0 },
+		func(p *partProvider) int64 { return p.lastPick })
 	return cands[best], true
 }
 

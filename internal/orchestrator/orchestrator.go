@@ -433,10 +433,15 @@ func (l *loadTracker) begin(a Agent) func() {
 	s.inflight++
 	s.lastPick = l.seq
 	l.peers[a.PeerID]++
+	pruneOldest(l.agents,
+		func(s *agentLoad) bool { return s.inflight > 0 },
+		func(s *agentLoad) int64 { return int64(s.lastPick) })
 	return func() {
 		l.mu.Lock()
 		s.inflight--
-		l.peers[a.PeerID]--
+		if l.peers[a.PeerID]--; l.peers[a.PeerID] == 0 {
+			delete(l.peers, a.PeerID)
+		}
 		l.mu.Unlock()
 	}
 }

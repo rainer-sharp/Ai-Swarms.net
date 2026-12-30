@@ -3,6 +3,7 @@
 /dist/
 /todo.md
 /review.md
+/analyse.md
 # Python
 __pycache__/
 *.pyc
