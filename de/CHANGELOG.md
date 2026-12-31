@@ -6,10 +6,15 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **`reduced`: Passwörter und Schlüssel werden ersetzt:** Fremde Knoten bekommen jetzt `[SECRET_1]` statt privater Schlüssel, Zugangsschlüssel mit bekannter Form (unter anderem OpenAI, Anthropic, GitHub, AWS, Google, Slack, JWT) und Werten, die der Text als Passwort oder Schlüssel benennt (`password=…`, „mein Passwort ist …“, JSON-Felder), auch dort, wo dasselbe Passwort ohne Benennung steht. Bisher wurden nur Zugangsdaten in URLs erkannt. Ein Passwort, das nichts als solches ausweist, wird weiterhin nicht gefunden; was den vertrauten Kreis nicht verlassen darf, gehört zu `trusted`. ([Freigabeklassen](../spec/de/privacy-classes.md), Regel 9)
+
 ### Behoben
 
 - **GPU-Minuten pro Tag zählen laufende Aufträge mit:** `schedule.gpu_minutes_per_day` sah nur beendete Aufträge; ein Knoten nahm deshalb neue an, obwohl die laufenden die Grenze schon ausgeschöpft hatten. Ihre Zeit zählt jetzt fortlaufend, auch in `GET /api/status`, und wird jede Minute gespeichert, sodass bei einem Absturz höchstens die letzte Minute fehlt. Laufende Aufträge werden an der Grenze nicht abgebrochen. Ein Auftrag über Mitternacht zählt am neuen Tag nur mit der Zeit nach Mitternacht. Ist `gpu-usage.json` beschädigt oder nicht lesbar, warnt der Knoten, statt stillschweigend bei null zu beginnen. ([Konfiguration](../docs/de/configuration.md))
 - **Speicher bei langer Laufzeit:** Der Koordinator behielt einen Eintrag für jeden Anbieter, den er je benutzt hatte. Jetzt behält er höchstens die 2.000 zuletzt benutzten; Einträge mit laufenden Teilaufträgen bleiben immer. Auch das Kompetenzprofil (`profile.json`) behält höchstens 2.000 Agenten und löscht die am längsten nicht beurteilten, eigene nie; bisher wuchs es mit jedem beurteilten Agenten und wurde bei jedem Auftrag ganz neu geschrieben. ([Kooperation](../spec/de/cooperation.md) § 2.1)
+- **Kredit-Boni werden mit ihren Quittungen aufgeräumt:** Der Knoten merkte sich für die Boni jede Quittung eigener Aufträge bis zum Neustart und kürzte das Journal `credit-bonus.jsonl` nie; auch ein Kreditkonto behielt er für jeden Peer, mit dem er je Arbeit getauscht hatte. Alle drei fallen jetzt weg, wenn der Quittungsspeicher die Quittungen entfernt. Gefunden in einem [Langzeittest über 24 Stunden](../bench/de/report-soak.md) mit wechselnden Teilnehmern. ([Kredit](../spec/de/credit.md) § 6.1)
 
 ## [0.26.0] – 2026-12-28
 

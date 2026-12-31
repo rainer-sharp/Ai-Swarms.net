@@ -49,7 +49,7 @@ Herkunft laut Heap-Profilen in MiB (Stichprobe, daher auf etwa 1 MiB genau; jede
 | Kompetenzprofil | 1,5 → 1,0 | – | 2.000 Agenten |
 | Übriges | 8,1 → 12,6 | 10,1 → 18,6 | siehe unten |
 
-- **Kredit-Boni** (`internal/credit`): Der Knoten merkt sich jede Quittung für eigene Aufträge und jeden Bonus, damit eine spätere Bewertung noch gebucht werden kann. Löscht der Quittungsspeicher alte Quittungen, bleiben diese Einträge stehen. Auch das Journal `credit-bonus.jsonl` (1,7 MB nach 24 h) wird nie gekürzt, auch nicht beim Start.
+- **Kredit-Boni** (`internal/credit`): Der Knoten merkt sich jede Quittung für eigene Aufträge und jeden Bonus, damit eine spätere Bewertung noch gebucht werden kann. Löscht der Quittungsspeicher alte Quittungen, bleiben diese Einträge stehen. Auch das Journal `credit-bonus.jsonl` (1,7 MB nach 24 h) wird nie gekürzt, auch nicht beim Start. *Nach diesem Lauf behoben:* Boni, Journal und Konten werden jetzt zusammen mit den Quittungen aufgeräumt; der Lauf wurde nicht wiederholt.
 - **Kreditkonten:** ein Eintrag je Peer, mit dem der Knoten je Arbeit getauscht hat, ebenfalls bis zum Neustart. Viel kleiner.
 - **Übriges** ist vor allem Text aus gelesenen Nachrichten. Das passt zu den Quittungen, die solchen Text behalten; das Profil belegt es aber nicht.
 - **Dateien:** `receipts.jsonl` wuchs auf 61 MB und ist wie die Quittungen begrenzt. Das Log des Koordinators wuchs um 16 MB am Tag; der Knoten rotiert es nicht selbst.

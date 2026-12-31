@@ -193,6 +193,11 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 		return nil, err
 	}
 	store.Subscribe(n.bonuses.Receipt)
+	if err := n.bonuses.Compact(); err != nil {
+		slog.Warn("kredit: journal der boni nicht gekürzt", "err", err)
+	}
+	store.SubscribeDropped(n.bonuses.Forget)
+	store.SubscribeDropped(n.credit.Forget)
 	if n.Profile != nil {
 		n.Profile.OnSignal = n.bonusSignal
 	}

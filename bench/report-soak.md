@@ -49,7 +49,7 @@ Origin according to the heap profiles, in MiB (sampled, so accurate to about 1 M
 | Competence profile | 1.5 → 1.0 | – | 2,000 agents |
 | Other | 8.1 → 12.6 | 10.1 → 18.6 | see below |
 
-- **Credit bonuses** (`internal/credit`): the node remembers every receipt for its own tasks and every bonus so that a later assessment can still be booked. If the receipt store drops old receipts, these entries stay. The journal `credit-bonus.jsonl` (1.7 MB after 24 h) is never shortened either, not even at the start.
+- **Credit bonuses** (`internal/credit`): the node remembers every receipt for its own tasks and every bonus so that a later assessment can still be booked. If the receipt store drops old receipts, these entries stay. The journal `credit-bonus.jsonl` (1.7 MB after 24 h) is never shortened either, not even at the start. *Fixed after this run:* bonuses, journal and accounts are now cleaned up together with the receipts; the run was not repeated.
 - **Credit accounts:** one entry per peer the node ever exchanged work with, likewise kept until the restart. Far smaller.
 - **Other** is mainly text from decoded messages. It fits the receipts, which keep such text, but the profile does not prove it.
 - **Files:** `receipts.jsonl` grew to 61 MB and is bounded like the receipts. The coordinator's log grew by 16 MB per day; the node does not rotate it itself.

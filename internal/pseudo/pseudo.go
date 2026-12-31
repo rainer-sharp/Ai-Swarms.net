@@ -4,8 +4,8 @@
 // Package pseudo ersetzt persönliche Daten durch Platzhalter wie [PERSON_1]
 // oder [EMAIL_2] und tauscht sie in Antworten zurück (Freigabeklasse reduced,
 // spec/privacy-classes.md). Feste Regeln erkennen E-Mail-Adressen,
-// Telefonnummern, IBAN, Kartennummern, IP-Adressen und URLs mit Zugangsdaten;
-// Namen, Firmen und Orte kommen von außen (eigene Liste, Erkennung durch ein
+// Telefonnummern, IBAN, Kartennummern, IP-Adressen, URLs mit Zugangsdaten
+// sowie Passwörter und Schlüssel (secret.go); Namen, Firmen und Orte kommen von außen (eigene Liste, Erkennung durch ein
 // eigenes Modell).
 package pseudo
 
@@ -34,6 +34,7 @@ const (
 	Card     Kind = "CARD"
 	IP       Kind = "IP"
 	URL      Kind = "URL"
+	Secret   Kind = "SECRET" // Passwort, Zugangsschlüssel, privater Schlüssel
 )
 
 // Kinds, die von außen kommen dürfen (Liste, Modell).
@@ -43,19 +44,28 @@ var namedKinds = []Kind{Person, Org, Location, Term}
 func ValidNamedKind(k Kind) bool { return slices.Contains(namedKinds, k) }
 
 // placeholderRe erkennt Platzhalter in Antworten.
-var placeholderRe = regexp.MustCompile(`\[(PERSON|ORG|LOCATION|TERM|EMAIL|PHONE|IBAN|CARD|IP|URL)_(\d{1,4})\]`)
+var placeholderRe = regexp.MustCompile(`\[(PERSON|ORG|LOCATION|TERM|EMAIL|PHONE|IBAN|CARD|IP|URL|SECRET)_(\d{1,4})\]`)
 
 // maxPlaceholderLen: längster Platzhalter, etwa [LOCATION_9999].
 const maxPlaceholderLen = len("[LOCATION_9999]")
 
-// Regeln für Werte mit fester Form. Reihenfolge: erst die spezifischeren.
-var rules = []struct {
+type rule struct {
 	kind  Kind
 	re    *regexp.Regexp
 	check func(string) bool
-}{
+}
+
+// blockRules: Werte, die andere Funde enthalten können; sie kommen vor allen
+// anderen Regeln.
+var blockRules = []rule{
+	{Secret, keyBlockRe, nil},
 	// URL mit Benutzer und Passwort: schützt Zugangsdaten, nicht jede URL.
 	{URL, regexp.MustCompile(`\b[a-zA-Z][a-zA-Z0-9+.-]*://[^\s/:@]+:[^\s/@]+@[^\s]+`), nil},
+}
+
+// rules: Regeln für Werte mit fester Form. Reihenfolge: erst die
+// spezifischeren.
+var rules = []rule{
 	{Email, regexp.MustCompile(`\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b`), nil},
 	{IBAN, regexp.MustCompile(`\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,4})?\b`), validIBAN},
 	{Card, regexp.MustCompile(`\b\d{4}(?:[ -]?\d{4}){2}[ -]?\d{1,7}\b`), luhn},
@@ -72,6 +82,7 @@ type Mapping struct {
 	forward map[string]string // Original → Platzhalter
 	reverse map[string]string // Platzhalter → Original
 	named   []string          // von außen gemeldete Werte, längste zuerst
+	secrets []string          // gefundene Geheimnisse, längste zuerst
 	count   map[Kind]int
 }
 
@@ -97,7 +108,11 @@ func (m *Mapping) Add(kind Kind, value string) {
 			m.addLocked(Person, part)
 		}
 	}
-	slices.SortStableFunc(m.named, func(a, b string) int { return len(b) - len(a) })
+	sortLongest(m.named)
+}
+
+func sortLongest(s []string) {
+	slices.SortStableFunc(s, func(a, b string) int { return len(b) - len(a) })
 }
 
 func (m *Mapping) addLocked(kind Kind, value string) {
@@ -158,6 +173,15 @@ func (m *Mapping) Len() int {
 func (m *Mapping) Apply(text string) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	text = m.secretsLocked(m.fixedLocked(text, blockRules))
+	text = m.fixedLocked(text, rules)
+	for _, v := range m.named {
+		text = replaceWord(text, v, m.forward[v])
+	}
+	return text
+}
+
+func (m *Mapping) fixedLocked(text string, rules []rule) string {
 	for _, r := range rules {
 		text = r.re.ReplaceAllStringFunc(text, func(s string) string {
 			if r.check != nil && !r.check(s) {
@@ -165,9 +189,6 @@ func (m *Mapping) Apply(text string) string {
 			}
 			return m.assignLocked(r.kind, s)
 		})
-	}
-	for _, v := range m.named {
-		text = replaceWord(text, v, m.forward[v])
 	}
 	return text
 }
@@ -212,7 +233,7 @@ func (m *Mapping) Revert(text string) string {
 }
 
 // Hint: Anweisung für ein Modell, das pseudonymisierten Text bekommt.
-const Hint = "Der Text enthält Platzhalter wie [PERSON_1], [ORG_1] oder [EMAIL_1] für persönliche Daten. " +
+const Hint = "Der Text enthält Platzhalter wie [PERSON_1], [ORG_1] oder [SECRET_1] für persönliche Daten und Geheimnisse. " +
 	"Übernimm sie unverändert, wo du dich auf sie beziehst, und versuche nicht, sie zu erraten."
 
 // View nummeriert die Platzhalter für einen Teilauftrag neu, in der

@@ -4,9 +4,12 @@
 package credit
 
 import (
+	"bytes"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -156,5 +159,70 @@ func TestBonusJournal(t *testing.T) {
 	}
 	if n := h2.b.Totals(); n[BonusQuality] != 1 || n[BonusVerifier] != 1 || n[BonusFailed] != 1 {
 		t.Fatalf("zähler %v", n)
+	}
+}
+
+// TestBonusForget: Entfernt der Quittungsspeicher Quittungen, fallen ihre Boni
+// aus Speicher und Journal; Konten ohne Quittung verschwinden. Junge Signale
+// ohne Quittung warten weiter, alte nicht.
+func TestBonusForget(t *testing.T) {
+	dir, now := t.TempDir(), time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
+	h := newBonusHub(t, dir, now)
+	other := rcpt("c", now)
+	other.Provider = "anderer"
+	for _, r := range []receipt.Receipt{rcpt("a", now), rcpt("b", now), other} {
+		h.add(r)
+		if err := h.b.Signal(r.SubtaskID, BonusQuality); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_ = h.b.Signal("eigen-alt", BonusQuality)
+	h.now = now.Add(25 * time.Hour)
+	_ = h.b.Signal("wartet", BonusQuality)
+
+	dropped := []receipt.Receipt{rcpt("a", now), other}
+	h.b.Forget(dropped)
+	h.l.Forget(dropped)
+	if len(h.b.receipts) != 1 || len(h.b.state) != 1 || len(h.b.pending) != 1 || len(h.b.order) != 1 {
+		t.Fatalf("behalten: %d quittungen, %d boni, %d wartend, %d in der reihe", len(h.b.receipts), len(h.b.state), len(h.b.pending), len(h.b.order))
+	}
+	if len(h.l.acc) != 2 || h.l.Account(me, peer).Receipts != 1 {
+		t.Fatalf("%d konten, %+v", len(h.l.acc), h.l.Account(me, peer))
+	}
+	data, err := os.ReadFile(filepath.Join(dir, BonusFile))
+	if err != nil || strings.Count(string(data), "\n") != 2 || !strings.Contains(string(data), `"b"`) || !strings.Contains(string(data), `"wartet"`) {
+		t.Fatalf("journal %q: %v", data, err)
+	}
+	// Die wartende Quittung bekommt ihren Bonus, auch nach einem Neustart.
+	h2 := newBonusHub(t, dir, h.now)
+	h2.add(rcpt("b", now))
+	h2.add(rcpt("wartet", h.now))
+	if h2.b.Factor("b") != 1.5 || h2.b.Factor("wartet") != 1.5 {
+		t.Fatalf("faktoren %v %v", h2.b.Factor("b"), h2.b.Factor("wartet"))
+	}
+}
+
+// TestBonusBounded: Mit einer Höchstzahl an Quittungen wachsen weder Boni
+// noch Journal noch Konten, auch bei immer neuen Anbietern.
+func TestBonusBounded(t *testing.T) {
+	const keep = 200
+	h := newBonusHub(t, t.TempDir(), time.Now())
+	var kept []receipt.Receipt
+	for i := range 3000 {
+		r := rcpt(fmt.Sprintf("s%d", i), h.now)
+		r.Provider = fmt.Sprintf("p%d", i)
+		h.add(r)
+		_ = h.b.Signal(r.SubtaskID, BonusQuality)
+		if kept = append(kept, r); len(kept) > keep+keep/10 {
+			n := len(kept) - keep
+			h.b.Forget(kept[:n])
+			h.l.Forget(kept[:n])
+			kept = kept[n:]
+		}
+	}
+	limit := keep + keep/10
+	data, _ := os.ReadFile(h.b.path)
+	if n := bytes.Count(data, []byte("\n")); len(h.b.receipts) > limit || len(h.b.state) > limit || len(h.l.acc) > 2*limit || n > limit {
+		t.Fatalf("%d quittungen, %d boni, %d konten, %d zeilen", len(h.b.receipts), len(h.b.state), len(h.l.acc), n)
 	}
 }

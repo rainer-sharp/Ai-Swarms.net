@@ -96,7 +96,7 @@ Boni sind lokale Faktoren auf die Einheiten einer Quittung, gesetzt vom Knoten, 
 2. Die Faktoren einer Quittung multiplizieren sich; das Produkt MUSS zwischen × 0,5 und × 2 bleiben. Jeder Bonus zählt je Quittung höchstens einmal.
 3. Signale können lange nach der Quittung kommen (Rückmeldungen, Code-Prüfungen eines Auftrags). Der Knoten bucht den Unterschied zum Zeitpunkt der Quittung, damit ein später Bonus verblasst wie die Arbeit selbst (§ 3).
 4. Als Endantwort übernommen zu werden bringt nichts: Beim Muster `single` träfe das auf fast jede Antwort zu und höbe nur alle Einheiten an (§ 10, Frage 6).
-5. Der Knoten führt seine Boni in einem lokalen Journal neben den Quittungen, damit die Konten einen Neustart überstehen.
+5. Der Knoten führt seine Boni in einem lokalen Journal neben den Quittungen, damit die Konten einen Neustart überstehen. Fällt eine Quittung weg (§ 3), gehen ihre Boni mit, aus dem Speicher und aus dem Journal; Signale, die noch auf eine Quittung warten, bleiben 24 Stunden. Ein Konto, dessen letzte Quittung weggefallen ist, wird entfernt.
 
 ### 6.2 Relay-Quittungen (zurückgestellt, § 9)
 

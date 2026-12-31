@@ -333,3 +333,78 @@ func TestReducedInvalidToolArgsStayTrusted(t *testing.T) {
 		t.Fatalf("fremd aufgerufen %v, fehler %v", called, err)
 	}
 }
+
+// TestReducedSecrets: Ein Passwort, das nur der Verlauf als solches benennt,
+// sieht ein Fremder auch in der gekürzten Aufgabe nicht; in der Antwort steht
+// es wieder.
+func TestReducedSecrets(t *testing.T) {
+	var seen string
+	fn := map[string]func(Task) (string, error){
+		"eigen": func(t Task) (string, error) {
+			if strings.Contains(t.Messages[0].Content, "nur das Nötigste") {
+				return `{"task":"Warum scheitert die Anmeldung mit Sommer2026! am Server?"}`, nil
+			}
+			return `{"entities":[]}`, nil
+		},
+		"fremd": func(t Task) (string, error) {
+			for _, m := range t.Messages {
+				seen += m.Content + "\n"
+			}
+			return "Prüfe, ob [SECRET_1] stimmt.", nil
+		},
+	}
+	o := &Orchestrator{Dir: reducedDir, Exec: &fakeExec{fn: fn}}
+	ans, err := o.Run(context.Background(), Request{Pattern: PatternSingle, Privacy: protocol.PrivacyReduced, Agents: []string{"fremd"},
+		Messages: []protocol.ChatMessage{{Role: "user", Content: "Mein Passwort: Sommer2026!"}, {Role: "assistant", Content: "Gut."},
+			{Role: "user", Content: "Warum geht die Anmeldung nicht?"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(seen, "Sommer2026") || !strings.Contains(seen, "Anmeldung mit [SECRET_1] am Server") {
+		t.Fatalf("fremder sieht:\n%s", seen)
+	}
+	if ans.Content != "Prüfe, ob Sommer2026! stimmt." {
+		t.Fatalf("antwort %q", ans.Content)
+	}
+}
+
+// TestReducedSecretsInToolJSON: In JSON benennt der Name des Felds das
+// Geheimnis; ersetzt wird es überall in der Anfrage.
+func TestReducedSecretsInToolJSON(t *testing.T) {
+	var seen string
+	ex := resultExec{
+		"eigen": func(Task) protocol.Result {
+			return protocol.Result{Result: protocol.ResultBody{Status: protocol.StatusOK, Content: `{"entities":[]}`}}
+		},
+		"fremd": func(t Task) protocol.Result {
+			for _, m := range t.Messages {
+				seen += m.Content
+				for _, c := range m.ToolCalls {
+					seen += c.Function.Arguments
+				}
+			}
+			return protocol.Result{Result: protocol.ResultBody{Status: protocol.StatusOK, Content: "fertig"}}
+		},
+	}
+	dir := staticDir{
+		{ID: "eigen", Local: true, Family: "mistral", Skills: []string{"general"}},
+		{ID: "fremd", PeerID: "p9", Family: "qwen", Skills: []string{"general"}, Tools: true, ToolsAllow: []string{"lookup"}},
+	}
+	o := &Orchestrator{Dir: dir, Exec: ex}
+	_, err := o.Run(context.Background(), Request{Pattern: PatternSingle, Privacy: protocol.PrivacyReduced, Agents: []string{"fremd"},
+		Tools: json.RawMessage(`[{"type":"function","function":{"name":"lookup"}}]`),
+		Messages: []protocol.ChatMessage{{Role: "user", Content: "weiter mit zaunk\u00f6nig"},
+			{Role: "assistant", ToolCalls: []protocol.ToolCall{{ID: "c1", Type: "function", Function: protocol.ToolFunction{Name: "lookup", Arguments: `{"db_password":"zaunk\u00f6nig","user":"max"}`}}}},
+			{Role: "tool", ToolCallID: "c1", Content: `{"auth":{"client_secret":"abcd1234efgh"}}`}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, leak := range []string{"zaunk", "abcd1234efgh"} {
+		if strings.Contains(seen, leak) {
+			t.Fatalf("fremder sieht %q: %s", leak, seen)
+		}
+	}
+	if !strings.Contains(seen, `"user":"max"`) {
+		t.Fatalf("zu viel ersetzt: %s", seen)
+	}
+}

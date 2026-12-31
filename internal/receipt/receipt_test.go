@@ -249,6 +249,12 @@ func TestStoreRetentionCount(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var dropped []string
+	s.SubscribeDropped(func(rs []Receipt) {
+		for _, r := range rs {
+			dropped = append(dropped, r.SubtaskID)
+		}
+	})
 	for i := range 22 {
 		if err := s.Add(signed(t, fmt.Sprint(i))); err != nil {
 			t.Fatal(err)
@@ -262,6 +268,9 @@ func TestStoreRetentionCount(t *testing.T) {
 	}
 	if s.Count() != 20 || lines(t, path) != 20 {
 		t.Fatalf("nach der schwelle: count=%d zeilen=%d, erwartet 20", s.Count(), lines(t, path))
+	}
+	if strings.Join(dropped, ",") != "0,1,2" {
+		t.Fatalf("als entfernt gemeldet: %v", dropped)
 	}
 	if all := s.All(); all[0].SubtaskID != "3" || all[19].SubtaskID != "22" {
 		t.Fatalf("falsche quittungen behalten: %s … %s", all[0].SubtaskID, all[19].SubtaskID)

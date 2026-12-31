@@ -71,6 +71,34 @@ func (l *Ledger) AddDelta(coordinator, provider string, units float64, at time.T
 	l.book(coordinator, provider, units, at, false, false)
 }
 
+// Forget: Der Quittungsspeicher hat diese Quittungen entfernt. Ein Konto ohne
+// verbliebene Quittung fällt weg, wie nach einem Neustart; sonst bliebe für
+// jeden Peer, der je Arbeit getauscht hat, ein Eintrag. In den übrigen Konten
+// zählt die Arbeit bis zum Neustart weiter, sie verblasst ohnehin.
+func (l *Ledger) Forget(dropped []receipt.Receipt) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for i := range dropped {
+		r := &dropped[i]
+		if r.Provider == r.Coordinator {
+			continue
+		}
+		for _, k := range []pair{{r.Provider, r.Coordinator}, {r.Coordinator, r.Provider}} {
+			e := l.acc[k]
+			if e == nil {
+				continue
+			}
+			e.receipts--
+			if r.Own() {
+				e.own--
+			}
+			if e.receipts <= 0 {
+				delete(l.acc, k)
+			}
+		}
+	}
+}
+
 func (l *Ledger) book(coordinator, provider string, units float64, at time.Time, receipt, own bool) {
 	v := units / fade(l.p, l.t0, at)
 	l.mu.Lock()

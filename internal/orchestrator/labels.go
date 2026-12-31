@@ -34,8 +34,8 @@ var english = map[string]string{
 	"Aufgabenart laut %s: %s.":          "Kind of task according to %s: %s.",
 	"Prüfer unsicher (Konfidenz %.2f unter der Schwelle %.2f): Eskalation.": "Verifier unsure (confidence %.2f below the threshold %.2f): escalating.",
 
-	"Für fremde Knoten gekürzt: %d Nachrichten (%d Zeichen) zu einer Aufgabe mit %d Zeichen.":                                                                                       "Shortened for foreign nodes: %d messages (%d characters) into a task of %d characters.",
-	"Für fremde Knoten werden %d Namen, Firmen, Orte und eigene Begriffe ersetzt, dazu E-Mail-Adressen, Telefonnummern, IBAN, Kartennummern, IP-Adressen und Zugangsdaten in URLs.": "For foreign nodes, %d names, companies, places and own terms are replaced, as well as e-mail addresses, phone numbers, IBANs, card numbers, IP addresses and credentials in URLs.",
+	"Für fremde Knoten gekürzt: %d Nachrichten (%d Zeichen) zu einer Aufgabe mit %d Zeichen.":                                                                                        "Shortened for foreign nodes: %d messages (%d characters) into a task of %d characters.",
+	"Für fremde Knoten werden %d Namen, Firmen, Orte und eigene Begriffe ersetzt, dazu E-Mail-Adressen, Telefonnummern, IBAN, Kartennummern, IP-Adressen, Passwörter und Schlüssel.": "For foreign nodes, %d names, companies, places and own terms are replaced, as well as e-mail addresses, phone numbers, IBANs, card numbers, IP addresses, passwords and keys.",
 
 	"Prüfpunkt unbrauchbar (%s), neuer Plan.": "Checkpoint unusable (%s), new plan.",
 	"%s Antwort ohne Zerlegung (%s).":         "%s Answering without decomposition (%s).",

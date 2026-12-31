@@ -96,7 +96,7 @@ Bonuses are local factors on the units of a receipt, set by the node that receiv
 2. Factors of one receipt multiply; the product MUST stay between × 0.5 and × 2. Each bonus counts at most once per receipt.
 3. Signals may arrive long after the receipt (feedback, code checks of a job). The node books the difference at the time of the receipt, so a late bonus fades like the work itself (§ 3).
 4. Being adopted as the final answer earns nothing: with the pattern `single` that would apply to almost every answer and only raise all units (§ 10, question 6).
-5. The node keeps its bonuses in a local journal next to the receipts, so the accounts survive a restart.
+5. The node keeps its bonuses in a local journal next to the receipts, so the accounts survive a restart. If a receipt is dropped (§ 3), its bonuses go with it, from memory and from the journal; signals still waiting for a receipt stay for 24 hours. An account whose last receipt was dropped is removed.
 
 ### 6.2 Relay receipts (postponed, § 9)
 

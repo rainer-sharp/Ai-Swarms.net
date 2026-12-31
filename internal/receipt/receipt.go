@@ -15,7 +15,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"sync"
 	"time"
 
@@ -114,6 +113,7 @@ type Store struct {
 	seen   map[string]bool
 	all    []Receipt // in der Reihenfolge der Datei, die älteste zuerst
 	subs   []func(Receipt)
+	drops  []func([]Receipt)
 
 	skipped int      // beim Einlesen übersprungene Zeilen
 	damaged [][]byte // davon ungültige, die nach path+".damaged" gehen
@@ -158,7 +158,7 @@ func OpenStoreWith(path string, keep Retention) (*Store, error) {
 			return nil, err
 		}
 	}
-	dropped := s.prune(s.now())
+	dropped := len(s.prune(s.now()))
 	if dropped > 0 || s.skipped > 0 {
 		if err := s.rewrite(); err != nil {
 			return nil, fmt.Errorf("quittungen: datei nicht neu geschrieben: %w", err)
@@ -281,23 +281,36 @@ func (s *Store) expired(r *Receipt, now time.Time) bool {
 }
 
 // prune entfernt aus dem Speicher (nicht aus der Datei), was keep nicht
-// zulässt, und liefert die Zahl der entfernten Quittungen. Der Kredit
-// behält sie bis zum nächsten Start; ihr Gewicht ist dann ohnehin gering.
-func (s *Store) prune(now time.Time) int {
+// zulässt, und liefert die entfernten Quittungen.
+func (s *Store) prune(now time.Time) []Receipt {
 	s.pruned = now
-	before := len(s.all)
-	all := s.all
-	if s.keep.MaxAge > 0 {
-		all = slices.DeleteFunc(all, func(r Receipt) bool { return s.expired(&r, now) })
+	expired := 0
+	for i := range s.all {
+		if s.expired(&s.all[i], now) {
+			expired++
+		}
 	}
-	if s.keep.MaxCount > 0 && len(all) > s.keep.MaxCount {
-		all = all[len(all)-s.keep.MaxCount:] // die ältesten stehen vorn
+	over := 0 // so viele der ältesten fallen über die Höchstzahl hinaus weg
+	if s.keep.MaxCount > 0 {
+		over = max(0, len(s.all)-expired-s.keep.MaxCount)
 	}
-	dropped := before - len(all)
-	if dropped == 0 {
-		return 0
+	if expired+over == 0 {
+		return nil
 	}
-	s.all = slices.Clone(all) // gibt den Speicher der entfernten frei
+	dropped := make([]Receipt, 0, expired+over)
+	all := make([]Receipt, 0, len(s.all)-expired-over) // neu, gibt den Speicher der entfernten frei
+	for i := range s.all {
+		switch {
+		case s.expired(&s.all[i], now):
+			dropped = append(dropped, s.all[i])
+		case over > 0: // die ältesten stehen vorn
+			over--
+			dropped = append(dropped, s.all[i])
+		default:
+			all = append(all, s.all[i])
+		}
+	}
+	s.all = all
 	s.seen = make(map[string]bool, len(s.all))
 	for i := range s.all {
 		s.seen[key(&s.all[i])] = true
@@ -342,7 +355,10 @@ func (s *Store) maybePrune() {
 		return
 	}
 	dropped := s.prune(now)
-	if dropped == 0 || s.path == "" {
+	for _, f := range s.drops {
+		f(dropped)
+	}
+	if len(dropped) == 0 || s.path == "" {
 		return
 	}
 	if err := s.rewrite(); err != nil {
@@ -350,7 +366,7 @@ func (s *Store) maybePrune() {
 		slog.Warn("quittungen: datei nicht neu geschrieben", "datei", s.path, "err", err)
 		return
 	}
-	slog.Info("quittungen aufgeräumt", "datei", s.path, "behalten", len(s.all), "entfernt", dropped)
+	slog.Info("quittungen aufgeräumt", "datei", s.path, "behalten", len(s.all), "entfernt", len(dropped))
 }
 
 func key(r *Receipt) string { return r.TaskID + "/" + r.SubtaskID + "/" + r.Provider }
@@ -423,6 +439,15 @@ func (s *Store) Subscribe(f func(Receipt)) {
 		f(r)
 	}
 	s.subs = append(s.subs, f)
+}
+
+// SubscribeDropped ruft f nach jedem Aufräumen im laufenden Betrieb mit den
+// entfernten Quittungen auf, mindestens einmal am Tag, dann auch mit keiner.
+// f darf den Store nicht selbst benutzen.
+func (s *Store) SubscribeDropped(f func([]Receipt)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.drops = append(s.drops, f)
 }
 
 // All liefert eine Kopie aller gespeicherten Quittungen.

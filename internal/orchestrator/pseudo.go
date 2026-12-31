@@ -95,8 +95,53 @@ func (r *run) pseudonymizer(ctx context.Context) (*pseudo.Mapping, []protocol.Ch
 	if err := r.detectEntities(ctx, m, agents, src); err != nil {
 		return fail(err)
 	}
+	// Passwörter und Schlüssel vorab im ganzen Original suchen: Die gekürzte
+	// Aufgabe oder eine andere Nachricht nennt sie womöglich ohne das Wort,
+	// das sie als Geheimnis ausweist.
+	findSecrets(m, r.req)
 	r.pz, r.pzConv = m, conv
 	return m, conv, nil
+}
+
+// findSecrets meldet m die Geheimnisse der Anfrage: im Text und in
+// JSON-Feldern, deren Name sie benennt ({"password": "…"}).
+func findSecrets(m *pseudo.Mapping, req Request) {
+	scan := func(s string, isJSON bool) {
+		if isJSON {
+			if v, err := decodeJSON([]byte(s)); err == nil {
+				jsonSecrets(m, "", v)
+				return
+			}
+		}
+		m.FindSecrets(s)
+	}
+	for _, msg := range req.Messages {
+		scan(msg.Content, jsonValue(msg.Content))
+		for _, c := range msg.ToolCalls {
+			scan(c.Function.Arguments, true)
+		}
+	}
+	if hasTools(req) {
+		scan(string(req.Tools), true)
+	}
+}
+
+// jsonSecrets geht einen JSON-Wert durch; key ist der Name des Felds, in dem
+// v steht (auch als Liste).
+func jsonSecrets(m *pseudo.Mapping, key string, v any) {
+	switch x := v.(type) {
+	case string:
+		m.AddSecret(key, x)
+		m.FindSecrets(x)
+	case []any:
+		for _, e := range x {
+			jsonSecrets(m, key, e)
+		}
+	case map[string]any:
+		for k, e := range x {
+			jsonSecrets(m, k, e)
+		}
+	}
 }
 
 // ownModels: eigene und vertraute Textmodelle für Kürzen und Erkennung,
@@ -210,7 +255,7 @@ func (r *run) detectEntities(ctx context.Context, m *pseudo.Mapping, agents []Ag
 		}
 	}
 	r.note(r.tr("Für fremde Knoten werden %d Namen, Firmen, Orte und eigene Begriffe ersetzt, "+
-		"dazu E-Mail-Adressen, Telefonnummern, IBAN, Kartennummern, IP-Adressen und Zugangsdaten in URLs.", m.Len()))
+		"dazu E-Mail-Adressen, Telefonnummern, IBAN, Kartennummern, IP-Adressen, Passwörter und Schlüssel.", m.Len()))
 	return nil
 }
 

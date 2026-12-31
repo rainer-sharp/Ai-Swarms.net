@@ -6,10 +6,15 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+### Added
+
+- **`reduced`: passwords and keys are replaced:** foreign nodes now get `[SECRET_1]` instead of private keys, access keys with a known form (among others OpenAI, Anthropic, GitHub, AWS, Google, Slack, JWT) and values the text names as a password or key (`password=…`, “my password is …”, JSON fields), also where the same password stands elsewhere without its name. Until now only credentials in URLs were recognised. A password that nothing marks as one is still not found; what must not leave the trusted circle belongs in `trusted`. ([privacy classes](spec/privacy-classes.md), rule 9)
+
 ### Fixed
 
 - **GPU minutes per day count running tasks:** `schedule.gpu_minutes_per_day` only saw finished tasks, so a node accepted new ones although those still running had already used up the limit. Their time now counts continuously, also in `GET /api/status`, and is saved every minute, so a crash loses at most the last minute. Running tasks are not aborted at the limit. A task running past midnight only counts towards the new day with the time after midnight. If `gpu-usage.json` is damaged or unreadable, the node warns instead of silently starting at zero. ([configuration](docs/configuration.md))
 - **Memory in long-running nodes:** the coordinator kept an entry for every provider it had ever used. It now keeps at most the 2,000 most recently used ones; entries with running subtasks always stay. The competence profile (`profile.json`) likewise keeps at most 2,000 agents and drops those not assessed for the longest time, own agents never; before, it grew with every assessed agent and was rewritten in full with every task. ([cooperation](spec/cooperation.md) § 2.1)
+- **Credit bonuses are cleaned up with their receipts:** the node remembered every receipt of its own tasks for the bonuses until the restart and never shortened the journal `credit-bonus.jsonl`; it also kept a credit account for every peer it had ever exchanged work with. All three now go when the receipt store drops the receipts. Found in a [24-hour endurance test](bench/report-soak.md) with changing participants. ([credit](spec/credit.md) § 6.1)
 
 ## [0.26.0] – 2026-12-28
 

@@ -5,6 +5,7 @@ package credit
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -39,6 +40,9 @@ const (
 	// pendingMax: so viele Signale ohne Quittung merkt sich das Journal
 	// höchstens (eigene Agenten haben nie eine; ältere werden vergessen).
 	pendingMax = 2000
+	// pendingAge: so lange bleibt ein Signal ohne Quittung beim Aufräumen im
+	// Journal; danach kommt keine mehr.
+	pendingAge = 24 * time.Hour
 )
 
 // BonusFile: Journal der Boni im Datenverzeichnis, neben den Quittungen.
@@ -124,6 +128,90 @@ func (b *Bonuses) Receipt(r receipt.Receipt) {
 	for _, k := range kinds {
 		b.applyLocked(r.SubtaskID, k)
 	}
+}
+
+// Forget: Der Quittungsspeicher hat diese Quittungen entfernt
+// (receipt.Store.SubscribeDropped). Ihre Boni können nicht mehr gebucht
+// werden; sie fallen aus dem Speicher und aus dem Journal.
+func (b *Bonuses) Forget(dropped []receipt.Receipt) {
+	b.mu.Lock()
+	for i := range dropped {
+		r := &dropped[i]
+		if ri, ok := b.receipts[r.SubtaskID]; ok && ri.provider == r.Provider && ri.coordinator == r.Coordinator {
+			delete(b.receipts, r.SubtaskID)
+			delete(b.state, r.SubtaskID)
+		}
+	}
+	b.mu.Unlock()
+	if err := b.Compact(); err != nil {
+		slog.Warn("kredit: journal der boni nicht gekürzt", "datei", b.path, "err", err)
+	}
+}
+
+// Compact kürzt das Journal auf Boni, deren Quittung es noch gibt, und auf
+// junge Signale, die noch auf ihre warten. Aufzurufen, wenn alle Quittungen
+// bekannt sind (nach receipt.Store.Subscribe).
+func (b *Bonuses) Compact() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.path == "" {
+		return nil
+	}
+	data, err := os.ReadFile(b.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	since := b.now().Add(-pendingAge)
+	var kept []byte
+	waiting := map[string]bool{}
+	for line := range bytes.Lines(data) {
+		var ln bonusLine
+		if json.Unmarshal(line, &ln) != nil {
+			continue // wird auch beim Laden übergangen
+		}
+		if _, ok := b.receipts[ln.Subtask]; !ok {
+			// Wartet es nicht, ist seine Quittung schon weggefallen.
+			if _, ok := b.pending[ln.Subtask]; !ok || ln.At.Before(since) {
+				continue
+			}
+			waiting[ln.Subtask] = true
+		}
+		kept = append(append(kept, bytes.TrimRight(line, "\r\n")...), '\n')
+	}
+	b.order = slices.DeleteFunc(b.order, func(s string) bool {
+		if waiting[s] {
+			return false
+		}
+		delete(b.pending, s)
+		return true
+	})
+	if len(kept) == len(data) {
+		return nil
+	}
+	return writeAtomic(b.path, kept)
+}
+
+// writeAtomic ersetzt path erst, wenn der neue Inhalt ganz geschrieben ist.
+func writeAtomic(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".credit-bonus-*.tmp") // Rechte 0600
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name()) // nach dem Umbenennen ohne Wirkung
+	_, err = tmp.Write(data)
+	if err == nil {
+		err = tmp.Sync()
+	}
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 // Signal meldet einen Anlass für den Teilauftrag subtask. Jeder Anlass zählt
