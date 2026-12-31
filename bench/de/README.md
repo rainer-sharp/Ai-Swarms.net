@@ -40,6 +40,7 @@ Aufgaben und Lauf-Pläne für den Benchmark aus [`spec/de/benchmark.md`](../../s
 - Schwarm-Läufe brauchen einen laufenden Knoten auf der VM und die Peers mit den in `agents` genannten Modellen.
 - Die Pläne nennen die beiden Rechenserver des Testaufbaus `host-a` (vLLM) und `host-b` (llama.cpp, Ollama, llama-swap). Diese Namen in `/etc/hosts` auf die eigenen Server abbilden oder in einer Kopie des Plans ersetzen.
 - `timeout_s` je Lauf begrenzt eine einzelne Anfrage (Standard 600 s bei `direct`, 1800 s bei `swarm`). Bei `decompose` gilt zusätzlich `tasks.decompose_deadline_s` des Knotens.
+- `reasoning_effort` je Lauf (nur `direct`) stellt die Denkstufe des Modells ein, zum Beispiel `low`, `medium` oder `xhigh`; der Wert geht unverändert ans Backend. Ohne Angabe gilt der Standard des Modells; bei manchen ist das die höchste Stufe, die `max_tokens` aufbrauchen kann, bevor eine Antwort kommt.
 
 ## Bewertung
 

@@ -216,3 +216,35 @@ func TestLoadPlanValidation(t *testing.T) {
 		t.Fatal("unbekannter schlüssel nicht erkannt")
 	}
 }
+
+// Die Denkstufe eines Laufs geht unverändert ans Backend; ohne Angabe fehlt
+// das Feld. Bei swarm wird sie abgelehnt, statt wirkungslos zu bleiben.
+func TestReasoningEffort(t *testing.T) {
+	var got []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&b)
+		got = append(got, b)
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"Answer: 1200"},"finish_reason":"stop"}]}`))
+	}))
+	defer srv.Close()
+	for _, effort := range []string{"medium", ""} {
+		got = nil
+		run := Run{Name: "x", Mode: "direct", URL: srv.URL, Model: "m", ReasoningEffort: effort}
+		if _, _, _, err := directChat(context.Background(), Plan{MaxTokens: 100}, run, mathTask); err != nil {
+			t.Fatal(err)
+		}
+		v, ok := got[0]["reasoning_effort"]
+		if ok != (effort != "") || ok && v != effort {
+			t.Errorf("reasoning_effort %q: gesendet %v", effort, v)
+		}
+	}
+	path := filepath.Join(t.TempDir(), "plan.yaml")
+	plan := "runs:\n  - {name: a, mode: swarm, gateway: http://x, pattern: single, reasoning_effort: medium}\n"
+	if err := os.WriteFile(path, []byte(plan), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadPlan(path); err == nil || !strings.Contains(err.Error(), "reasoning_effort") {
+		t.Errorf("swarm mit reasoning_effort angenommen: %v", err)
+	}
+}

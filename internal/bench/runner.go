@@ -57,6 +57,9 @@ type Run struct {
 	Model   string `yaml:"model"`
 	APIKey  string `yaml:"api_key"`
 	Samples int    `yaml:"samples"` // >1: Self-Consistency
+	// ReasoningEffort: Denkstufe, unverändert ans Backend (z. B. low, medium,
+	// xhigh); leer: Standard des Modells.
+	ReasoningEffort string `yaml:"reasoning_effort"`
 	// swarm
 	Gateway string   `yaml:"gateway"`
 	Pattern string   `yaml:"pattern"`
@@ -137,6 +140,8 @@ func LoadPlan(path string) (Plan, error) {
 			return p, fmt.Errorf("runs[%d] %s: swarm braucht gateway und pattern", i, r.Name)
 		case r.Mode == "swarm" && r.Samples > 1:
 			return p, fmt.Errorf("runs[%d] %s: samples nur bei direct", i, r.Name)
+		case r.Mode == "swarm" && r.ReasoningEffort != "":
+			return p, fmt.Errorf("runs[%d] %s: reasoning_effort nur bei direct", i, r.Name)
 		case r.Mode != "direct" && r.Mode != "swarm":
 			return p, fmt.Errorf("runs[%d] %s: mode %q unbekannt", i, r.Name, r.Mode)
 		}
@@ -343,7 +348,7 @@ func solved(ctx context.Context, t Task, answer string, res *Result, judge *Judg
 
 func directChat(ctx context.Context, p Plan, run Run, t Task) (string, int, int, error) {
 	c := backend.NewWithTimeout(run.URL, run.APIKey, run.timeout(backend.DefaultTimeout))
-	r, err := c.Chat(ctx, backend.ChatRequest{Model: run.Model, MaxTokens: p.MaxTokens,
+	r, err := c.Chat(ctx, backend.ChatRequest{Model: run.Model, MaxTokens: p.MaxTokens, ReasoningEffort: run.ReasoningEffort,
 		Messages: []protocol.ChatMessage{{Role: "user", Content: t.Prompt, Images: t.Images}}})
 	return r.Content, r.PromptTokens, r.CompletionTokens, err
 }

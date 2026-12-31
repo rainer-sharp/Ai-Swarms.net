@@ -40,6 +40,7 @@ Tasks and run plans for the benchmark from [`spec/benchmark.md`](../spec/benchma
 - Swarm runs need a running node on the VM and the peers with the models named in `agents`.
 - The plans call the two compute servers of the test setup `host-a` (vLLM) and `host-b` (llama.cpp, Ollama, llama-swap). Map these names to your servers in `/etc/hosts` or replace them in a copy of the plan.
 - `timeout_s` per run limits a single request (default 600 s for `direct`, 1800 s for `swarm`). For `decompose`, the node's `tasks.decompose_deadline_s` applies as well.
+- `reasoning_effort` per run (`direct` only) sets the model's thinking level, for example `low`, `medium` or `xhigh`; the value goes to the backend unchanged. Without it the model's default applies, which for some models is the highest level and can use up `max_tokens` before an answer comes.
 
 ## Assessment
 

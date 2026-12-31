@@ -70,7 +70,7 @@ type ChatRequest struct {
 	// SchemaFormat); Backends ohne Unterstützung bekommen es nicht (Chat).
 	ResponseFormat json.RawMessage `json:"response_format,omitempty"`
 	// ChatTemplateKwargs und ReasoningEffort schalten das Nachdenken ab
-	// (WithoutThinking); Server, die sie nicht kennen, übergehen sie.
+	// (WithoutThinking) oder wählen die Denkstufe (bench); Server, die sie nicht kennen, übergehen sie.
 	ChatTemplateKwargs map[string]bool `json:"chat_template_kwargs,omitempty"`
 	ReasoningEffort    string          `json:"reasoning_effort,omitempty"`
 }
