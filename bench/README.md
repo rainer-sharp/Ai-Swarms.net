@@ -23,6 +23,7 @@ Tasks and run plans for the benchmark from [`spec/benchmark.md`](../spec/benchma
 | `results-checks.jsonl`, `report-checks.md`, `scripts/checks_hw.py` | Code checks in tasks on hardware (6 Dec 2026): Inkling-2-Mini passed all 43 checked steps, gemma3:4b 15/18, llama3.1:8b 11/16; casting moved to Inkling, the small verifiers raised 7 false alarms and missed the one wrong draft |
 | `results-credit-hw.jsonl`, `report-credit-hw.md` | Hardware test of the mutual credit (7 Dec 2026), three nodes in the open test network: a peer that only requests gets the unchoking share (about 101 s of slot time in 15 minutes, 2 refusals `kredit ausgeschöpft`), a peer that provided before is served freely (39 of 42 requests, no credit refusal) |
 | `results-credit-sim.jsonl`, `report-credit-sim.md` | Simulation of the mutual credit (6 Dec 2026): free riders and a Sybil attacker get 10 % of the capacity instead of up to 77 %, honest nodes keep 99.99–100 % of their requests; the first version of the admission failed and was revised |
+| `results-soak-hw.jsonl`, `report-soak.md`, `scripts/soak_hw.py` | Endurance test (30/31 Dec 2026): 24 hours with 14,393 changing identities, no crash, all 77,761 chat requests answered; the credit bonuses are not cleaned up while a node runs |
 | `tasks-mix-images-draft.jsonl`, `plan-mix-images.yaml` | Draft for coverage: 6 mixed tasks with a generated image each, created by `scripts/make_tasks_mix_images.py` |
 
 ## Procedure

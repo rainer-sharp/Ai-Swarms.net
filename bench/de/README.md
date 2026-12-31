@@ -23,6 +23,7 @@ Aufgaben und Lauf-Pläne für den Benchmark aus [`spec/de/benchmark.md`](../../s
 | `results-checks.jsonl`, `report-checks.md`, `scripts/checks_hw.py` | Code-Prüfung in Aufträgen auf Hardware (6.12.2026): Inkling-2-Mini bestand alle 43 geprüften Schritte, gemma3:4b 15/18, llama3.1:8b 11/16; die Besetzung wanderte zu Inkling, die kleinen Prüfer lösten 7 Fehlalarme aus und übersahen den einen falschen Entwurf |
 | `results-credit-hw.jsonl`, `report-credit-hw.md` | Hardware-Test des gegenseitigen Kredits (7.12.2026), drei Knoten im offenen Testnetz: Ein Peer, der nur anfragt, bekommt den Unchoking-Anteil (etwa 101 s Slot-Zeit in 15 Minuten, 2 Ablehnungen `kredit ausgeschöpft`), ein Peer, der vorher geleistet hat, wird frei bedient (39 von 42 Anfragen, keine Kreditablehnung) |
 | `results-credit-sim.jsonl`, `report-credit-sim.md` | Simulation des gegenseitigen Kredits (6.12.2026): Trittbrettfahrer und ein Sybil-Angreifer bekommen 10 % der Kapazität statt bis zu 77 %, ehrliche Knoten behalten 99,99–100 % ihrer Anfragen; die erste Fassung der Zulassung fiel durch und wurde überarbeitet |
+| `results-soak-hw.jsonl`, `report-soak.md`, `scripts/soak_hw.py` | Langzeittest (30./31.12.2026): 24 Stunden mit 14.393 wechselnden Identitäten, kein Absturz, alle 77.761 Chat-Anfragen beantwortet; die Kredit-Boni werden im laufenden Betrieb nicht aufgeräumt |
 | `tasks-mix-images-draft.jsonl`, `plan-mix-images.yaml` | Entwurf für die Abdeckung: 6 gemischte Aufgaben mit je einem erzeugten Bild, erzeugt von `scripts/make_tasks_mix_images.py` |
 
 ## Ablauf
