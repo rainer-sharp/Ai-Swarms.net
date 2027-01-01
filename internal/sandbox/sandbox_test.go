@@ -7,6 +7,7 @@ import (
 	"context"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -35,6 +36,29 @@ func TestRun(t *testing.T) {
 	r := py(t, "import sys; print(open('in.txt').read().upper()); sys.exit(7)", Limits{}, map[string][]byte{"in.txt": []byte("hallo")})
 	if r.Exit != 7 || strings.TrimSpace(string(r.Stdout)) != "HALLO" || r.Limit != "" {
 		t.Fatalf("%+v stderr=%s", r, r.Stderr)
+	}
+}
+
+// TestAlternatives: Debian legt Verweise auf Bibliotheken (libblas für numpy)
+// unter /etc/alternatives ab; sie müssen auflösbar sein, mehr von /etc nicht.
+func TestAlternatives(t *testing.T) {
+	need(t)
+	r := py(t, "import os; print(sorted(os.listdir('/etc')) if os.path.isdir('/etc') else [])", Limits{}, nil)
+	want := "[]"
+	if _, err := os.Stat("/etc/alternatives"); err == nil {
+		want = "['alternatives']"
+	}
+	if got := strings.TrimSpace(string(r.Stdout)); got != want {
+		t.Fatalf("/etc in der Sandbox: %s, erwartet %s (stderr=%s)", got, want, r.Stderr)
+	}
+	if r := py(t, "open('/etc/alternatives/neu', 'w')", Limits{}, nil); r.Exit == 0 {
+		t.Fatal("/etc/alternatives ist beschreibbar")
+	}
+	if exec.Command("python3", "-I", "-c", "import numpy").Run() != nil {
+		t.Skip("numpy ist auf diesem Rechner nicht installiert")
+	}
+	if r := py(t, "import numpy; print(numpy.arange(4).sum())", Limits{Memory: 1 << 30}, nil); strings.TrimSpace(string(r.Stdout)) != "6" {
+		t.Fatalf("numpy lädt nicht: %+v stderr=%s", r, r.Stderr)
 	}
 }
 

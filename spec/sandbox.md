@@ -41,7 +41,7 @@ The first four run on the node that checks; the code comes from a model or a sub
 
 | Threat | Countermeasure |
 |---|---|
-| Escape: reading or writing the node’s files, keys, configuration | WebAssembly: only preopened directories exist, the standard library read-only, a working directory per job; on Linux in addition namespaces (`bwrap`): only `/usr` and the job directory visible |
+| Escape: reading or writing the node’s files, keys, configuration | WebAssembly: only preopened directories exist, the standard library read-only, a working directory per job; on Linux in addition namespaces (`bwrap`): only `/usr`, `/etc/alternatives` and the job directory visible |
 | Network access, e.g. to the gateway on `localhost` | WebAssembly without socket imports; `bwrap` with its own network namespace |
 | Exhausting the node (endless loop, memory, output, many files) | time limit via context, memory limit in pages, output and file size limited, one job at a time per core; exceeding a limit counts as failed |
 | Faking the check (`os._exit(0)`, replacing `assert`, patching the tests) | the verdict is formed outside from the reported outputs; the expected values never enter the sandbox (§ 5) |
@@ -75,7 +75,7 @@ The caller chooses nothing about isolation; the configuration does (§ 7).
 
 ### 4.3 Container backend (Linux)
 
-The existing `bwrap` sandbox: only `/usr` read-only, its own `/tmp`, the job directory, all namespaces separated, no environment, limits via `prlimit`. On Linux, the WebAssembly runtime itself runs inside it (two layers), as long as `bwrap` is available; otherwise the WebAssembly layer alone. In addition, `seccomp` and a cgroup for memory and CPU are to be checked (§ 9).
+The existing `bwrap` sandbox: only `/usr` and `/etc/alternatives` read-only (on Debian the latter holds links to libraries under `/usr`; without them numpy, for example, does not load), its own `/tmp`, the job directory, all namespaces separated, no environment, limits via `prlimit`. On Linux, the WebAssembly runtime itself runs inside it (two layers), as long as `bwrap` is available; otherwise the WebAssembly layer alone. In addition, `seccomp` and a cgroup for memory and CPU are to be checked (§ 9).
 
 ### 4.4 Native Python for measurements
 

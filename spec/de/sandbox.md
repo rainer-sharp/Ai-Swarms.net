@@ -41,7 +41,7 @@ Die ersten vier laufen auf dem Knoten, der prüft; der Code stammt von einem Mod
 
 | Bedrohung | Gegenmaßnahme |
 |---|---|
-| Ausbruch: Dateien, Schlüssel, Konfiguration des Knotens lesen oder schreiben | WebAssembly: nur vorab geöffnete Verzeichnisse existieren, die Standardbibliothek nur lesbar, ein Arbeitsverzeichnis je Job; unter Linux zusätzlich Namespaces (`bwrap`): nur `/usr` und das Job-Verzeichnis sichtbar |
+| Ausbruch: Dateien, Schlüssel, Konfiguration des Knotens lesen oder schreiben | WebAssembly: nur vorab geöffnete Verzeichnisse existieren, die Standardbibliothek nur lesbar, ein Arbeitsverzeichnis je Job; unter Linux zusätzlich Namespaces (`bwrap`): nur `/usr`, `/etc/alternatives` und das Job-Verzeichnis sichtbar |
 | Netzzugriff, z. B. auf das Gateway an `localhost` | WebAssembly ohne Socket-Importe; `bwrap` mit eigenem Netz-Namespace |
 | Knoten erschöpfen (Endlosschleife, Speicher, Ausgabe, viele Dateien) | Zeitgrenze über den Kontext, Speichergrenze in Seiten, Ausgabe und Dateigröße begrenzt, ein Job je Kern; Überschreiten zählt als nicht bestanden |
 | Prüfung fälschen (`os._exit(0)`, `assert` ersetzen, Tests verändern) | das Urteil entsteht außerhalb aus den gemeldeten Ausgaben; die erwarteten Werte kommen nie in die Sandbox (§ 5) |
@@ -75,7 +75,7 @@ Ein Paket `internal/sandbox` ersetzt den `bwrap`-Aufruf in `internal/bench`:
 
 ### 4.3 Container-Backend (Linux)
 
-Die vorhandene `bwrap`-Sandbox: nur `/usr` lesbar, eigenes `/tmp`, das Job-Verzeichnis, alle Namespaces getrennt, keine Umgebung, Grenzen über `prlimit`. Unter Linux läuft die WebAssembly-Laufzeit selbst darin (zwei Schichten), sofern `bwrap` vorhanden ist; sonst die WebAssembly-Schicht allein. Zusätzlich sind `seccomp` und eine cgroup für Speicher und CPU zu prüfen (§ 9).
+Die vorhandene `bwrap`-Sandbox: nur `/usr` und `/etc/alternatives` lesbar (unter Debian liegen dort Verweise auf Bibliotheken unter `/usr`; ohne sie lädt z. B. numpy nicht), eigenes `/tmp`, das Job-Verzeichnis, alle Namespaces getrennt, keine Umgebung, Grenzen über `prlimit`. Unter Linux läuft die WebAssembly-Laufzeit selbst darin (zwei Schichten), sofern `bwrap` vorhanden ist; sonst die WebAssembly-Schicht allein. Zusätzlich sind `seccomp` und eine cgroup für Speicher und CPU zu prüfen (§ 9).
 
 ### 4.4 Natives Python für Messungen
 

@@ -215,7 +215,9 @@ func signalled(ee *exec.ExitError, name string, sig int) bool {
 	return ee != nil && (strings.Contains(strings.ToLower(ee.String()), name) || ee.ExitCode() == 128+sig)
 }
 
-// bwrapArgs: nur /usr lesbar, Arbeitsverzeichnis und /tmp als begrenzte
+// bwrapArgs: nur /usr lesbar (dazu /etc/alternatives: Debian legt dort
+// Verweise auf Bibliotheken unter /usr ab, ohne sie lädt z. B. numpy nicht;
+// fehlt das Verzeichnis, entfällt es), Arbeitsverzeichnis und /tmp als begrenzte
 // tmpfs, alle Namespaces getrennt (auch Netz), keine weiteren User-Namespaces,
 // keine Umgebung außer PATH, Grenzen über prlimit.
 func bwrapArgs(lim Limits, fileArgs, args []string) []string {
@@ -224,7 +226,7 @@ func bwrapArgs(lim Limits, fileArgs, args []string) []string {
 	soft := int(math.Ceil(lim.CPU.Seconds()))
 	cpu := strconv.Itoa(soft) + ":" + strconv.Itoa(soft+1)
 	a := []string{
-		"--ro-bind", "/usr", "/usr",
+		"--ro-bind", "/usr", "/usr", "--ro-bind-try", "/etc/alternatives", "/etc/alternatives",
 		"--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64", "--symlink", "usr/bin", "/bin",
 		"--proc", "/proc", "--dev", "/dev",
 		"--size", files, "--tmpfs", "/tmp",
