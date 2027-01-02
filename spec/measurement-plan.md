@@ -77,7 +77,20 @@ C is needed because a second attempt alone already helps: without it, a gain of 
 
 **Statistics:** paired comparison (McNemar) of A against the better setup from B and against C, and against D where D applies.
 
-**Status:** not measured. Two measurements concern setup C and B only: round 1 ([report](../bench/report-r1.md)) and a trial of 31 Dec 2026 and 1 Jan 2027 with Qwen3.8 Flash and Muse-Glimmer 1.5 30B on 50 hard programming tasks from LiveCodeBench. Alone they solved 37 and 33; with a second attempt whenever the examples in the task failed, Flash reached 41 on its own, 42 with Muse for the second attempt, and Muse 39 on its own. These figures are put together from single answers, not from team runs. So the second attempt helped, the second model hardly did – as expected for the same focus.
+**Status:** setup A is not measured. Three measurements concern B, C or the possible benefit of subject knowledge. The first two are round 1 ([report](../bench/report-r1.md)) and a trial of 31 Dec 2026 and 1 Jan 2027 with Qwen3.8 Flash and Muse-Glimmer 1.5 30B on 50 hard programming tasks from LiveCodeBench. Alone they solved 37 and 33; with a second attempt whenever the examples in the task failed, Flash reached 41 on its own, 42 with Muse for the second attempt, and Muse 39 on its own. These figures are put together from single answers, not from team runs. So the second attempt helped, the second model hardly did – as expected for the same focus.
+
+**Trial run with SciCode-Verified (2 Jan 2027):** 20 randomly drawn problems with 102 scored steps. Qwen3.8 Flash writes the program each time; only the source of the scientific background changes. A problem counts as solved if all its steps pass the tests. One run each, reasoning effort medium.
+
+| Background written by | Correct steps | Solved problems |
+|---|---|---|
+| nobody (Flash notes it itself while answering) | 76 of 102 | 8 of 20 |
+| Flash, in a separate step | 75 of 102 | 8 of 20 |
+| Muse-Glimmer 1.5 30B | 73 of 102 | 8 of 20 |
+| the experts of the data set | 95 of 102 | 15 of 20 |
+
+- **Correct knowledge helps a lot:** 8 problems were solved only with the experts' background, 1 only without (McNemar, p = 0.04); for the steps it is 20 to 1. This is an upper limit: the experts' texts often contain the finished formula and sometimes conventions that the test expects and nobody can know. Some of the errors without background were carelessness, not missing knowledge.
+- **A second model without a focus of its own does not help:** with Muse's background compared to none, 3 problems each were solved in only one of the two runs. Muse's texts partly contained wrong or incomplete formulas. Muse is not a science model, so this comes closest to setup C and says nothing about A.
+- **Limits:** 20 problems and one run show only large differences.
 
 ## Availability: failover between providers
 

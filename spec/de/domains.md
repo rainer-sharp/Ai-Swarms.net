@@ -116,6 +116,8 @@ Aufbauten A, B und C von [Hypothese 3](measurement-plan.md#hypothese-3-unterschi
 4. **Ablauf mit SciCode-Verified:** zuerst das Programmiermodell allein, ohne und mit dem Hintergrund der Fachleute. Der Unterschied zeigt ungefähr, was ein sehr gutes Fachmodell durch sein Wissen beitragen könnte. Für einen geschlossenen Spezialisten (§ 5.1) in einem anderen Gebiet ist das nur ein Anhaltspunkt. Ist er klein, endet die Messung dort. Erst danach schreibt ein anderes Modell den Hintergrund, und die Aufbauten A bis C folgen.
 5. Probelauf mit etwa 20 Aufgaben, danach Entscheidung, wie bisher.
 
+**Ergebnis des Probelaufs (2.1.2027, [Zahlen](measurement-plan.md#hypothese-3-unterschiedliche-schwerpunkte)):** Das Programmiermodell allein löste 8 von 20 Aufgaben, mit dem Hintergrund der Fachleute 15. Der Unterschied aus Punkt 4 ist also groß, richtiges Wissen lohnt sich. Mit dem Hintergrund eines zweiten Modells ohne naturwissenschaftlichen Schwerpunkt blieb es bei 8. Ein allgemeines Modell ersetzt demnach kein Fachmodell. Für Aufbau A fehlt weiterhin Punkt 1: ein Modell oder ein Modell mit Dokumenten, das in seinem Gebiet nachweislich besser ist. Ob Dokumente dieses Wissen liefern, ist die Frage aus Punkt 3.
+
 **Reihenfolge:** § 2 (Trennung) ist eine Korrektur und für sich sinnvoll. Danach folgt § 3. § 4 und § 5 erst, wenn die Punkte 1 und 3 einen Nutzen gezeigt haben; sonst wären es Muster ohne Anwendung.
 
 ## 8. Offene Fragen

@@ -116,6 +116,8 @@ Setups A, B and C of [hypothesis 3](measurement-plan.md#hypothesis-3-different-f
 4. **Procedure with SciCode-Verified:** first the programming model alone, without and with the experts' background. The difference shows roughly what a very good subject model could contribute through its knowledge. For a closed specialist (§ 5.1) in another area, this is only an indication. If it is small, the measurement ends there. Only then does another model write the background, and setups A to C follow.
 5. Trial run with about 20 tasks, then a decision, as before.
 
+**Result of the trial run (2 Jan 2027, [figures](measurement-plan.md#hypothesis-3-different-focuses)):** the programming model alone solved 8 of 20 problems, with the experts' background 15. So the difference in item 4 is large, and correct knowledge is worth having. With background written by a second model without a science focus it stayed at 8. A general model is therefore no substitute for a subject model. What is missing for setup A is still item 1: a model, or a model with documents, that is demonstrably better in its area. Whether documents supply this knowledge is the question of item 3.
+
 **Order:** § 2 (separation) is a correction and makes sense on its own. § 3 follows. § 4 and § 5 only once items 1 and 3 have shown a benefit; otherwise they would be patterns without a use.
 
 ## 8. Open questions

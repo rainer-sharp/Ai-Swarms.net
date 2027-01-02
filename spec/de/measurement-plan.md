@@ -77,7 +77,20 @@ C ist nötig, weil schon ein zweiter Versuch allein hilft: Ohne C könnte ein Ge
 
 **Statistik:** gepaarter Vergleich (McNemar) von A gegen den besseren Aufbau aus B und gegen C, dazu gegen D, wo D zutrifft.
 
-**Stand:** nicht gemessen. Zwei Messungen betreffen nur die Aufbauten C und B: Runde 1 ([Bericht](../../bench/de/report-r1.md)) und ein Versuch vom 31.12.2026 und 1.1.2027 mit Qwen3.8 Flash und Muse-Glimmer 1.5 30B an 50 schweren Programmieraufgaben aus LiveCodeBench. Allein lösten sie 37 und 33; mit einem zweiten Versuch, sobald die Beispiele aus der Aufgabe scheiterten, kam Flash allein auf 41, mit Muse für den zweiten Versuch auf 42, und Muse allein auf 39. Diese Zahlen sind aus einzelnen Antworten zusammengesetzt, nicht aus Teamläufen. Der zweite Versuch half also, das zweite Modell kaum – wie bei gleichem Schwerpunkt erwartet.
+**Stand:** Aufbau A ist nicht gemessen. Drei Messungen betreffen B, C oder den möglichen Nutzen von Fachwissen. Die ersten beiden sind Runde 1 ([Bericht](../../bench/de/report-r1.md)) und ein Versuch vom 31.12.2026 und 1.1.2027 mit Qwen3.8 Flash und Muse-Glimmer 1.5 30B an 50 schweren Programmieraufgaben aus LiveCodeBench. Allein lösten sie 37 und 33; mit einem zweiten Versuch, sobald die Beispiele aus der Aufgabe scheiterten, kam Flash allein auf 41, mit Muse für den zweiten Versuch auf 42, und Muse allein auf 39. Diese Zahlen sind aus einzelnen Antworten zusammengesetzt, nicht aus Teamläufen. Der zweite Versuch half also, das zweite Modell kaum – wie bei gleichem Schwerpunkt erwartet.
+
+**Probelauf mit SciCode-Verified (2.1.2027):** 20 zufällig gezogene Aufgaben mit 102 gewerteten Schritten. Das Programm schreibt jedes Mal Qwen3.8 Flash, nur die Herkunft des wissenschaftlichen Hintergrunds wechselt. Eine Aufgabe gilt als gelöst, wenn alle ihre Schritte die Tests bestehen. Je ein Durchgang, Denkstufe „medium“.
+
+| Hintergrund von | Richtige Schritte | Gelöste Aufgaben |
+|---|---|---|
+| niemandem (Flash notiert ihn beim Antworten selbst) | 76 von 102 | 8 von 20 |
+| Flash, in einem eigenen Schritt | 75 von 102 | 8 von 20 |
+| Muse-Glimmer 1.5 30B | 73 von 102 | 8 von 20 |
+| den Fachleuten des Datensatzes | 95 von 102 | 15 von 20 |
+
+- **Richtiges Wissen hilft viel:** 8 Aufgaben gelangen nur mit dem Hintergrund der Fachleute, 1 nur ohne (McNemar, p = 0,04); bei den Schritten steht es 20 zu 1. Das ist eine Obergrenze: Die Texte der Fachleute enthalten oft schon die fertige Formel und manchmal Festlegungen, die der Test erwartet und die niemand wissen kann. Ein Teil der Fehler ohne Hintergrund war Flüchtigkeit, kein fehlendes Wissen.
+- **Ein zweites Modell ohne eigenen Schwerpunkt hilft nicht:** Mit Muses Hintergrund gelangen gegenüber keinem Hintergrund je 3 Aufgaben nur in einem der beiden Läufe. Muses Texte enthielten zum Teil falsche oder unvollständige Formeln. Muse ist kein Modell für Naturwissenschaften; das kommt also Aufbau C am nächsten und sagt nichts über A.
+- **Grenzen:** 20 Aufgaben und ein Durchgang zeigen nur große Unterschiede.
 
 ## Verfügbarkeit: Ausweichen zwischen Anbietern
 
