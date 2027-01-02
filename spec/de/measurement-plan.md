@@ -69,12 +69,13 @@ Budget = GPU-Sekunden und Tokens über alle beteiligten Modelle. Ein Einzelmodel
 | A · unterschiedliche Schwerpunkte | Programmiermodell und Fachmodell, Ablauf wie im [Entwurf](domains.md) § 4 |
 | B · jedes allein | jedes Mitglied allein, mit Selbstprüfung bis zum gleichen Budget |
 | C · gleicher Schwerpunkt | zwei Programmiermodelle mit demselben Ablauf |
+| D · nur Dokumente | das Programmiermodell allein mit denselben Auszügen; nur wenn das Fachmodell in A mit Dokumenten arbeitet ([Entwurf](domains.md) § 5) |
 
-C ist nötig, weil schon ein zweiter Versuch allein hilft: Ohne C könnte ein Gewinn von A aus der Wiederholung stammen und nicht aus dem anderen Schwerpunkt.
+C ist nötig, weil schon ein zweiter Versuch allein hilft: Ohne C könnte ein Gewinn von A aus der Wiederholung stammen und nicht aus dem anderen Schwerpunkt. D zeigt, ob der Gewinn vom Team kommt oder nur von den Dokumenten.
 
-**Aufgabensatz:** vorhandene Aufgaben anderer, prüfbar mit Tests oder exakten Werten; keine eigenen. Noch ist keiner ausgewählt ([Entwurf](domains.md) § 6).
+**Aufgabensatz:** vorhandene Aufgaben anderer, prüfbar mit Tests oder exakten Werten; keine eigenen. Noch ist keiner ausgewählt ([Entwurf](domains.md) § 7).
 
-**Statistik:** gepaarter Vergleich (McNemar) von A gegen den besseren Aufbau aus B und gegen C.
+**Statistik:** gepaarter Vergleich (McNemar) von A gegen den besseren Aufbau aus B und gegen C, dazu gegen D, wo D zutrifft.
 
 **Stand:** nicht gemessen. Zwei Messungen betreffen nur die Aufbauten C und B: Runde 1 ([Bericht](../../bench/de/report-r1.md)) und ein Versuch vom 31.12.2026 und 1.1.2027 mit Qwen3.8 Flash und Muse-Glimmer 1.5 30B an 50 schweren Programmieraufgaben aus LiveCodeBench. Allein lösten sie 37 und 33; mit einem zweiten Versuch, sobald die Beispiele aus der Aufgabe scheiterten, kam Flash allein auf 41, mit Muse für den zweiten Versuch auf 42, und Muse allein auf 39. Diese Zahlen sind aus einzelnen Antworten zusammengesetzt, nicht aus Teamläufen. Der zweite Versuch half also, das zweite Modell kaum – wie bei gleichem Schwerpunkt erwartet.
 

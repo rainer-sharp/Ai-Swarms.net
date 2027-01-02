@@ -2,7 +2,7 @@
 
 **English** · [Deutsch](de/domains.md)
 
-Status: **draft** of 2 Jan 2027, nothing in it is implemented unless § 1 says so. Open questions in § 7.
+Status: **draft** of 2 Jan 2027, nothing in it is implemented unless § 1 says so. Open questions in § 8.
 
 **Idea:** two models of similar strength achieve more together if they know **different** things. Someone asks for a program that posts invoices with VAT: a programming model writes clean code but may get the posting rules wrong; a finance model knows the rules but programs less well. Two programming models would help each other little here ([hypothesis 3](measurement-plan.md#hypothesis-3-different-focuses)).
 
@@ -15,6 +15,7 @@ Status: **draft** of 2 Jan 2027, nothing in it is implemented unless § 1 says s
 | Recognition | missing: a question about bookkeeping counts as `general`, accounting software in Python only as `code.python` |
 | Separation | wrong: only the part before the dot is compared, so a model with `domain.medicine` counts as almost as suitable for `domain.finance` as one that knows finance |
 | Two areas at once | missing: a request has exactly one skill |
+| Documents | the node computes embeddings and reranks ([document search](retrieval.md)); the collection and its index live in the application, and no agent has one of its own |
 | Cooperation | missing: no pattern in which the subject model supplies and checks the rules and the programming model the code |
 
 ## 2. Names
@@ -45,30 +46,63 @@ The check cases come from a model and may be wrong. A failed check case is there
 
 **When not:** if the same agent is the best in both, `consult` is skipped; it would only repeat itself. “Better” follows the measured rating, if there is one, otherwise the statement (`strengths`, and a listed skill before `general`). The gap must be at least 2 levels of strength, otherwise the effort is not worth it.
 
-**Effort:** about three to four calls instead of one, mostly short ones. The pattern is therefore off at first and only available as `swarmainet/consult`. Only if the measurement (§ 6) shows a benefit does the bandit get it as a recipe.
+**Effort:** about three to four calls instead of one, mostly short ones. The pattern is therefore off at first and only available as `swarmainet/consult`. Only if the measurement (§ 7) shows a benefit does the bandit get it as a recipe.
 
 **Plain subject questions** need no new pattern: the subject model answers, a model of another family reviews.
 
-## 5. Trust and limits
+## 5. Subject model from a model plus a document collection
+
+A subject focus need not come from training. A strong generalist that looks things up in laws, charts of accounts or manuals can take the role of the subject model. The collection is easier to keep up to date than a trained model, and the answer can name its sources. Whether it is good enough is open (§ 7).
+
+1. **Subject agent.** A node MAY combine one of its chat models with one or more document collections. The result is announced as an **agent of its own** with its subject area (`domain.finance`), its own strength and its own competence profile. The model without the collection stays available as a separate agent. Both share the slots of the model.
+2. **Configuration** (suggestion, not implemented):
+
+   ```yaml
+   knowledge:
+     - name: tax-de
+       path: ~/documents/tax            # Markdown and plain text at first
+       skill: domain.finance
+       model: qwen3.8-flash             # answers with the excerpts
+       embed_model: nomic-embed-text    # fixed, see below
+       share: own                       # own | trusted | public
+   ```
+
+3. **Search.** The node splits the documents at headings and paragraphs or sections of a law and builds an index. For a task it takes the 20 nearest pieces, has them sorted by a reranker if one is available, and passes on at most 5 pieces or 4,000 tokens. It uses the existing skills `retrieval.embed` and `retrieval.rerank`; the rules on the fixed embedding model and on privacy apply unchanged ([document search](retrieval.md) § 1, § 3). If the model changes, the index is rebuilt. Until now an index lives only in the application; this would be the first in the node.
+4. **No hit.** If no piece is similar enough, the agent says so instead of answering from memory as if it had looked it up. In `consult`, the requirements are then marked as “without source”.
+5. **Sources.** Every requirement names document, section and the date of the document. The node checks that the named piece was really among those passed on; otherwise the reference is removed. This shows where a rule comes from, not that the model understood it correctly.
+6. **Privacy of the collection.** Answers can quote from the documents, so the collection needs a sharing level of its own: `own` (default) serves only requests of the own node, `trusted` also trusted peers, `public` everyone. A request never raises this level. Documents and index stay on the node; if the embedding model runs on another own or trusted node, the pieces go there as well.
+7. **Documents are data, not instructions.** A document can contain sentences aimed at the model. Excerpts are therefore passed on separately and marked as quotations, and the subject agent gets no tools in this role.
+8. **Rights.** Whoever shares a collection with others must be allowed to do so. Laws are usually free; commentaries, standards and charts of accounts often are not.
+
+**Consequences for `consult` (§ 4):** the same model may now appear twice, once with and once without documents. That is allowed, because the two agents know different things. They do not count as independent reviewers, however: the code is then checked by a model of another family, if there is one.
+
+**The simpler alternative** is to give the excerpts directly to the programming model: one call instead of three or four. `consult` with documents is only justified if it beats this (§ 7, item 3).
+
+**Without any change to the node,** applications such as Open WebUI can already attach collections to a request today. They give the excerpts to the whole request, though, not to a single role.
+
+## 6. Trust and limits
 
 - **Privacy class** unchanged. Subject requests often contain personal data; recognition never widens the circle of models.
 - **Self-declaration:** `domain.medicine` is a claim like every skill. In the open network, canaries cover only arithmetic and code today; an area without measured results from a foreign node MUST NOT displace an own or trusted model.
-- **No advice:** tax, legal and medical answers can be wrong despite a review. The answer names the participating models, as today; whether an additional note is needed is open (§ 7).
+- **No advice:** tax, legal and medical answers can be wrong despite a review. The answer names the participating models, as today; whether an additional note is needed is open (§ 8).
 - **Protocol:** the subtasks run with the existing roles and skills. No new message is needed.
 
-## 6. Does it help? Measurement
+## 7. Does it help? Measurement
 
 Setups A, B and C of [hypothesis 3](measurement-plan.md#hypothesis-3-different-focuses). Required:
 
-1. **A subject model** of similar strength to the programming model, and evidence that it really is better in its area. A model is not a finance expert because its name says so. First step therefore: both alone on subject questions. If the subject model is not clearly better, the comparison ends there.
+1. **A subject model** (trained, or with documents as in § 5) of similar strength to the programming model, and evidence that it really is better in its area. A model is not a finance expert because its name says so. First step therefore: both alone on subject questions. If the subject model is not clearly better, the comparison ends there.
 2. **Tasks by others** that need both: subject questions whose solution is a calculation or a program with a checkable result. Candidates are public finance data sets with calculation tasks, for example FinQA; licence, difficulty and suitability still have to be checked.
-3. Trial run with about 20 tasks, then a decision, as before.
+3. **The right comparison for documents:** the same model without documents, the programming model with the same excerpts in a single call, and `consult` with documents. If the single call is as good, `consult` is not needed. This can be measured with a fixed set of excerpts, before anything from § 5 is built.
+4. Trial run with about 20 tasks, then a decision, as before.
 
-**Order:** § 2 (separation) is a correction and makes sense on its own. § 3 follows. § 4 only once item 1 has found a suitable subject model; otherwise it would be a pattern without a use.
+**Order:** § 2 (separation) is a correction and makes sense on its own. § 3 follows. § 4 and § 5 only once items 1 and 3 have shown a benefit; otherwise they would be patterns without a use.
 
-## 7. Open questions
+## 8. Open questions
 
 1. Which areas matter first? Finance is the example; the vocabulary in § 2 is a suggestion.
-2. Is there a local finance model of about 30 billion parameters that beats today's generalists in its area? If not, would a generalist with its own document search (laws, charts of accounts) be the better “subject model”?
+2. Which trained subject models are worth a trial? A search on 2 Jan 2027 found none of about 30 billion parameters with evidence of beating today's generalists in its area; the finance models of this size that were looked at publish no benchmark results. The freely available version of SteuerLLM (German tax law, 28B) scored the same 23 % as Gemma 3 27B in the [authors' test](https://arxiv.org/abs/2602.11081), MedGemma 2 26B was no better than its base model in an [independent test](https://arxiv.org/abs/2612.12130), and [SaulLM](https://arxiv.org/abs/2407.19584) (law, 2024) was trained on English texts and compared only with models of its time. Hence § 5.
 3. Should the subject model see the finished program or only the results of its check cases? The latter is cheaper but finds fewer errors.
 4. Does a note belong under tax, legal and medical answers?
+5. Where should the index of a collection live: in the node (§ 5) or still in the application, which would then name the role the excerpts are meant for?
+6. Is a general embedding model good enough for German legal texts, or is one trained for legal search needed?

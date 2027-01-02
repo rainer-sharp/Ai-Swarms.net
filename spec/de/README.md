@@ -10,7 +10,7 @@ Versionierte, sprachunabhängige Spezifikation von AI-Swarms.net. Grundlage ist 
 | [p2p-layer.md](p2p-layer.md) | Phase 2: private und offene Netze, Netzeintritt, Erreichbarkeit, DHT, Relay, Ergebnis auf Hardware |
 | [membership.md](membership.md) | Entwurf: Mitgliedsnetze für Gruppen und Firmen, Zertifikate statt Netzschlüssel, Rollen, Widerruf |
 | [cooperation.md](cooperation.md) | Phase 3 (Entwurf): Kompetenzprofil, Bandit über Rezepte, PI-Regler, Kaskade, Task-Graph, Lease-Koordinator |
-| [domains.md](domains.md) | Entwurf: Fachgebiete wie Finanzen, Recht oder Medizin: Benennung, Erkennung und wie sich Fachmodell und Programmiermodell einen Auftrag teilen |
+| [domains.md](domains.md) | Entwurf: Fachgebiete wie Finanzen, Recht oder Medizin: Benennung, Erkennung und wie sich Fachmodell und Programmiermodell einen Auftrag teilen; ein Fachmodell kann auch ein Modell plus Dokumentsammlung sein |
 | [privacy-classes.md](privacy-classes.md) | Wer darf welche Daten sehen |
 | [threat-model.md](threat-model.md) | Angreifer, Angriffe, Gegenmaßnahmen, Umsetzungsstand |
 | [measurement-plan.md](measurement-plan.md) | Einzelmodell gegen Schwarm bei gleichem Budget |

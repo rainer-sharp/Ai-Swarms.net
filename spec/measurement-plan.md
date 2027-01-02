@@ -69,12 +69,13 @@ Budget = GPU seconds and tokens across all participating models. A single model 
 | A · different focuses | programming model and subject model, flow as in the [draft](domains.md) § 4 |
 | B · each alone | each member alone, with self-review up to the same budget |
 | C · same focus | two programming models with the same flow |
+| D · documents only | the programming model alone with the same excerpts; only if the subject model in A works with documents ([draft](domains.md) § 5) |
 
-C is needed because a second attempt alone already helps: without it, a gain of A could come from the repetition and not from the different focus.
+C is needed because a second attempt alone already helps: without it, a gain of A could come from the repetition and not from the different focus. D shows whether the gain comes from the team or merely from the documents.
 
-**Task set:** existing tasks by others, checkable by tests or exact values; no own ones. None has been chosen yet ([draft](domains.md) § 6).
+**Task set:** existing tasks by others, checkable by tests or exact values; no own ones. None has been chosen yet ([draft](domains.md) § 7).
 
-**Statistics:** paired comparison (McNemar) of A against the better setup from B and against C.
+**Statistics:** paired comparison (McNemar) of A against the better setup from B and against C, and against D where D applies.
 
 **Status:** not measured. Two measurements concern setup C and B only: round 1 ([report](../bench/report-r1.md)) and a trial of 31 Dec 2026 and 1 Jan 2027 with Qwen3.8 Flash and Muse-Glimmer 1.5 30B on 50 hard programming tasks from LiveCodeBench. Alone they solved 37 and 33; with a second attempt whenever the examples in the task failed, Flash reached 41 on its own, 42 with Muse for the second attempt, and Muse 39 on its own. These figures are put together from single answers, not from team runs. So the second attempt helped, the second model hardly did – as expected for the same focus.
 

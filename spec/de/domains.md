@@ -2,7 +2,7 @@
 
 [English](../domains.md) · **Deutsch**
 
-Stand: **Entwurf** vom 2.1.2027, nichts davon ist umgesetzt, soweit § 1 es nicht sagt. Offene Fragen in § 7.
+Stand: **Entwurf** vom 2.1.2027, nichts davon ist umgesetzt, soweit § 1 es nicht sagt. Offene Fragen in § 8.
 
 **Idee:** Zwei etwa gleich starke Modelle erreichen zusammen mehr, wenn sie **Verschiedenes** können. Jemand möchte ein Programm, das Rechnungen mit Umsatzsteuer verbucht: Ein Programmiermodell schreibt sauberen Code, irrt sich aber vielleicht bei den Buchungsregeln; ein Finanzmodell kennt die Regeln, programmiert aber schlechter. Zwei Programmiermodelle würden einander hier wenig helfen ([Hypothese 3](measurement-plan.md#hypothese-3-unterschiedliche-schwerpunkte)).
 
@@ -15,6 +15,7 @@ Stand: **Entwurf** vom 2.1.2027, nichts davon ist umgesetzt, soweit § 1 es nich
 | Erkennen | fehlt: Eine Frage zur Buchhaltung gilt als `general`, eine Buchhaltungssoftware in Python nur als `code.python` |
 | Trennung | falsch: Verglichen wird nur der Teil vor dem Punkt, ein Modell mit `domain.medicine` gilt für `domain.finance` also als fast so geeignet wie eines, das sich mit Finanzen auskennt |
 | Zwei Gebiete zugleich | fehlt: Eine Anfrage hat genau eine Fähigkeit |
+| Dokumente | der Knoten berechnet Embeddings und sortiert Treffer ([Dokumentsuche](retrieval.md)); Sammlung und Index liegen in der Anwendung, kein Agent hat eine eigene |
 | Zusammenarbeit | fehlt: kein Muster, in dem das Fachmodell die Regeln liefert und prüft und das Programmiermodell den Code |
 
 ## 2. Namen
@@ -45,30 +46,63 @@ Die Prüffälle stammen von einem Modell und können falsch sein. Ein gescheiter
 
 **Wann nicht:** Ist derselbe Agent in beidem der beste, entfällt `consult`; er würde sich nur wiederholen. „Besser“ richtet sich nach der gemessenen Bewertung, falls vorhanden, sonst nach der Angabe (`strengths`, und eine eingetragene Fähigkeit vor `general`). Der Abstand muss mindestens 2 Stärkestufen betragen, sonst lohnt der Aufwand nicht.
 
-**Aufwand:** etwa drei bis vier Aufrufe statt einem, meist kurze. Das Muster ist deshalb zuerst aus und nur als `swarmainet/consult` wählbar. Erst wenn die Messung (§ 6) einen Nutzen zeigt, bekommt der Bandit es als Rezept.
+**Aufwand:** etwa drei bis vier Aufrufe statt einem, meist kurze. Das Muster ist deshalb zuerst aus und nur als `swarmainet/consult` wählbar. Erst wenn die Messung (§ 7) einen Nutzen zeigt, bekommt der Bandit es als Rezept.
 
 **Reine Fachfragen** brauchen kein neues Muster: Das Fachmodell antwortet, ein Modell einer anderen Familie prüft.
 
-## 5. Vertrauen und Grenzen
+## 5. Fachmodell aus Modell plus Dokumentsammlung
+
+Ein fachlicher Schwerpunkt muss nicht aus dem Training stammen. Auch ein starker Generalist, der in Gesetzen, Kontenrahmen oder Handbüchern nachschlägt, kann die Rolle des Fachmodells übernehmen. Die Sammlung lässt sich leichter aktuell halten als ein trainiertes Modell, und die Antwort kann ihre Quellen nennen. Ob das gut genug ist, ist offen (§ 7).
+
+1. **Fachagent.** Ein Knoten KANN eines seiner Chat-Modelle mit einer oder mehreren Dokumentsammlungen verbinden. Das Ergebnis wird als **eigener Agent** angekündigt, mit seinem Fachgebiet (`domain.finance`), eigener Stärke und eigenem Kompetenzprofil. Das Modell ohne die Sammlung bleibt als getrennter Agent verfügbar. Beide teilen sich die Plätze des Modells.
+2. **Konfiguration** (Vorschlag, nicht umgesetzt):
+
+   ```yaml
+   knowledge:
+     - name: tax-de
+       path: ~/documents/tax            # zuerst Markdown und reiner Text
+       skill: domain.finance
+       model: qwen3.8-flash             # antwortet mit den Auszügen
+       embed_model: nomic-embed-text    # fest, siehe unten
+       share: own                       # own | trusted | public
+   ```
+
+3. **Suche.** Der Knoten zerlegt die Dokumente an Überschriften und Absätzen oder Paragrafen und baut einen Index. Zu einem Auftrag nimmt er die 20 nächstgelegenen Stücke, lässt sie, falls vorhanden, von einem Reranker sortieren und gibt höchstens 5 Stücke oder 4.000 Tokens weiter. Er nutzt die vorhandenen Fähigkeiten `retrieval.embed` und `retrieval.rerank`; die Regeln zum festen Embedding-Modell und zum Datenschutz gelten unverändert ([Dokumentsuche](retrieval.md) § 1, § 3). Wechselt das Modell, wird der Index neu gebaut. Bisher liegt ein Index nur in der Anwendung; dies wäre der erste im Knoten.
+4. **Kein Treffer.** Ist kein Stück ähnlich genug, sagt der Agent das, statt aus dem Gedächtnis zu antworten, als hätte er nachgeschlagen. Bei `consult` sind die Vorgaben dann als „ohne Quelle“ gekennzeichnet.
+5. **Quellen.** Jede Vorgabe nennt Dokument, Abschnitt und Stand des Dokuments. Der Knoten prüft, ob das genannte Stück wirklich unter den weitergegebenen war; sonst entfällt der Verweis. Das zeigt, woher eine Regel kommt, nicht, dass das Modell sie richtig verstanden hat.
+6. **Datenschutz der Sammlung.** Antworten können aus den Dokumenten zitieren, deshalb braucht die Sammlung eine eigene Freigabe: `own` (Standard) bedient nur Anfragen des eigenen Knotens, `trusted` auch vertraute Peers, `public` alle. Eine Anfrage erweitert diese Freigabe nie. Dokumente und Index bleiben auf dem Knoten; läuft das Embedding-Modell auf einem anderen eigenen oder vertrauten Knoten, gehen die Stücke auch dorthin.
+7. **Dokumente sind Daten, keine Anweisungen.** In einem Dokument können Sätze stehen, die sich an das Modell richten. Auszüge werden deshalb getrennt übergeben und als Zitat gekennzeichnet, und der Fachagent bekommt in dieser Rolle keine Werkzeuge.
+8. **Rechte.** Wer eine Sammlung mit anderen teilt, muss das dürfen. Gesetze sind meist frei, Kommentare, Normen und Kontenrahmen oft nicht.
+
+**Folgen für `consult` (§ 4):** Dasselbe Modell darf nun zweimal vorkommen, einmal mit und einmal ohne Dokumente. Das ist erlaubt, weil die beiden Agenten Verschiedenes wissen. Als unabhängige Prüfer gelten sie aber nicht: Den Code prüft dann ein Modell aus einer anderen Familie, falls es eines gibt.
+
+**Die einfachere Alternative** ist, die Auszüge direkt dem Programmiermodell zu geben: ein Aufruf statt drei bis vier. `consult` mit Dokumenten ist nur gerechtfertigt, wenn es das übertrifft (§ 7, Punkt 3).
+
+**Ohne Änderung am Knoten** können Anwendungen wie Open WebUI schon heute Sammlungen an eine Anfrage hängen. Sie geben die Auszüge allerdings der ganzen Anfrage mit, nicht einer einzelnen Rolle.
+
+## 6. Vertrauen und Grenzen
 
 - **Freigabeklasse** unverändert. Fachanfragen enthalten oft persönliche Daten; das Erkennen erweitert nie den Kreis der Modelle.
 - **Selbstauskunft:** `domain.medicine` ist eine Behauptung wie jede Fähigkeit. Im offenen Netz decken Kanarien heute nur Rechnen und Code ab; ein Gebiet ohne gemessene Ergebnisse von einem fremden Knoten DARF ein eigenes oder vertrautes Modell NICHT verdrängen.
-- **Keine Beratung:** Steuerliche, rechtliche und medizinische Antworten können trotz Prüfung falsch sein. Die Antwort nennt wie heute die beteiligten Modelle; ob es einen zusätzlichen Hinweis braucht, ist offen (§ 7).
+- **Keine Beratung:** Steuerliche, rechtliche und medizinische Antworten können trotz Prüfung falsch sein. Die Antwort nennt wie heute die beteiligten Modelle; ob es einen zusätzlichen Hinweis braucht, ist offen (§ 8).
 - **Protokoll:** Die Teilaufträge laufen mit den vorhandenen Rollen und Fähigkeiten. Eine neue Nachricht ist nicht nötig.
 
-## 6. Hilft es? Messung
+## 7. Hilft es? Messung
 
 Aufbauten A, B und C von [Hypothese 3](measurement-plan.md#hypothese-3-unterschiedliche-schwerpunkte). Nötig sind:
 
-1. **Ein Fachmodell** von ähnlicher Stärke wie das Programmiermodell und ein Beleg, dass es in seinem Gebiet wirklich besser ist. Ein Modell ist kein Finanzexperte, weil es so heißt. Erster Schritt daher: beide allein an Fachfragen. Ist das Fachmodell nicht klar besser, endet der Vergleich dort.
+1. **Ein Fachmodell** (trainiert oder mit Dokumenten wie in § 5) von ähnlicher Stärke wie das Programmiermodell und ein Beleg, dass es in seinem Gebiet wirklich besser ist. Ein Modell ist kein Finanzexperte, weil es so heißt. Erster Schritt daher: beide allein an Fachfragen. Ist das Fachmodell nicht klar besser, endet der Vergleich dort.
 2. **Aufgaben anderer,** die beides brauchen: Fachfragen, deren Lösung eine Rechnung oder ein Programm mit prüfbarem Ergebnis ist. Kandidaten sind öffentliche Finanz-Datensätze mit Rechenaufgaben, etwa FinQA; Lizenz, Schwierigkeit und Eignung sind noch zu prüfen.
-3. Probelauf mit etwa 20 Aufgaben, danach Entscheidung, wie bisher.
+3. **Der richtige Vergleich für Dokumente:** dasselbe Modell ohne Dokumente, das Programmiermodell mit denselben Auszügen in einem einzigen Aufruf und `consult` mit Dokumenten. Ist der einzelne Aufruf genauso gut, braucht es `consult` nicht. Das lässt sich mit fest vorgegebenen Auszügen messen, bevor etwas aus § 5 gebaut wird.
+4. Probelauf mit etwa 20 Aufgaben, danach Entscheidung, wie bisher.
 
-**Reihenfolge:** § 2 (Trennung) ist eine Korrektur und für sich sinnvoll. Danach folgt § 3. § 4 erst, wenn Punkt 1 ein geeignetes Fachmodell gefunden hat; sonst wäre es ein Muster ohne Anwendung.
+**Reihenfolge:** § 2 (Trennung) ist eine Korrektur und für sich sinnvoll. Danach folgt § 3. § 4 und § 5 erst, wenn die Punkte 1 und 3 einen Nutzen gezeigt haben; sonst wären es Muster ohne Anwendung.
 
-## 7. Offene Fragen
+## 8. Offene Fragen
 
 1. Welche Gebiete sind zuerst wichtig? Finanzen ist das Beispiel; das Vokabular in § 2 ist ein Vorschlag.
-2. Gibt es ein lokales Finanzmodell mit etwa 30 Milliarden Parametern, das heutige Generalisten in seinem Gebiet schlägt? Falls nicht: Wäre ein Generalist mit eigener Dokumentsuche (Gesetze, Kontenrahmen) das bessere „Fachmodell“?
+2. Welche trainierten Fachmodelle lohnen einen Versuch? Eine Suche am 2.1.2027 fand keines mit etwa 30 Milliarden Parametern, das heutige Generalisten in seinem Gebiet nachweislich schlägt; die angesehenen Finanzmodelle dieser Größe nennen keine Benchmark-Ergebnisse. Die frei verfügbare Fassung von SteuerLLM (deutsches Steuerrecht, 28B) erreichte im [Test der Autoren](https://arxiv.org/abs/2602.11081) mit 23 % genauso viel wie Gemma 3 27B, MedGemma 2 26B war in einem [unabhängigen Test](https://arxiv.org/abs/2612.12130) nicht besser als sein Grundmodell, und [SaulLM](https://arxiv.org/abs/2407.19584) (Recht, 2024) wurde mit englischen Texten trainiert und nur mit Modellen seiner Zeit verglichen. Daher § 5.
 3. Soll das Fachmodell das fertige Programm sehen oder nur die Ergebnisse seiner Prüffälle? Letzteres ist günstiger, findet aber weniger Fehler.
 4. Gehört unter steuerliche, rechtliche und medizinische Antworten ein Hinweis?
+5. Wo soll der Index einer Sammlung liegen: im Knoten (§ 5) oder weiter in der Anwendung, die dann angeben müsste, für welche Rolle die Auszüge bestimmt sind?
+6. Reicht ein allgemeines Embedding-Modell für deutsche Rechtstexte, oder braucht es eines, das für die Suche in Rechtstexten trainiert ist?

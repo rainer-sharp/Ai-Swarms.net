@@ -10,7 +10,7 @@ Versioned, language-independent specification of AI-Swarms.net. It is based on t
 | [p2p-layer.md](p2p-layer.md) | Phase 2: private and open networks, network entry, reachability, DHT, relay, results on hardware |
 | [membership.md](membership.md) | Draft: membership networks for groups and companies, certificates instead of a network key, roles, revocation |
 | [cooperation.md](cooperation.md) | Phase 3 (draft): competence profile, bandit over recipes, PI controller, cascade, task graph, lease coordinator |
-| [domains.md](domains.md) | Draft: subject areas such as finance, law or medicine: naming, recognition, and how a subject model and a programming model share a task |
+| [domains.md](domains.md) | Draft: subject areas such as finance, law or medicine: naming, recognition, and how a subject model and a programming model share a task; a subject model may also be a model plus a document collection |
 | [privacy-classes.md](privacy-classes.md) | Who may see which data |
 | [threat-model.md](threat-model.md) | Attackers, attacks, countermeasures, implementation status |
 | [measurement-plan.md](measurement-plan.md) | Single model versus swarm at equal budget |
