@@ -56,7 +56,7 @@ Terms used in the documentation and the specification, grouped by topic. Configu
 | **Backend** | the inference server behind an agent, with an OpenAI-compatible API (Ollama, llama.cpp, vLLM …) |
 | **Model family** | the origin of a model (e.g. `qwen`, `llama`); creator and verifier come from different families |
 | **Strength** (`strength`, `strengths`) | the operator's own estimate of a model from 1 to 10, in general and per skill or domain; only the starting point of the competence profile |
-| **Skill** | an entry of the taxonomy, e.g. `general`, `code.python`, `code.csharp`, `reasoning.math`, `audio.transcribe` |
+| **Skill** | an entry of the taxonomy, e.g. `general`, `code.python`, `code.csharp`, `reasoning.math`, `domain.finance`, `audio.transcribe` |
 | **Modality** | type of input an agent supports, such as text or images. An agent configured with `vision: true` advertises the `image` modality ([protocol](../spec/protocol-v0.1.md) § 4.2) |
 | **Capability** | a signed advertisement of a node's agents, skills and free slots, valid for 5 minutes |
 | **Privacy class** | who may see a task: `local` (agents on the requesting node only), `trusted` (own and trusted agents), `reduced` (untrusted agents see only a minimised, pseudonymised subtask), `public` (any peer may see it) ([privacy classes](../spec/privacy-classes.md)) |

@@ -13,15 +13,17 @@ Status: **draft** of 2 Jan 2027, nothing in it is implemented unless § 1 says s
 | Entering a subject area | possible: `skills: [general, domain.finance]`, strength via `strengths: {domain.finance: 8}` |
 | Splitting (`decompose`) | the planner sees `domain.finance` in the list of skills and can use it for a subtask |
 | Recognition | missing: a question about bookkeeping counts as `general`, accounting software in Python only as `code.python` |
-| Separation | wrong: only the part before the dot is compared, so a model with `domain.medicine` counts as almost as suitable for `domain.finance` as one that knows finance |
+| Separation | implemented (§ 2): a model with `domain.medicine` no longer counts as suitable for `domain.finance` |
 | Two areas at once | missing: a request has exactly one skill |
 | Documents | the node computes embeddings and reranks ([document search](retrieval.md)); the collection and its index live in the application, and no agent has one of its own |
 | Cooperation | missing: no pattern in which the subject model supplies and checks the rules and the programming model the code |
 
 ## 2. Names
 
+Implemented on 2 Jan 2027.
+
 1. Subject areas are called `domain.<area>`. Shared basic vocabulary: `domain.finance` (accounting, taxes, insurance), `domain.law`, `domain.medicine`, `domain.engineering` (mechanical, electrical, construction), `domain.science`. Free names stay allowed.
-2. **Areas are separate.** Below `domain`, only the same area or one of its refinements counts as related (`domain.finance` and `domain.finance.tax`), never a sibling. This applies to casting and to the competence profile, which otherwise falls back to the most measured skill of the same domain. For `code` the kinship stays: whoever programs well in Java is often useful in C#.
+2. **Areas are separate.** Below `domain`, only the same area or one of its refinements counts as related (`domain.finance` and `domain.finance.tax`), never a sibling. `domain` alone names no area and is related to none. This applies to casting and to the competence profile, which otherwise falls back to the most measured skill of the same domain. For `code` the kinship stays: whoever programs well in Java is often useful in C#.
 3. An agent without a matching area stays available through `general`, as today.
 
 ## 3. Recognition
@@ -122,7 +124,7 @@ Setups A, B and C of [hypothesis 3](measurement-plan.md#hypothesis-3-different-f
 
 **Trial with documents (2 Jan 2027, [details](measurement-plan.md#hypothesis-3-different-focuses)):** the comparison in item 3 did not take place. An automatic keyword search in Wikipedia and arXiv missed the decisive knowledge for 6 of the 8 problems that the experts' background had made solvable, so the trial was stopped as agreed beforehand. It is a result about this search, not about documents in general. A new attempt would need the 44 problems not used so far and preferably a collection chosen by experts, such as textbooks; embedding search and a reranker as in § 5 were not tried either.
 
-**Order:** § 2 (separation) is a correction and makes sense on its own. § 3 follows. § 4 and § 5 only once items 1 and 3 have shown a benefit; otherwise they would be patterns without a use. § 5 is on hold after the trial with documents.
+**Order:** § 2 (separation) is done. § 3 follows. § 4 and § 5 only once items 1 and 3 have shown a benefit; otherwise they would be patterns without a use. § 5 is on hold after the trial with documents.
 
 ## 8. Open questions
 

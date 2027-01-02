@@ -111,3 +111,21 @@ func TestMeasured(t *testing.T) {
 		}
 	}
 }
+
+// TestMeasuredDomains: Messwerte aus einem Nachbargebiet zählen nicht, die
+// einer Verfeinerung schon (spec/domains.md § 2).
+func TestMeasuredDomains(t *testing.T) {
+	p := Open("")
+	for range 5 {
+		p.RecordCanary(CanaryResult{Agent: "a", Skill: "domain.medicine", Correct: true})
+	}
+	if _, _, ok := p.Measured("a", "domain.finance"); ok {
+		t.Fatal("messwert in medizin zählt für finanzen")
+	}
+	for range 4 {
+		p.RecordCanary(CanaryResult{Agent: "a", Skill: "domain.finance.tax", Correct: false})
+	}
+	if r, _, ok := p.Measured("a", "domain.finance"); !ok || r >= 1500 {
+		t.Fatalf("verfeinerung: %f %v", r, ok)
+	}
+}

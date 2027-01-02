@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"slices"
 	"sort"
-	"strings"
 
 	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 )
@@ -213,14 +212,15 @@ func fitting(agents []Agent, skill string) []Agent {
 	return agents
 }
 
+// skillScore: Eignung nach angegebenen Fähigkeiten: 3 genau diese, 2 eine
+// verwandte (bei Fachgebieten nie ein Nachbargebiet), 1 general, 0 keine.
 func skillScore(a Agent, skill string) float64 {
 	best := 0.0
-	domain, _, _ := strings.Cut(skill, ".")
 	for _, s := range a.Skills {
 		switch {
 		case s == skill:
 			return 3
-		case domain != "" && (s == domain || strings.HasPrefix(s, domain+".")):
+		case protocol.RelatedSkills(s, skill):
 			best = max(best, 2)
 		case s == "general" && !specialSkill(skill): // Text-Generalisten transkribieren nicht und malen nicht
 			best = max(best, 1)

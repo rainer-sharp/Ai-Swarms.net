@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/rainer-sharp/Ai-Swarms.net/internal/protocol"
 )
 
 // Bandit über Rezepte (spec/cooperation.md § 3): je Aufgabenkategorie und
@@ -193,7 +195,8 @@ func (p *Profile) Rating(agent, skill string) (float64, bool) {
 // Measured: Bewertung und Unsicherheit (mit Zuwachs bis jetzt) eines Agenten
 // in einer Fähigkeit für Vergleiche zwischen Agenten (spec/cooperation.md
 // § 6.3). Ohne mindestens drei Partien in skill zählt die am häufigsten
-// gemessene Fähigkeit desselben Bereichs (code.python für code).
+// gemessene verwandte Fähigkeit (code.python für code), bei Fachgebieten nie
+// ein Nachbargebiet.
 func (p *Profile) Measured(agent, skill string) (r, rd float64, ok bool) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -204,10 +207,8 @@ func (p *Profile) Measured(agent, skill string) (r, rd float64, ok bool) {
 	best, name := a.Skills[skill], skill
 	if best == nil || best.Games < minGames {
 		best = nil
-		domain, _, _ := strings.Cut(skill, ".")
 		for s, x := range a.Skills {
-			d, _, _ := strings.Cut(s, ".")
-			if d != domain || x == nil || x.Games < minGames {
+			if !protocol.RelatedSkills(s, skill) || x == nil || x.Games < minGames {
 				continue
 			}
 			if best == nil || x.Games > best.Games || x.Games == best.Games && s < name {

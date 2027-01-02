@@ -158,6 +158,38 @@ func TestFittingAgents(t *testing.T) {
 	}
 }
 
+// TestDomainsSeparate: Ein Fachgebiet macht für ein Nachbargebiet nicht
+// geeigneter; eine Verfeinerung zählt, Programmiersprachen bleiben verwandt
+// (spec/domains.md § 2).
+func TestDomainsSeparate(t *testing.T) {
+	gen := Agent{ID: "gen", Skills: []string{"general"}}
+	med := Agent{ID: "med", Skills: []string{"domain.medicine"}}
+	medGen := Agent{ID: "medgen", Skills: []string{"general", "domain.medicine"}}
+	fin := Agent{ID: "fin", Skills: []string{"domain.finance"}}
+	tax := Agent{ID: "tax", Skills: []string{"domain.finance.tax"}}
+	java := Agent{ID: "java", Skills: []string{"code.java"}}
+	for _, c := range []struct {
+		a     Agent
+		skill string
+		want  float64
+	}{
+		{fin, "domain.finance", 3}, {tax, "domain.finance", 2}, {fin, "domain.finance.tax", 2},
+		{med, "domain.finance", 0}, {medGen, "domain.finance", 1}, {gen, "domain.finance", 1},
+		{java, "code.csharp", 2},
+	} {
+		if got := skillScore(c.a, c.skill); got != c.want {
+			t.Errorf("%s für %s: %v, erwartet %v", c.a.ID, c.skill, got, c.want)
+		}
+	}
+	// Der reine Mediziner fällt weg, solange ein Generalist da ist, und bleibt sonst Rückfall.
+	if got := fitting([]Agent{med, gen}, "domain.finance"); len(got) != 1 || got[0].ID != "gen" {
+		t.Errorf("mit generalist: %v", got)
+	}
+	if got := fitting([]Agent{med}, "domain.finance"); len(got) != 1 {
+		t.Errorf("ohne generalist: %v", got)
+	}
+}
+
 // TestAudioRequest: Audio geht nur an Agenten mit audio.transcribe, immer als
 // single und nie in der Freigabeklasse public.
 func TestAudioRequest(t *testing.T) {

@@ -503,7 +503,7 @@ According to the measurements so far, decomposing pays off when the coordinator 
    | `not_better` | the yardstick and all agents that claim the skill are measured, and none is reliably better |
    | `unknown` | everything else, i.e. too little data |
 
-   An agent counts as measured from three games in the skill. If they are missing, the most frequently measured skill of the same domain counts (`code.python` for `code`). `strength` does not count, because it is a claim.
+   An agent counts as measured from three games in the skill. If they are missing, the most frequently measured skill of the same domain counts (`code.python` for `code`); for subject areas never a sibling (`domain.medicine` for `domain.finance`, [subject areas](domains.md) § 2). `strength` does not count, because it is a claim.
 2. **The planner learns nothing from the profile.** As before, it sees only the names of the skills. The draft wanted to tell it the levels; the test below speaks against that. So nothing from the local profile (§ 9) reaches a foreign planner either.
 3. **Check by the coordinator:** if every subtask has the skill `general` or the level `not_better`, decomposing gains nothing. The task then runs without it, with a note in the thinking phase.
 4. **Combining:** if only some parts are worth handing over, the coordinator combines the others into one subtask. If they all have the same skill, it is kept, otherwise `general` applies. If this would create a cycle or exceed 8 KiB, the plan stays as it is.

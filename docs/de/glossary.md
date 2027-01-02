@@ -56,7 +56,7 @@ Begriffe aus Dokumentation und Spezifikation, nach Themen geordnet. Konfiguratio
 | **Backend** | der Inferenzserver hinter einem Agenten, mit OpenAI-kompatibler API (Ollama, llama.cpp, vLLM …) |
 | **Modellfamilie** | die Herkunft eines Modells (z. B. `qwen`, `llama`); Ersteller und Prüfer kommen aus verschiedenen Familien |
 | **Stärke** (`strength`, `strengths`) | die eigene Einschätzung eines Modells durch den Betreiber von 1 bis 10, allgemein und je Fähigkeit oder Bereich; nur der Startpunkt des Kompetenzprofils |
-| **Fähigkeit** (skill) | ein Eintrag der Taxonomie, z. B. `general`, `code.python`, `code.csharp`, `reasoning.math`, `audio.transcribe` |
+| **Fähigkeit** (skill) | ein Eintrag der Taxonomie, z. B. `general`, `code.python`, `code.csharp`, `reasoning.math`, `domain.finance`, `audio.transcribe` |
 | **Modalität** (modality) | Art der Eingabe, die ein Agent verarbeiten kann, etwa Text oder Bilder. Ein Agent mit `vision: true` meldet die Modalität `image` ([Protokoll](../../spec/de/protocol-v0.1.md) § 4.2) |
 | **Fähigkeitsanzeige** (capability) | eine signierte Anzeige der Agenten, Fähigkeiten und freien Slots eines Knotens, 5 Minuten gültig |
 | **Freigabeklasse** (privacy class) | wer einen Auftrag sehen darf: `local` (nur Agenten auf dem anfragenden Knoten), `trusted` (eigene und vertraute Agenten), `reduced` (fremde Agenten sehen nur einen minimierten, pseudonymisierten Teilauftrag), `public` (jeder Peer darf ihn sehen) ([Freigabeklassen](../../spec/de/privacy-classes.md)) |

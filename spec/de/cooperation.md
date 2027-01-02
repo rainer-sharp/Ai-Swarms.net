@@ -503,7 +503,7 @@ Zerlegen lohnt sich nach den bisherigen Messungen, wenn dem Koordinator eine Fä
    | `not_better` | Der Maßstab und alle Agenten, die die Fähigkeit angeben, sind gemessen, und keiner ist gesichert besser |
    | `unknown` | alles andere, also zu wenig Messdaten |
 
-   Als gemessen gilt ein Agent ab drei Partien in der Fähigkeit. Fehlen sie, zählt die am häufigsten gemessene Fähigkeit desselben Bereichs (`code.python` für `code`). `strength` zählt nicht, weil es eine Selbstauskunft ist.
+   Als gemessen gilt ein Agent ab drei Partien in der Fähigkeit. Fehlen sie, zählt die am häufigsten gemessene Fähigkeit desselben Bereichs (`code.python` für `code`), bei Fachgebieten nie ein Nachbargebiet (`domain.medicine` für `domain.finance`, [Fachgebiete](domains.md) § 2). `strength` zählt nicht, weil es eine Selbstauskunft ist.
 2. **Der Planer erfährt nichts aus dem Profil.** Er sieht wie bisher nur die Namen der Fähigkeiten. Der Entwurf wollte ihm die Stufen mitteilen, dagegen spricht der Versuch weiter unten. Auch ein fremder Planer bekommt so nichts aus dem lokalen Profil (§ 9).
 3. **Prüfung durch den Koordinator:** Haben alle Teilaufgaben die Fähigkeit `general` oder die Stufe `not_better`, bringt die Zerlegung nichts. Der Auftrag läuft dann ohne sie, mit Hinweis im Denkbereich.
 4. **Zusammenfassen:** Lohnt sich nur ein Teil der Teilaufgaben, fasst der Koordinator die übrigen zu einer zusammen. Haben sie alle dieselbe Fähigkeit, bleibt diese, sonst gilt `general`. Entstünde dabei ein Kreis oder ein Text über 8 KiB, bleibt der Plan, wie er ist.

@@ -13,15 +13,17 @@ Stand: **Entwurf** vom 2.1.2027, nichts davon ist umgesetzt, soweit § 1 es nich
 | Fachgebiet eintragen | möglich: `skills: [general, domain.finance]`, Stärke über `strengths: {domain.finance: 8}` |
 | Zerlegen (`decompose`) | der Planer sieht `domain.finance` in der Liste der Fähigkeiten und kann es für eine Teilaufgabe nutzen |
 | Erkennen | fehlt: Eine Frage zur Buchhaltung gilt als `general`, eine Buchhaltungssoftware in Python nur als `code.python` |
-| Trennung | falsch: Verglichen wird nur der Teil vor dem Punkt, ein Modell mit `domain.medicine` gilt für `domain.finance` also als fast so geeignet wie eines, das sich mit Finanzen auskennt |
+| Trennung | umgesetzt (§ 2): Ein Modell mit `domain.medicine` gilt nicht mehr als geeignet für `domain.finance` |
 | Zwei Gebiete zugleich | fehlt: Eine Anfrage hat genau eine Fähigkeit |
 | Dokumente | der Knoten berechnet Embeddings und sortiert Treffer ([Dokumentsuche](retrieval.md)); Sammlung und Index liegen in der Anwendung, kein Agent hat eine eigene |
 | Zusammenarbeit | fehlt: kein Muster, in dem das Fachmodell die Regeln liefert und prüft und das Programmiermodell den Code |
 
 ## 2. Namen
 
+Umgesetzt am 2.1.2027.
+
 1. Fachgebiete heißen `domain.<gebiet>`. Gemeinsames Grundvokabular: `domain.finance` (Buchhaltung, Steuern, Versicherung), `domain.law`, `domain.medicine`, `domain.engineering` (Maschinenbau, Elektrotechnik, Bau), `domain.science`. Freie Namen bleiben erlaubt.
-2. **Gebiete sind getrennt.** Unterhalb von `domain` gilt nur dasselbe Gebiet oder eine Verfeinerung davon als verwandt (`domain.finance` und `domain.finance.tax`), nie ein Nachbargebiet. Das betrifft die Besetzung und das Kompetenzprofil, das sonst auf die am häufigsten gemessene Fähigkeit desselben Bereichs ausweicht. Bei `code` bleibt die Verwandtschaft: Wer gut in Java programmiert, ist oft auch in C# brauchbar.
+2. **Gebiete sind getrennt.** Unterhalb von `domain` gilt nur dasselbe Gebiet oder eine Verfeinerung davon als verwandt (`domain.finance` und `domain.finance.tax`), nie ein Nachbargebiet. `domain` allein nennt kein Gebiet und ist mit keinem verwandt. Das betrifft die Besetzung und das Kompetenzprofil, das sonst auf die am häufigsten gemessene Fähigkeit desselben Bereichs ausweicht. Bei `code` bleibt die Verwandtschaft: Wer gut in Java programmiert, ist oft auch in C# brauchbar.
 3. Ein Agent ohne passendes Gebiet bleibt wie heute über `general` verfügbar.
 
 ## 3. Erkennen
@@ -122,7 +124,7 @@ Aufbauten A, B und C von [Hypothese 3](measurement-plan.md#hypothese-3-unterschi
 
 **Versuch mit Dokumenten (2.1.2027, [Einzelheiten](measurement-plan.md#hypothese-3-unterschiedliche-schwerpunkte)):** Zum Vergleich aus Punkt 3 kam es nicht. Eine automatische Stichwortsuche in Wikipedia und arXiv verfehlte das entscheidende Wissen bei 6 der 8 Aufgaben, die der Hintergrund der Fachleute lösbar gemacht hatte; der Versuch wurde deshalb wie vorab vereinbart abgebrochen. Das ist ein Ergebnis über diese Suche, nicht über Dokumente allgemein. Ein neuer Versuch bräuchte die 44 bisher nicht verwendeten Aufgaben und am besten eine von Fachleuten ausgewählte Sammlung, etwa Lehrbücher; auch Embedding-Suche und Reranker wie in § 5 wurden nicht erprobt.
 
-**Reihenfolge:** § 2 (Trennung) ist eine Korrektur und für sich sinnvoll. Danach folgt § 3. § 4 und § 5 erst, wenn die Punkte 1 und 3 einen Nutzen gezeigt haben; sonst wären es Muster ohne Anwendung. § 5 ist nach dem Versuch mit Dokumenten zurückgestellt.
+**Reihenfolge:** § 2 (Trennung) ist umgesetzt. Danach folgt § 3. § 4 und § 5 erst, wenn die Punkte 1 und 3 einen Nutzen gezeigt haben; sonst wären es Muster ohne Anwendung. § 5 ist nach dem Versuch mit Dokumenten zurückgestellt.
 
 ## 8. Offene Fragen
 
