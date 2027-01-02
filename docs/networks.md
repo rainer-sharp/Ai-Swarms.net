@@ -204,7 +204,7 @@ As long as a node needs an entry point, it asks all seeds listed and dials up to
 
 ## Several networks at once
 
-Further networks are listed under `node.networks`, each with its own port, its own DHT and by default its own peer ID (`identity: separate`), so that participation in a private network cannot be recognised in the open one. Backends, resource manager and receipts are shared; `provide`, `accept_public_tasks`, `trackers`, `allowed_tools`, `dns_seeds` and others apply per network and take the values of the first one if not specified. Tasks of the classes `trusted` and `reduced` only go to peers of private networks, membership networks or to `trusted_peers`; `public` may go into any network. Example in [`config.example.yaml`](../config.example.yaml); `ping` and `invite` choose the network with `-net`.
+Further networks are listed under `node.networks`, each with its own port, its own DHT and by default its own peer ID (`identity: separate`), so that participation in a private network cannot be recognised in the open one. Backends, resource manager and receipts are shared; `provide`, `accept_public_tasks`, `dns_seeds` and others apply per network and take the values of the first one if not specified; `trackers`, `trusted_peers`, `allowed_tools` and others have to be entered per network ([list](configuration.md#network-keys-node)). Tasks of the classes `trusted` and `reduced` only go to peers of private networks, membership networks or to `trusted_peers`; `public` may go into any network. Example in [`config.example.yaml`](../config.example.yaml); `ping` and `invite` choose the network with `-net`.
 
 ## How nodes find each other
 

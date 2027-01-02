@@ -17,6 +17,22 @@ Die Konfiguration liegt in `~/.swarmainet/config.yaml` (anlegen mit `swarmainet 
 
 Geheimnisse gehören nicht in die Datei: Der Home-Assistant-Token kommt aus einer Umgebungsvariablen (`token_env`), Netzschlüssel stehen in eigenen Dateien mit Rechten 0600.
 
+## Inferenz-Server und Modelle (`backends[].…`)
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `name` | – | eigener Name des Servers; zusammen mit dem Modell bildet er die Agent-ID, z. B. `ollama/llama3.1:8b` |
+| `url` | `http://127.0.0.1:11434/v1` | Adresse der OpenAI-kompatiblen API, meist mit `/v1` am Ende |
+| `api_key` | leer | Schlüssel für diesen Server, geht als Bearer-Token mit. Er steht im Klartext in der Datei, sie sollte also nur für dich lesbar sein |
+| `timeout_s`, `preloaded` | `600`, `false` | siehe Tabelle oben |
+| `models[].name` | – | Name des Modells genau so, wie ihn der Server führt |
+| `models[].family` | aus dem Namen geraten | Modellfamilie; Ersteller und Prüfer sollen aus verschiedenen Familien kommen |
+| `models[].context` | – | Kontextlänge in Token |
+| `models[].offer` | `false` | das Modell auch anderen anbieten; dazu muss im Netz `provide` eingeschaltet sein |
+| `models[].tools`, `models[].vision` | `false` | das Modell beherrscht Werkzeug-Aufrufe, versteht Bilder |
+
+`skills` erklärt der nächste Abschnitt, die übrigen Schlüssel die Tabelle oben.
+
 ## Fähigkeiten eines Modells (`skills`)
 
 `skills` gibt an, wofür ein Modell geeignet ist. Fehlt die Angabe, gilt `general`. Die Namen:
@@ -44,10 +60,52 @@ Wie gut ein Modell zu einer Anfrage passt:
 
 - Modelle, die nicht passen, kommen nur infrage, wenn keines passt. Unter den passenden zählen auch Stärke und gemessene Ergebnisse.
 - Für Programmieren allgemein genügt `code`: `skills: [general, code]`. Sprachen zusätzlich nennen, wenn das Modell sie besonders gut beherrscht: `skills: [general, code, code.python]`.
-- **Platzhalter gibt es nicht:** `code` schreiben, nicht `code.*`. Die Namen in `skills` werden nicht geprüft, ein Tippfehler wie `domain.laws` wird also nicht gemeldet.
+- **Platzhalter gibt es nicht:** `code` schreiben, nicht `code.*`. Beim Start warnt der Knoten vor unbekannten Namen in `skills` und `strengths`, z. B. `domain.laws` („gemeint ist wohl domain.law“), und weist auf eigene Fachgebiete und Sprachen hin, die der Router nicht erkennt. Er startet trotzdem.
 - `domain` allein passt zu keinem Fachgebiet; immer das Gebiet nennen.
 - `strengths` nimmt dieselben Namen; die genaueste Angabe gilt. Mit `strengths: {code: 7, code.go: 4}` gilt 7 für alles Programmieren und 4 für Go.
 - Diese Namen beschreiben das **Modell**. Welche Fähigkeit eine Anfrage bekommt, entscheidet ihr Text ([Kooperation](../../spec/de/cooperation.md) § 3.4) oder der Header `X-SwarmAiNet-Skill` ([Nutzung](usage.md#optionale-header)).
+
+## Wann fremde Aufträge laufen dürfen (`resources.…`)
+
+Diese Grenzen gelten für Aufträge anderer Knoten, auch deiner eigenen anderen Geräte; eigene Anfragen an diesem Knoten laufen immer. Alle Grenzen gelten gleichzeitig, die strengste entscheidet.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `prioritize_own_use` | `true` | Sobald du den Knoten selbst nutzt, werden laufende fremde Aufträge abgebrochen und neue abgelehnt |
+| `prioritize_own_devices`, `yield_lock`, `yield` | `true`, leer, `false` | Vorrang eigener Geräte, siehe Tabelle ganz oben |
+| `accept_public_tasks` | `false` | Aufträge der Klassen `public` und `reduced` von Fremden im offenen Netz annehmen |
+| `hardware.max_parallel_jobs` | `1` | fremde Aufträge zugleich |
+| `hardware.gpu_util_mean_max` | `60` | ab dieser mittleren GPU-Auslastung in Prozent keine neuen fremden Aufträge; `0`: keine Grenze |
+| `hardware.gpu_window_s` | `120` | Sekunden, über die die GPU-Auslastung gemittelt wird |
+| `hardware.temperature_stop_c` | `85` | ab dieser GPU-Temperatur in °C keine neuen fremden Aufträge, laufende werden abgebrochen; `0`: keine Grenze |
+| `hardware.ram_reserve_gib`, `hardware.vram_budget_gib`, `hardware.extra_power_max_w` | `16`, `0`, `0` | Grenzen für Speicher und Leistung, siehe Tabelle ganz oben |
+| `schedule.windows` | Mo–Fr 22:00–07:00, Sa und So ganztags | Zeitfenster für fremde Aufträge, je mit `days` (`mon` bis `sun`), `from` und `to` (Ortszeit, `"24:00"` erlaubt). Liegt `to` vor `from`, endet das Fenster am nächsten Tag. `[]`: immer |
+| `schedule.gpu_minutes_per_day` | `180` | GPU-Minuten pro Tag, siehe Tabelle ganz oben |
+
+**Energie (`resources.energy.…`):** bindet fremde Aufträge an PV-Überschuss oder Strompreis. Die Messwerte kommen aus Home Assistant und verlassen den Knoten nicht.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `mode` | `off` | `off`; `pv_only`: nur mit PV-Überschuss; `price_only`: nur bis zur Preisgrenze; `pv_preferred`: eines von beiden genügt |
+| `source` | `home_assistant` | Quelle der Messwerte; eine andere gibt es derzeit nicht |
+| `home_assistant` | – | `url` (Standard `http://homeassistant.local:8123`), `token_env`: Umgebungsvariable mit dem Token (Standard `HA_TOKEN`), und die Namen der Sensoren: `grid_export` (Einspeisung in W, positiv = Überschuss), `battery_soc` (Akku in Prozent, optional), `price` (EUR/kWh, für die Preisgrenze nötig). `grid_export` ist in jeder Betriebsart außer `off` nötig, auch bei `price_only` |
+| `reserve_w` | `150` | so viel vom Überschuss bleibt immer übrig |
+| `start_above_w`, `start_stable_s` | `500`, `300` | einschalten, wenn der Überschuss nach Abzug der Reserve so viele Sekunden mindestens diesen Wert hat |
+| `stop_below_w`, `stop_stable_s` | `250`, `120` | ausschalten, wenn er so viele Sekunden darunter liegt; darf nicht über `start_above_w` liegen |
+| `battery_soc_min` | `50` | unter diesem Akkustand in Prozent keine fremden Aufträge, in jeder Betriebsart außer `off` |
+| `price_max_eur_kwh` | `0.18` | Preisgrenze in EUR/kWh |
+| `stale_readings` | `no_new_jobs` | ohne aktuelle Messwerte: `no_new_jobs` nimmt nichts an, `ignore` arbeitet ohne Energiegrenze weiter |
+| `reading_max_age_s` | `120` | nach so vielen Sekunden gelten Messwerte als veraltet |
+
+## Eigene Anfragen (`tasks.…`)
+
+Die übrigen Schlüssel erklärt die Tabelle ganz oben.
+
+| Schlüssel | Standard | Bedeutung |
+|---|---|---|
+| `pattern` | `draft_verify_synthesize` | Muster, wenn weder die Anfrage eines nennt noch der Bandit wählt: `single`, `parallel`, `draft_verify_synthesize`, `parallel_verify`, `cascade` oder `decompose` ([Nutzung](usage.md#modellnamen-wie-der-schwarm-arbeitet)) |
+| `privacy_class` | `trusted` | Freigabeklasse, wenn eine Anfrage keine nennt: `local`, `trusted`, `reduced` oder `public` ([Freigabeklassen](../../spec/de/privacy-classes.md)) |
+| `max_subtasks` | `8` | höchstens so viele Teilaufträge je Anfrage, Prüfung und wiederholte Versuche eingeschlossen; `0`: keine Grenze. Bei `decompose` kosten Planer und Synthese je einen und jede Teilaufgabe etwa zwei, 8 erlaubt also drei Teilaufgaben |
 
 ## Wahl des Musters (`cooperation.…`)
 
@@ -83,6 +141,7 @@ Konten je Peer aus den signierten Quittungen ([Kredit](../../spec/de/credit.md))
 
 | Schlüssel | Standard | Bedeutung |
 |---|---|---|
+| `data_dir` | `~/.swarmainet` | Verzeichnis für Schlüssel, Quittungen und Zustand (Dateien unten) |
 | `listen` | 4711 TCP/QUIC, IPv4 und IPv6 | Listen-Adressen; `[]` heißt nur ausgehend, erreichbar über Relays |
 | `gateway` | `127.0.0.1:7711` | OpenAI-API und Status-Seite, nur localhost |
 | `network_id` | `swarmainet` | Netz-Kennung; `swarmainet` ist das offene Netz |
@@ -105,6 +164,8 @@ Konten je Peer aus den signierten Quittungen ([Kredit](../../spec/de/credit.md))
 | `announce_private` | `false` | interne Adressen auch im offenen Netz veröffentlichen (nur Testnetze) |
 | `port_mapping` | `false` | Portfreigabe per UPnP/NAT-PMP beim Router anfordern; Status unter `networks[].port_mapping` |
 | `networks` | – | weitere Netze, je mit eigenem Port und `identity: separate` (Standard) oder `shared`; siehe [Netzarten](networks.md#mehrere-netze-gleichzeitig) |
+
+In einem Eintrag unter `networks` sind `network_id` und `listen` nötig. Ohne eigene Angabe übernehmen `provide`, `accept_public_tasks`, `mdns`, `pex`, `relay_service`, `dht_server`, `announce_private`, `port_mapping` und, außer in Mitgliedsnetzen, `dns_seeds` den Wert des ersten Netzes; `relay_limits` kommt immer von dort. **Nicht** übernommen werden `network_key_file`, `membership`, `bootstrap`, `trackers`, `static_peers`, `trusted_peers`, `announce` und `allowed_tools`.
 
 ## Dateien unter `~/.swarmainet/`
 

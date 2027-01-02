@@ -536,7 +536,7 @@ type TimeWindow struct {
 
 type Energy struct {
 	Mode           string        `yaml:"mode"`   // pv_preferred | pv_only | price_only | off
-	Source         string        `yaml:"source"` // home_assistant | static
+	Source         string        `yaml:"source"` // home_assistant; andere Werte liefern keine Messwerte
 	HomeAssistant  HomeAssistant `yaml:"home_assistant"`
 	ReserveW       float64       `yaml:"reserve_w"`
 	StartAboveW    float64       `yaml:"start_above_w"`

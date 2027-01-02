@@ -465,8 +465,37 @@ func controlHint(s rem.Status) string {
 	return ""
 }
 
+// checkSkills weist beim Start auf unbekannte Namen unter skills und strengths
+// hin: Ein Tippfehler macht ein Modell sonst stillschweigend ungeeignet.
+func checkSkills(backends []config.Backend) {
+	for _, b := range backends {
+		for _, md := range b.Models {
+			for _, f := range []struct {
+				field string
+				names []string
+			}{{"skills", md.Skills}, {"strengths", slices.Sorted(maps.Keys(md.Strengths))}} {
+				for _, s := range f.names {
+					hint, warn := orchestrator.CheckSkill(s)
+					if hint == "" {
+						continue
+					}
+					level := slog.LevelInfo
+					if warn {
+						level = slog.LevelWarn
+					}
+					slog.Log(context.Background(), level, "fähigkeit in der konfiguration: "+hint,
+						"agent", agentID(b.Name, md.Name), "feld", f.field, "name", s)
+				}
+			}
+		}
+	}
+}
+
 // ProbeBackends protokolliert, welche Modelle erreichbar sind.
 func (n *Node) ProbeBackends(ctx context.Context) {
+	if !n.Cfg.Node.Helper {
+		checkSkills(n.Cfg.Backends)
+	}
 	for id, err := range n.Local.Probe(ctx) {
 		if err != nil {
 			slog.Warn("lokaler agent nicht verfügbar", "agent", id, "err", err)

@@ -204,7 +204,7 @@ Solange ein Knoten einen Einstieg braucht, fragt er alle eingetragenen Seeds ab 
 
 ## Mehrere Netze gleichzeitig
 
-Weitere Netze stehen unter `node.networks`, je mit eigenem Port, eigener DHT und standardmäßig eigener Peer-ID (`identity: separate`), damit die Teilnahme an einem privaten Netz im offenen nicht erkennbar ist. Backends, Ressourcenmanager und Quittungen sind gemeinsam; `provide`, `accept_public_tasks`, `trackers`, `allowed_tools`, `dns_seeds` u. a. gelten je Netz und übernehmen ohne Angabe die Werte des ersten. Aufträge der Klassen `trusted` und `reduced` gehen nur an Peers privater Netze, Mitgliedsnetze oder an `trusted_peers`; `public` darf in jedes Netz. Beispiel in [`config.example.yaml`](../../config.example.yaml); `ping` und `invite` wählen das Netz mit `-net`.
+Weitere Netze stehen unter `node.networks`, je mit eigenem Port, eigener DHT und standardmäßig eigener Peer-ID (`identity: separate`), damit die Teilnahme an einem privaten Netz im offenen nicht erkennbar ist. Backends, Ressourcenmanager und Quittungen sind gemeinsam; `provide`, `accept_public_tasks`, `dns_seeds` u. a. gelten je Netz und übernehmen ohne Angabe die Werte des ersten; `trackers`, `trusted_peers`, `allowed_tools` u. a. sind je Netz einzutragen ([Liste](configuration.md#netz-schlüssel-node)). Aufträge der Klassen `trusted` und `reduced` gehen nur an Peers privater Netze, Mitgliedsnetze oder an `trusted_peers`; `public` darf in jedes Netz. Beispiel in [`config.example.yaml`](../../config.example.yaml); `ping` und `invite` wählen das Netz mit `-net`.
 
 ## Wie Knoten sich finden
 

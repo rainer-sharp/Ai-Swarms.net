@@ -17,6 +17,22 @@ The configuration lives in `~/.swarmainet/config.yaml` (create it with `swarmain
 
 Secrets do not belong in the file: the Home Assistant token comes from an environment variable (`token_env`), network keys are kept in separate files with permissions 0600.
 
+## Inference servers and models (`backends[].…`)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `name` | – | Own name of the server; with the model it forms the agent ID, e.g. `ollama/llama3.1:8b` |
+| `url` | `http://127.0.0.1:11434/v1` | Address of the OpenAI-compatible API, usually ending in `/v1` |
+| `api_key` | empty | Key for this server, sent as a bearer token. It stands in the file in plain text, so keep the file readable only for yourself |
+| `timeout_s`, `preloaded` | `600`, `false` | see the table above |
+| `models[].name` | – | Name of the model exactly as the server lists it |
+| `models[].family` | guessed from the name | Model family; creators and verifiers should come from different families |
+| `models[].context` | – | Context length in tokens |
+| `models[].offer` | `false` | Also offer the model to others; additionally needs `provide` in the network |
+| `models[].tools`, `models[].vision` | `false` | The model can call tools, understands images |
+
+`skills` is explained in the next section, the other keys in the table above.
+
 ## Skills of a model (`skills`)
 
 `skills` states what a model is suited for. If the entry is missing, `general` applies. The names:
@@ -44,10 +60,52 @@ How well a model fits a request:
 
 - Models without a fit are only considered if no model fits. Among those that fit, strength and measured results count too.
 - For programming in general, `code` is enough: `skills: [general, code]`. Name languages in addition if the model is particularly good at them: `skills: [general, code, code.python]`.
-- There are **no wildcards**: write `code`, not `code.*`. Names in `skills` are not checked, so a typo such as `domain.laws` is not reported.
+- There are **no wildcards**: write `code`, not `code.*`. At the start, the node warns about unknown names in `skills` and `strengths`, e.g. `domain.laws` (“gemeint ist wohl domain.law”), and points out own subject areas and languages that the router does not recognise. It starts anyway.
 - `domain` alone fits no subject area; always name the area.
 - `strengths` takes the same names; the most specific entry applies. With `strengths: {code: 7, code.go: 4}`, 7 applies to all programming and 4 to Go.
 - These names describe the **model**. Which skill a request gets is decided by its text ([cooperation](../spec/cooperation.md) § 3.4) or by the header `X-SwarmAiNet-Skill` ([usage](usage.md#optional-headers)).
+
+## When foreign tasks may run (`resources.…`)
+
+These limits apply to tasks of other nodes, including your own other devices; your own requests on this node always run. All limits apply at the same time, and the strictest decides.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `prioritize_own_use` | `true` | As soon as you use the node yourself, running foreign tasks are aborted and new ones refused |
+| `prioritize_own_devices`, `yield_lock`, `yield` | `true`, empty, `false` | Priority of your own devices, see the table at the top |
+| `accept_public_tasks` | `false` | Accept tasks of the classes `public` and `reduced` from strangers in the open network |
+| `hardware.max_parallel_jobs` | `1` | Foreign tasks at the same time |
+| `hardware.gpu_util_mean_max` | `60` | No new foreign tasks from this mean GPU load in percent; `0`: no limit |
+| `hardware.gpu_window_s` | `120` | Seconds over which the GPU load is averaged |
+| `hardware.temperature_stop_c` | `85` | From this GPU temperature in °C, no new foreign tasks, and running ones are aborted; `0`: no limit |
+| `hardware.ram_reserve_gib`, `hardware.vram_budget_gib`, `hardware.extra_power_max_w` | `16`, `0`, `0` | Memory and power limits, see the table at the top |
+| `schedule.windows` | Mon–Fri 22:00–07:00, Sat and Sun all day | Time windows for foreign tasks, each with `days` (`mon` to `sun`), `from` and `to` (local time, `"24:00"` allowed). If `to` is before `from`, the window ends on the next day. `[]`: always |
+| `schedule.gpu_minutes_per_day` | `180` | GPU minutes per day, see the table at the top |
+
+**Energy (`resources.energy.…`):** ties foreign tasks to PV surplus or the electricity price. The readings come from Home Assistant and do not leave the node.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `mode` | `off` | `off`; `pv_only`: only with PV surplus; `price_only`: only up to the price limit; `pv_preferred`: one of the two is enough |
+| `source` | `home_assistant` | Source of the readings; there is no other at present |
+| `home_assistant` | – | `url` (default `http://homeassistant.local:8123`), `token_env`: environment variable with the token (default `HA_TOKEN`), and the names of the sensors: `grid_export` (feed-in in W, positive = surplus), `battery_soc` (battery in percent, optional), `price` (EUR/kWh, needed for the price limit). `grid_export` is needed in every mode except `off`, also for `price_only` |
+| `reserve_w` | `150` | This much of the surplus is always left over |
+| `start_above_w`, `start_stable_s` | `500`, `300` | Switch on when the surplus after the reserve stays at or above this value for this many seconds |
+| `stop_below_w`, `stop_stable_s` | `250`, `120` | Switch off when it stays below this value for this many seconds; must not be above `start_above_w` |
+| `battery_soc_min` | `50` | No foreign tasks below this battery level in percent, in every mode except `off` |
+| `price_max_eur_kwh` | `0.18` | Price limit in EUR/kWh |
+| `stale_readings` | `no_new_jobs` | Without current readings: `no_new_jobs` accepts nothing, `ignore` carries on without the energy limit |
+| `reading_max_age_s` | `120` | Readings count as out of date after this many seconds |
+
+## Own requests (`tasks.…`)
+
+The table at the top explains the other keys.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `pattern` | `draft_verify_synthesize` | Pattern when neither the request names one nor the bandit chooses: `single`, `parallel`, `draft_verify_synthesize`, `parallel_verify`, `cascade` or `decompose` ([usage](usage.md#model-names-how-the-swarm-works)) |
+| `privacy_class` | `trusted` | Privacy class when a request names none: `local`, `trusted`, `reduced` or `public` ([privacy classes](../spec/privacy-classes.md)) |
+| `max_subtasks` | `8` | At most this many subtasks per request, including verifying and repeated attempts; `0`: no limit. With `decompose`, planner and synthesis cost one each and every part about two, so 8 allows three parts |
 
 ## Choosing the pattern (`cooperation.…`)
 
@@ -83,6 +141,7 @@ Accounts per peer from the signed receipts ([credit](../spec/credit.md)), shown 
 
 | Key | Default | Meaning |
 |---|---|---|
+| `data_dir` | `~/.swarmainet` | Directory for keys, receipts and state (files below) |
 | `listen` | 4711 TCP/QUIC, IPv4 and IPv6 | Listen addresses; `[]` means outgoing only, reachable via relays |
 | `gateway` | `127.0.0.1:7711` | OpenAI API and status page, localhost only |
 | `network_id` | `swarmainet` | Network ID; `swarmainet` is the open network |
@@ -105,6 +164,8 @@ Accounts per peer from the signed receipts ([credit](../spec/credit.md)), shown 
 | `announce_private` | `false` | Publish internal addresses in the open network too (test networks only) |
 | `port_mapping` | `false` | Request a port forwarding from the router via UPnP/NAT-PMP; status under `networks[].port_mapping` |
 | `networks` | – | Further networks, each with its own port and `identity: separate` (default) or `shared`; see [Network types](networks.md#several-networks-at-once) |
+
+In an entry under `networks`, `network_id` and `listen` are needed. Without their own value, `provide`, `accept_public_tasks`, `mdns`, `pex`, `relay_service`, `dht_server`, `announce_private`, `port_mapping` and, except in membership networks, `dns_seeds` take the value of the first network; `relay_limits` always comes from there. **Not** taken over are `network_key_file`, `membership`, `bootstrap`, `trackers`, `static_peers`, `trusted_peers`, `announce` and `allowed_tools`.
 
 ## Files under `~/.swarmainet/`
 

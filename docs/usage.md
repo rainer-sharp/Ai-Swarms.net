@@ -218,7 +218,7 @@ A transcription model is entered like any other, only with its own skill, so tha
 
 ## Speech output
 
-`POST /v1/audio/speech` reads a text aloud, in the format of the OpenAI speech API: `input` (at most 4,096 characters), `voice`, optionally `model`, `response_format` (`mp3` by default, also `opus`, `aac`, `flac`, `wav`, `pcm`), `speed` (0.25 to 4) and `instructions`. A model with the skill `audio.speech` speaks it, e.g. Qwen3-TTS in vLLM-Omni on another node of your own network. The answer is the audio file; the headers `X-SwarmAiNet-Model`, `X-SwarmAiNet-Voice`, `X-SwarmAiNet-Parts` and `X-SwarmAiNet-Agents` say who spoke it.
+`POST /v1/audio/speech` reads a text aloud, in the format of the OpenAI speech API: `input` (at most 4,096 characters), `voice`, optionally `model`, `response_format` (`mp3` by default, also `opus`, `aac`, `flac`, `wav`, `pcm`), `speed` (0.25 to 4) and `instructions`. A model with the skill `audio.speech` speaks it, e.g. Qwen3-TTS in vLLM-Omni on another node of your own network. The answer is the audio file; the headers `X-SwarmAiNet-Model`, `X-SwarmAiNet-Voice`, `X-SwarmAiNet-Parts` and `X-SwarmAiNet-Agents` say who spoke it, `X-SwarmAiNet-Task-Id` names the task, and `X-SwarmAiNet-Sample-Rate` gives the sampling rate in Hz where it is known (needed to play `pcm`).
 
 ```sh
 curl -s http://127.0.0.1:7711/v1/audio/speech -H 'Content-Type: application/json' \
@@ -402,6 +402,7 @@ The response is 204, or 404 for an unknown task, 409 if feedback was already giv
 
 | Command | Purpose |
 |---|---|
+| `setup` | Set up the node in a dialogue: network, models, offering, service, start; with `-config PATH` a further instance ([installation](installation.md)) |
 | `init [-open]` | Create configuration and keys, by default with a private network of your own; `-open` for the open network |
 | `run` | Start the node |
 | `status` | Status of the running node (JSON) |
@@ -411,12 +412,13 @@ The response is 204, or 404 for an unknown task, 409 if feedback was already giv
 | `invite [-with-key] [-lan] [-peer ADDR] [-net ID] [-qr] [-qr-png FILE]` | Create an invitation link (the node must be running), with `-qr` also as a QR code in the terminal, with `-qr-png` as a PNG image |
 | `join [-key FILE] <link>` | Join a network from an invitation |
 | `network create` | Create a membership network with a root key |
-| `member invite\|request\|issue\|install\|revoke\|import-crl\|list` | Admit members and manage certificates |
+| `member invite\|request\|issue\|install\|revoke\|import-crl\|list` | Admit members and manage certificates; the options of each are shown by `swarmainet help` ([membership network](networks.md#membership-network-groups-and-companies)) |
+| `client add [-privacy CLASS] [-parallel N] [-qr] NAME`, `client list`, `client revoke NAME` | Clients of the [remote access](#remote-access-from-the-local-network): `-privacy` is the most open class allowed (default `trusted`), `-parallel` the number of requests at a time (default 4), `-qr` shows the key as a QR code too |
 | `tracker [-listen ADDR] [-tls-cert F -tls-key F] [-trust-proxy]` | Run an address mailbox |
 | `bench run\|report\|hash` | Benchmark, see [`bench/`](../bench/README.md) |
 | `version` | Show the version |
 
-All commands accept `-config PATH` (default `~/.swarmainet/config.yaml`) and `-v` for verbose logs; options come before the other arguments. The program's own messages and help texts are in German.
+All commands accept `-config PATH` (default `~/.swarmainet/config.yaml`) and `-v` for verbose logs, `run` also `-log FILE` to append the log to a file (moved to `FILE.1` at the start once it exceeds 10 MiB); options come before the other arguments. The program's own messages and help texts are in German.
 
 ## Diagnostics
 

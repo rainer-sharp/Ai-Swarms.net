@@ -218,7 +218,7 @@ Ein Transkriptionsmodell wird wie jedes andere eingetragen, nur mit eigener Fäh
 
 ## Sprachausgabe
 
-`POST /v1/audio/speech` liest einen Text vor, im Format der OpenAI-Sprach-API: `input` (höchstens 4.096 Zeichen), `voice`, optional `model`, `response_format` (standardmäßig `mp3`, außerdem `opus`, `aac`, `flac`, `wav`, `pcm`), `speed` (0,25 bis 4) und `instructions`. Ein Modell mit der Fähigkeit `audio.speech` spricht ihn, etwa Qwen3-TTS in vLLM-Omni auf einem anderen Knoten des eigenen Netzes. Die Antwort ist die Audiodatei; die Kopfzeilen `X-SwarmAiNet-Model`, `X-SwarmAiNet-Voice`, `X-SwarmAiNet-Parts` und `X-SwarmAiNet-Agents` sagen, wer gesprochen hat.
+`POST /v1/audio/speech` liest einen Text vor, im Format der OpenAI-Sprach-API: `input` (höchstens 4.096 Zeichen), `voice`, optional `model`, `response_format` (standardmäßig `mp3`, außerdem `opus`, `aac`, `flac`, `wav`, `pcm`), `speed` (0,25 bis 4) und `instructions`. Ein Modell mit der Fähigkeit `audio.speech` spricht ihn, etwa Qwen3-TTS in vLLM-Omni auf einem anderen Knoten des eigenen Netzes. Die Antwort ist die Audiodatei; die Kopfzeilen `X-SwarmAiNet-Model`, `X-SwarmAiNet-Voice`, `X-SwarmAiNet-Parts` und `X-SwarmAiNet-Agents` sagen, wer gesprochen hat, `X-SwarmAiNet-Task-Id` nennt den Auftrag und `X-SwarmAiNet-Sample-Rate`, soweit bekannt, die Abtastrate in Hz (nötig zum Abspielen von `pcm`).
 
 ```sh
 curl -s http://127.0.0.1:7711/v1/audio/speech -H 'Content-Type: application/json' \
@@ -402,6 +402,7 @@ Die Antwort ist 204, bei unbekanntem Auftrag 404, bei schon gemeldetem Schritt 4
 
 | Befehl | Zweck |
 |---|---|
+| `setup` | Knoten im Dialog einrichten: Netz, Modelle, Anbieten, Dienst, Start; mit `-config PFAD` eine weitere Instanz ([Installation](installation.md)) |
 | `init [-open]` | Konfiguration und Schlüssel anlegen, standardmäßig mit eigenem privatem Netz; `-open` für das offene Netz |
 | `run` | Knoten starten |
 | `status` | Status des laufenden Knotens (JSON) |
@@ -411,12 +412,13 @@ Die Antwort ist 204, bei unbekanntem Auftrag 404, bei schon gemeldetem Schritt 4
 | `invite [-with-key] [-lan] [-peer ADR] [-net ID] [-qr] [-qr-png DATEI]` | Einladungslink erzeugen (Knoten muss laufen), mit `-qr` auch als QR-Code im Terminal, mit `-qr-png` als PNG-Bild |
 | `join [-key DATEI] <link>` | Netz aus einer Einladung beitreten |
 | `network create` | Mitgliedsnetz mit Wurzelschlüssel anlegen |
-| `member invite\|request\|issue\|install\|revoke\|import-crl\|list` | Mitglieder aufnehmen und Zertifikate verwalten |
+| `member invite\|request\|issue\|install\|revoke\|import-crl\|list` | Mitglieder aufnehmen und Zertifikate verwalten; die Optionen zeigt `swarmainet help` ([Mitgliedsnetz](networks.md#mitgliedsnetz-gruppen-und-firmen)) |
+| `client add [-privacy KLASSE] [-parallel N] [-qr] NAME`, `client list`, `client revoke NAME` | Clients des [Fernzugriffs](#fernzugriff-aus-dem-lokalen-netz): `-privacy` ist die offenste erlaubte Freigabeklasse (Standard `trusted`), `-parallel` die Zahl gleichzeitiger Anfragen (Standard 4), `-qr` zeigt den Schlüssel zusätzlich als QR-Code |
 | `tracker [-listen ADR] [-tls-cert F -tls-key F] [-trust-proxy]` | Adressbriefkasten betreiben |
 | `bench run\|report\|hash` | Benchmark, siehe [`bench/`](../../bench/de/README.md) |
 | `version` | Version anzeigen |
 
-Alle Befehle nehmen `-config PFAD` (Standard `~/.swarmainet/config.yaml`) und `-v` für ausführliche Protokolle; Optionen stehen vor den übrigen Argumenten.
+Alle Befehle nehmen `-config PFAD` (Standard `~/.swarmainet/config.yaml`) und `-v` für ausführliche Protokolle, `run` auch `-log DATEI`, um das Protokoll an eine Datei anzuhängen (beim Start nach `DATEI.1` verschoben, sobald sie größer als 10 MiB ist); Optionen stehen vor den übrigen Argumenten.
 
 ## Diagnose
 

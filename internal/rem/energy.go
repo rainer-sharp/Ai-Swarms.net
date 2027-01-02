@@ -80,7 +80,7 @@ func (h *HomeAssistantSource) state(ctx context.Context, entity string) (float64
 func (h *HomeAssistantSource) Read(ctx context.Context) (EnergySample, error) {
 	s := EnergySample{At: time.Now()}
 	if h.Cfg.GridExport == "" {
-		return s, fmt.Errorf("home_assistant.einspeisung nicht gesetzt")
+		return s, fmt.Errorf("home_assistant.grid_export nicht gesetzt")
 	}
 	v, err := h.state(ctx, h.Cfg.GridExport)
 	if err != nil {
