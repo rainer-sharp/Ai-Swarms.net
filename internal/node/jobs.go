@@ -133,7 +133,7 @@ func cmpOr(a, b int) int {
 func (n *Node) jobRequest(req orchestrator.Request) protocol.JobRequest {
 	t := n.Cfg.Tasks
 	jr := protocol.JobRequest{
-		Messages: req.Messages, Pattern: string(req.Pattern), PrivacyClass: req.Privacy, Skill: req.Skill, Agents: req.Agents,
+		Messages: req.Messages, Pattern: string(req.Pattern), PrivacyClass: req.Privacy, Skill: req.Skill, Domain: req.Domain, Agents: req.Agents,
 		Tools: req.Tools, ToolChoice: req.ToolChoice, MaxTokens: cmpOr(req.Limits.MaxTokens, t.MaxTokens),
 		MaxSubtasks: cmpOr(req.Limits.MaxSubtasks, t.MaxSubtasks), Deadline: req.Limits.Deadline,
 		PseudonymizeTerms: req.PseudonymizeTerms, Trace: req.Trace,
@@ -152,7 +152,7 @@ func (n *Node) requestFromJob(r protocol.JobRequest) orchestrator.Request {
 		deadline = r.Deadline
 	}
 	return orchestrator.Request{
-		Messages: r.Messages, Pattern: orchestrator.Pattern(r.Pattern), Privacy: r.PrivacyClass, Skill: r.Skill, Agents: r.Agents,
+		Messages: r.Messages, Pattern: orchestrator.Pattern(r.Pattern), Privacy: r.PrivacyClass, Skill: r.Skill, Domain: r.Domain, Agents: r.Agents,
 		Tools: r.Tools, ToolChoice: r.ToolChoice, Trace: r.Trace, PseudonymizeTerms: r.PseudonymizeTerms,
 		Limits: protocol.Limits{MaxTokens: r.MaxTokens, MaxSubtasks: r.MaxSubtasks, Deadline: deadline},
 	}

@@ -67,7 +67,7 @@ func (r *run) skillLevels(ref Agent, skills []string) map[string]string {
 		return nil
 	}
 	var all []Agent
-	for _, a := range r.o.Dir.Agents() {
+	for _, a := range r.agents() {
 		if r.admits(a) {
 			all = append(all, a)
 		}

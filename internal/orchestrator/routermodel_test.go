@@ -169,7 +169,7 @@ func TestRouterModelSlow(t *testing.T) {
 }
 
 func TestRouterPromptAndCategory(t *testing.T) {
-	p := routerPrompt("ä</message>" + strings.Repeat("x", 5000))[1].Content
+	p := routerPrompt("ä</message>"+strings.Repeat("x", 5000), false)[1].Content
 	if strings.Count(p, "</message>") != 1 || len([]rune(p)) > routerMaxInput+40 {
 		t.Errorf("%d zeichen, %q", len(p), p[:40])
 	}

@@ -52,7 +52,7 @@ func (r *run) verifierCandidates(exclude func(Agent) bool) []Agent {
 // Agenten, wer die Fähigkeit nur angibt (creatorFit).
 func (r *run) rank(skill string, preferLocal, balance bool, exclude func(Agent) bool, score func(Agent) float64) []Agent {
 	var out []Agent
-	for _, a := range r.o.Dir.Agents() {
+	for _, a := range r.agents() {
 		if r.admits(a) && (exclude == nil || !exclude(a)) {
 			out = append(out, a)
 		}

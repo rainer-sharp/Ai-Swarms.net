@@ -166,7 +166,10 @@ type Request struct {
 	Pattern  Pattern
 	Privacy  protocol.PrivacyClass
 	Skill    string // leer: Router entscheidet
-	Limits   protocol.Limits
+	// Domain: Fachgebiet (domain.finance), none: nicht erkennen; leer: Der
+	// Router erkennt es, wenn auch Skill leer ist (domain.go).
+	Domain string
+	Limits protocol.Limits
 	// Agents begrenzt die Auswahl auf diese Agent-IDs (leer: alle). Für
 	// Messungen und Ablationen, z. B. um Modellwechsel auf einem Server zu vermeiden.
 	Agents []string
@@ -286,6 +289,9 @@ type Answer struct {
 	Images  []protocol.Image `json:"-"`
 	Pattern Pattern          `json:"pattern"`
 	Skill   string           `json:"skill"`
+	// Domain: Fachgebiet der Anfrage, genannt oder erkannt, auch wenn es
+	// niemand anbietet und deshalb nichts bewirkt (spec/domains.md § 3).
+	Domain string `json:"domain,omitempty"`
 	// SelectedBy: wer das Muster gewählt hat: request, rules oder bandit.
 	SelectedBy string `json:"selected_by,omitempty"`
 	// RoutedBy: wer die Aufgabenart (Skill) bestimmt hat: request, rules oder
@@ -445,15 +451,16 @@ func newID() string {
 
 // run hält den Zustand eines Auftragsgraphen.
 type run struct {
-	o      *Orchestrator
-	req    Request
-	taskID string
-	ans    *Answer
-	budget *budget // verbrauchte Teilaufträge, bei decompose mit den Teilaufgaben geteilt
-	en     bool    // englische Anfrage: Texte im Denkbereich englisch (labels.go)
-	mu     sync.Mutex
-	images bool              // Anfrage mit Bildern: nur Agenten mit Vision
-	levels map[string]string // decompose: Stufe je Fähigkeit (fit.go)
+	domainBy string // wer das Fachgebiet bestimmt hat (RoutedBy)
+	o        *Orchestrator
+	req      Request
+	taskID   string
+	ans      *Answer
+	budget   *budget // verbrauchte Teilaufträge, bei decompose mit den Teilaufgaben geteilt
+	en       bool    // englische Anfrage: Texte im Denkbereich englisch (labels.go)
+	mu       sync.Mutex
+	images   bool              // Anfrage mit Bildern: nur Agenten mit Vision
+	levels   map[string]string // decompose: Stufe je Fähigkeit (fit.go)
 	// speed: Tempostufe des Latenz-Reglers (thinkingOff).
 	speed int
 	// part: Teilauftrag von dispatchParts (parts.go). Ist der Anbieter nicht
@@ -572,6 +579,10 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 	if !req.Privacy.Valid() {
 		return nil, fmt.Errorf("privacy_class %q unbekannt", req.Privacy)
 	}
+	var err error
+	if req.Domain, err = CleanDomain(req.Domain); err != nil {
+		return nil, err
+	}
 	if req.Audio != nil {
 		// Stimmen sind personenbezogene Daten: Audio nur bis trusted.
 		if req.Privacy == protocol.PrivacyPublic {
@@ -631,6 +642,13 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 	if req.Skill == "" {
 		req.Skill, routedBy = Route(req.Messages), routedByRules
 	}
+	domainBy := routedByRequest
+	if req.Domain == "" && routedBy == routedByRules {
+		req.Domain, domainBy = RouteDomain(req.Messages), routedByRules
+	}
+	if specialSkill(req.Skill) {
+		req.Domain = ""
+	}
 	if !req.Limits.Deadline.IsZero() {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithDeadline(ctx, req.Limits.Deadline)
@@ -640,18 +658,26 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 	if hasTools(req) {
 		req.Pattern = PatternSingle // Prüfer und Synthese passen nicht in den Werkzeug-Kreislauf
 	}
-	r := &run{o: o, req: req, taskID: newID(), images: hasImages(req.Messages), budget: &budget{}, en: English(req.Messages)}
+	r := &run{o: o, req: req, taskID: newID(), images: hasImages(req.Messages), budget: &budget{}, en: English(req.Messages), domainBy: domainBy}
 	r.ans = &Answer{TaskID: r.taskID, Pattern: req.Pattern, Skill: req.Skill, SelectedBy: "request", RoutedBy: routedBy}
 	if routedBy == routedByRules && req.Skill == "general" {
 		r.routeModel(ctx)
-		req.Skill = r.req.Skill
 	}
+	r.applyDomain()
+	req.Skill, req.Domain = r.req.Skill, r.req.Domain
 	if o.Speed != nil && req.Audio == nil && req.ImageGen == nil {
 		r.speed = min(max(o.Speed(req.Skill), 0), MaxSpeed)
 		r.ans.Speed = r.speed
 	}
 	if o.Discover != nil && (req.Privacy == protocol.PrivacyPublic || req.Privacy == protocol.PrivacyReduced) {
-		o.Discover(ctx, req.Skill)
+		if !isDomain(req.Skill) || routedBy == routedByRequest {
+			o.Discover(ctx, req.Skill)
+		}
+		// Ein Fachgebiet bieten wenige an, und Fremde zählen dafür erst mit
+		// Messwerten: Auch Generalisten kommen in Frage.
+		if isDomain(req.Skill) {
+			o.Discover(ctx, "general")
+		}
 		// Viele Anbieter geben nur code an, nicht jede Sprache einzeln.
 		if strings.HasPrefix(req.Skill, "code.") && !slices.ContainsFunc(o.Dir.Agents(), func(a Agent) bool { return slices.Contains(a.Skills, req.Skill) }) {
 			o.Discover(ctx, "code")
@@ -681,7 +707,7 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 	}
 	req = r.req
 
-	err := r.runPattern(ctx)
+	err = r.runPattern(ctx)
 	switch {
 	case hasTools(req) && errors.Is(err, ErrNoAgent):
 		err = ErrToolsNotAllowed

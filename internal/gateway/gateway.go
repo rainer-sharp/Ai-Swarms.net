@@ -311,6 +311,11 @@ func parseChat(w http.ResponseWriter, r *http.Request) (req chatRequest, oreq or
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
+	domain, err := orchestrator.CleanDomain(r.Header.Get("X-SwarmAiNet-Domain"))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
 	oreq = orchestrator.Request{
 		Messages:   msgs,
 		Tools:      req.Tools,
@@ -318,6 +323,7 @@ func parseChat(w http.ResponseWriter, r *http.Request) (req chatRequest, oreq or
 		Pattern:    orchestrator.Pattern(pattern),
 		Privacy:    protocol.PrivacyClass(r.Header.Get("X-SwarmAiNet-Privacy")),
 		Skill:      r.Header.Get("X-SwarmAiNet-Skill"),
+		Domain:     domain,
 		Agents:     splitList(r.Header.Get("X-SwarmAiNet-Agents")),
 		Trace:      r.Header.Get("X-SwarmAiNet-Trace") == "1",
 	}

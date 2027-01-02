@@ -27,7 +27,7 @@ curl -s http://127.0.0.1:7711/v1/chat/completions \
   -d '{"model":"swarmainet","messages":[{"role":"user","content":"Write a Python function for prime numbers"}]}'
 ```
 
-The response additionally contains the field `swarmainet` with the procedure, the review verdict, the flaws found and limitations. `steps[]` lists agent, peer, duration and tokens for each step; a step with `status: "cancelled"` was stopped because another provider answered first ([hedged request](../spec/cooperation.md) § 4.4). `selected_by` says who chose the pattern (`request`, `rules` or `bandit`), `routed_by` who determined the kind of task `skill` (`request`, `rules` or `model`, the [router model](configuration.md)), `escalated: true` that the cascade escalated, `graph[]` the subtasks of `decompose` with skill, dependencies, pattern and status, and with the competence profile also `fit`: whether the planning model lacks the skill (`missing`), another one is proven better (`better`), none is better (`not_better`) or data is missing (`unknown`).
+The response additionally contains the field `swarmainet` with the procedure, the review verdict, the flaws found and limitations. `steps[]` lists agent, peer, duration and tokens for each step; a step with `status: "cancelled"` was stopped because another provider answered first ([hedged request](../spec/cooperation.md) § 4.4). `selected_by` says who chose the pattern (`request`, `rules` or `bandit`), `routed_by` who determined the kind of task `skill` (`request`, `rules` or `model`, the [router model](configuration.md)), `domain` the subject area, if one was named or recognised (also if no model offers it), `escalated: true` that the cascade escalated, `graph[]` the subtasks of `decompose` with skill, dependencies, pattern and status, and with the competence profile also `fit`: whether the planning model lacks the skill (`missing`), another one is proven better (`better`), none is better (`not_better`) or data is missing (`unknown`).
 
 ## Streaming
 
@@ -41,6 +41,7 @@ If a step fails after it has already streamed text, a separator follows ("This v
 |---|---|
 | `X-SwarmAiNet-Privacy` | Privacy class `local`, `trusted`, `reduced` or `public`: who may see the request ([privacy classes](../spec/privacy-classes.md)) |
 | `X-SwarmAiNet-Skill` | Skill, e.g. `code.python`; if omitted, the router decides |
+| `X-SwarmAiNet-Domain` | Subject area: `finance`, `law`, `medicine`, `engineering`, `science` or a name of your own; `none` switches recognition off. If omitted, the router decides ([subject areas](../spec/domains.md)) |
 | `X-SwarmAiNet-Agents` | Comma-separated agent IDs to which the selection is restricted (for measurements) |
 | `X-SwarmAiNet-Trace: 1` | Texts of the intermediate steps in `steps[].output` |
 | `X-SwarmAiNet-Coordinator` | Only for `/v1/jobs`: peer ID of a trusted node that coordinates the job ([below](#asynchronous-jobs)) |

@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -539,6 +540,30 @@ func TestTokenLimitHint(t *testing.T) {
 	}
 	if withHint(nil) != nil || withHint(errors.New("x")).Error() != "x" {
 		t.Fatal("andere fehler verändert")
+	}
+}
+
+// TestDomainHeader: Das Fachgebiet geht in einheitlicher Form weiter, ein
+// ungültiges fällt mit 400 auf.
+func TestDomainHeader(t *testing.T) {
+	fb := &fakeBackend{}
+	h := Handler(fb, testToken)
+	for in, want := range map[string]string{"": "", "finance": "domain.finance", "none": "none", "a b": "400"} {
+		fb.last = orchestrator.Request{}
+		req := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"swarmainet","messages":[{"role":"user","content":"hi"}]}`))
+		req.RemoteAddr, req.Host = "127.0.0.1:5000", "127.0.0.1:7711"
+		if in != "" {
+			req.Header.Set("X-SwarmAiNet-Domain", in)
+		}
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		got := fb.last.Domain
+		if rec.Code != 200 {
+			got = strconv.Itoa(rec.Code)
+		}
+		if got != want {
+			t.Errorf("%q: %q, erwartet %q (%s)", in, got, want, rec.Body)
+		}
 	}
 }
 

@@ -19,6 +19,7 @@ type JobRequest struct {
 	Pattern           string          `json:"pattern,omitempty"` // leer: der Koordinator wählt
 	PrivacyClass      PrivacyClass    `json:"privacy_class"`
 	Skill             string          `json:"skill,omitempty"`
+	Domain            string          `json:"domain,omitempty"` // Fachgebiet (spec/domains.md § 3)
 	Agents            []string        `json:"agents,omitempty"`
 	Tools             json.RawMessage `json:"tools,omitempty"`
 	ToolChoice        json.RawMessage `json:"tool_choice,omitempty"`

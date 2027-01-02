@@ -47,7 +47,24 @@ const (
 
 const routerSchema = `{"type":"object","properties":{"category":{"type":"string","enum":["code","math","general"]}},"required":["category"],"additionalProperties":false}`
 
-func routerPrompt(text string) []protocol.ChatMessage {
+// routerDomainSchema fragt zusätzlich nach dem Fachgebiet; nur wenn es ein
+// Fachmodell gibt (spec/domains.md § 3).
+const routerDomainSchema = `{"type":"object","properties":{"category":{"type":"string","enum":["code","math","general"]},"domain":{"type":"string","enum":["finance","law","medicine","engineering","science","none"]}},"required":["category","domain"],"additionalProperties":false}`
+
+const routerDomainPrompt = `
+Also name the subject area whose specialist knowledge the answer needs:
+- finance: accounting, taxes, insurance, loans
+- law
+- medicine
+- engineering: mechanical, electrical, construction; not software
+- science: physics, chemistry, biology
+- none: no specialist knowledge needed, or unsure`
+
+func routerPrompt(text string, domain bool) []protocol.ChatMessage {
+	extra, format := "", `{"category":"code|math|general"}`
+	if domain {
+		extra, format = routerDomainPrompt, `{"category":"code|math|general","domain":"finance|law|medicine|engineering|science|none"}`
+	}
 	if rs := []rune(text); len(rs) > routerMaxInput {
 		text = string(rs[:routerMaxInput])
 	}
@@ -59,10 +76,23 @@ func routerPrompt(text string) []protocol.ChatMessage {
 Categories:
 - code: writing, explaining, fixing or reviewing software, queries, scripts, or the configuration of developer tools
 - math: the answer is a calculation or a mathematical proof, including everyday word problems
-- general: everything else
-Reply only with JSON: {"category":"code|math|general"}`},
+- general: everything else` + extra + `
+Reply only with JSON: ` + format},
 		{Role: "user", Content: "<message>\n" + text + "\n</message>"},
 	}
+}
+
+// parseDomain liest das Fachgebiet aus der Antwort; fehlt es oder ist es
+// unbekannt, gilt keines, ohne dass die Aufgabenart verloren geht.
+func parseDomain(answer string) string {
+	var got struct {
+		Domain string `json:"domain"`
+	}
+	if json.Unmarshal([]byte(jsonObjRe.FindString(answer)), &got) != nil ||
+		!slices.ContainsFunc(domainRules, func(d domainRule) bool { return d.name == got.Domain }) {
+		return ""
+	}
+	return protocol.DomainPrefix + got.Domain
 }
 
 // parseCategory liest die Antwort des Router-Modells; text ist die
@@ -178,8 +208,12 @@ func (r *run) routeModel(ctx context.Context) {
 	}
 	// Eigener Kontext: Der Aufruf überlebt die Frist (siehe routerRun).
 	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), routerRun)
-	t := Task{TaskID: r.taskID, SubtaskID: newID(), Role: protocol.RoleRouter, Skill: "general", Messages: routerPrompt(text),
-		JSONSchema: routerSchema, Limits: r.req.Limits, Job: r.req.Job}
+	schema, domain := routerSchema, r.req.Domain == "" && r.offersAnyDomain()
+	if domain {
+		schema = routerDomainSchema
+	}
+	t := Task{TaskID: r.taskID, SubtaskID: newID(), Role: protocol.RoleRouter, Skill: "general", Messages: routerPrompt(text, domain),
+		JSONSchema: schema, Limits: r.req.Limits, Job: r.req.Job}
 	t.Limits.Deadline, t.Limits.MaxTokens = time.Now().Add(routerRun), routerMaxTokens
 	type reply struct {
 		res   protocol.Result
@@ -226,6 +260,9 @@ func (r *run) routeModel(ctx context.Context) {
 		}
 		r.addStep(step)
 		r.req.Skill, r.ans.Skill, r.ans.RoutedBy = got.skill, got.skill, routedByModel
+		if d := parseDomain(got.res.Result.Content); domain && d != "" {
+			r.req.Domain, r.domainBy = d, routedByModel
+		}
 		if got.skill != "general" {
 			r.note(r.tr("Aufgabenart laut %s: %s.", agentName(a), got.skill) + "\n\n")
 		}

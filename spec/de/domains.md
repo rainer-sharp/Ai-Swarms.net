@@ -12,9 +12,9 @@ Stand: **Entwurf** vom 2.1.2027, nichts davon ist umgesetzt, soweit § 1 es nich
 |---|---|
 | Fachgebiet eintragen | möglich: `skills: [general, domain.finance]`, Stärke über `strengths: {domain.finance: 8}` |
 | Zerlegen (`decompose`) | der Planer sieht `domain.finance` in der Liste der Fähigkeiten und kann es für eine Teilaufgabe nutzen |
-| Erkennen | fehlt: Eine Frage zur Buchhaltung gilt als `general`, eine Buchhaltungssoftware in Python nur als `code.python` |
+| Erkennen | umgesetzt (§ 3): Eine Frage zur Buchhaltung geht an ein Finanzmodell, wenn es eines gibt |
 | Trennung | umgesetzt (§ 2): Ein Modell mit `domain.medicine` gilt nicht mehr als geeignet für `domain.finance` |
-| Zwei Gebiete zugleich | fehlt: Eine Anfrage hat genau eine Fähigkeit |
+| Fähigkeit und Gebiet zugleich | erkannt: Eine Buchhaltungssoftware in Python ist `code.python` mit dem Gebiet `domain.finance`; das Gebiet wirkt dort noch nicht, `consult` (§ 4) fehlt |
 | Dokumente | der Knoten berechnet Embeddings und sortiert Treffer ([Dokumentsuche](retrieval.md)); Sammlung und Index liegen in der Anwendung, kein Agent hat eine eigene |
 | Zusammenarbeit | fehlt: kein Muster, in dem das Fachmodell die Regeln liefert und prüft und das Programmiermodell den Code |
 
@@ -28,12 +28,16 @@ Umgesetzt am 2.1.2027.
 
 ## 3. Erkennen
 
-1. Eine Anfrage behält ihre eine Fähigkeit (`skill`) und KANN zusätzlich **ein** Fachgebiet (`domain`) bekommen. Buchhaltungssoftware in Python: `skill: code.python`, `domain: domain.finance`. Eine reine Buchungsfrage: `skill: domain.finance`.
-2. **Regeln** zuerst, wie bei der Aufgabenart ([Kooperation](cooperation.md) § 3.4): Eindeutige Fachbegriffe entscheiden allein, mehrdeutige Wörter nur zusammen. Im Zweifel kein Gebiet: Ein übersehenes Gebiet kostet die Chance auf eine bessere Antwort, ein falsches holt ein ungeeignetes Modell dazu.
-3. **Router-Modell**, falls eingestellt: Sein Schema bekommt ein zweites Feld mit der festen Liste der Gebiete und `none`. Gefragt wird wie heute nur ein eigenes oder vertrautes Modell.
-4. Der Client KANN das Gebiet selbst nennen (`X-SwarmAiNet-Domain`).
-5. Ohne einen Agenten, der das Gebiet anbietet, bleibt das Erkennen ohne Wirkung, und die Anfrage läuft wie heute.
+Umgesetzt am 2.1.2027.
+
+1. Eine Anfrage behält ihre eine Fähigkeit (`skill`) und KANN zusätzlich **ein** Fachgebiet (`domain`) bekommen. Buchhaltungssoftware in Python: `skill: code.python`, `domain: domain.finance`. Eine reine Buchungsfrage: `skill: domain.finance`. Nur eine Anfrage, die sonst `general` wäre, wechselt also die Fähigkeit; bei Code und Mathe steht das Gebiet vorerst nur in der Antwort (`domain`). Nennt der Client eine Fähigkeit, entfällt das Erkennen.
+2. **Regeln** zuerst, wie bei der Aufgabenart ([Kooperation](cooperation.md) § 3.4): Eindeutige Fachbegriffe entscheiden allein, mehrdeutige Wörter nur zusammen. Im Zweifel kein Gebiet: Ein übersehenes Gebiet kostet die Chance auf eine bessere Antwort, ein falsches holt ein ungeeignetes Modell dazu. Liegen zwei Gebiete gleichauf, gilt keines. In Programmieraufträgen reichen mehrdeutige Wörter nicht, denn „circuit breaker“ und „pipe“ gibt es auch in der Software. Gedichte, Geschichten und Grüße bekommen kein Gebiet.
+3. **Router-Modell**, falls eingestellt: Sein Schema bekommt ein zweites Feld mit der festen Liste der Gebiete und `none`, aber nur, wenn ein Modell für eines dieser Gebiete erreichbar ist und die Regeln keines fanden. Gefragt wird in denselben Fällen wie bisher, also nicht bei Code und Mathe. Ein unbrauchbares zweites Feld kostet nur das Gebiet, nicht die Aufgabenart. Gefragt wird wie heute nur ein eigenes oder vertrautes Modell.
+4. Der Client KANN das Gebiet selbst nennen (`X-SwarmAiNet-Domain: finance`, freie Namen erlaubt) oder das Erkennen abschalten (`none`). Bei `POST /v1/jobs` geht das Gebiet mit an den Koordinator.
+5. Ohne einen Agenten, der das Gebiet anbietet, bleibt das Erkennen ohne Wirkung, und die Anfrage läuft wie heute. Die Suche im offenen Netz sucht nicht nach einem erkannten Gebiet, sondern nach `general`: Ein Gebiet, das ein fremder Knoten nur behauptet, zählt nicht (§ 6).
 6. Beispiele mit Mindestquote wie in `TestRouteExamples`; Anfragen ohne Gebiet dürfen im Testsatz nie eines bekommen.
+
+**Trefferquote** (`TestDomainExamples`, `internal/orchestrator/testdata/domain.jsonl`): An 200 Beispielen, die Qwen3.8 Flash schrieb und die erst nach dem Festlegen der Regeln gemessen wurden, erkannten die Regeln 65 von 100 Fachanfragen und gaben 2 von 100 anderen fälschlich ein Gebiet. Beides waren bildhafte Wendungen; sie zählen seither nur noch zusammen mit anderen. Viele der übersehenen Anfragen sind lang und nutzen Fachwörter, die in keiner Liste stehen. Dafür ist das Router-Modell gedacht; wie gut es das macht, ist nicht gemessen.
 
 ## 4. Arbeitsteilung: Muster `consult`
 
@@ -98,7 +102,7 @@ Manche Spezialisten kann man nicht herunterladen: zertifizierte Radiologie-Softw
 ## 6. Vertrauen und Grenzen
 
 - **Freigabeklasse** unverändert. Fachanfragen enthalten oft persönliche Daten; das Erkennen erweitert nie den Kreis der Modelle.
-- **Selbstauskunft:** `domain.medicine` ist eine Behauptung wie jede Fähigkeit. Im offenen Netz decken Kanarien heute nur Rechnen und Code ab; ein Gebiet ohne gemessene Ergebnisse von einem fremden Knoten DARF ein eigenes oder vertrautes Modell NICHT verdrängen.
+- **Selbstauskunft:** `domain.medicine` ist eine Behauptung wie jede Fähigkeit. Im offenen Netz decken Kanarien heute nur Rechnen und Code ab; ein Gebiet ohne gemessene Ergebnisse von einem fremden Knoten DARF ein eigenes oder vertrautes Modell NICHT verdrängen. Umgesetzt: Bei der Auswahl gilt ein solches Gebiet als nicht angeboten, auch wenn der Client die Fähigkeit selbst nennt.
 - **Keine Beratung:** Steuerliche, rechtliche und medizinische Antworten können trotz Prüfung falsch sein. Die Antwort nennt wie heute die beteiligten Modelle; ob es einen zusätzlichen Hinweis braucht, ist offen (§ 8).
 - **Protokoll:** Die Teilaufträge laufen mit den vorhandenen Rollen und Fähigkeiten. Eine neue Nachricht ist nicht nötig.
 
@@ -124,7 +128,7 @@ Aufbauten A, B und C von [Hypothese 3](measurement-plan.md#hypothese-3-unterschi
 
 **Versuch mit Dokumenten (2.1.2027, [Einzelheiten](measurement-plan.md#hypothese-3-unterschiedliche-schwerpunkte)):** Zum Vergleich aus Punkt 3 kam es nicht. Eine automatische Stichwortsuche in Wikipedia und arXiv verfehlte das entscheidende Wissen bei 6 der 8 Aufgaben, die der Hintergrund der Fachleute lösbar gemacht hatte; der Versuch wurde deshalb wie vorab vereinbart abgebrochen. Das ist ein Ergebnis über diese Suche, nicht über Dokumente allgemein. Ein neuer Versuch bräuchte die 44 bisher nicht verwendeten Aufgaben und am besten eine von Fachleuten ausgewählte Sammlung, etwa Lehrbücher; auch Embedding-Suche und Reranker wie in § 5 wurden nicht erprobt.
 
-**Reihenfolge:** § 2 (Trennung) ist umgesetzt. Danach folgt § 3. § 4 und § 5 erst, wenn die Punkte 1 und 3 einen Nutzen gezeigt haben; sonst wären es Muster ohne Anwendung. § 5 ist nach dem Versuch mit Dokumenten zurückgestellt.
+**Reihenfolge:** § 2 (Trennung) und § 3 (Erkennen) sind umgesetzt. § 4 und § 5 erst, wenn die Punkte 1 und 3 einen Nutzen gezeigt haben; sonst wären es Muster ohne Anwendung. § 5 ist nach dem Versuch mit Dokumenten zurückgestellt.
 
 ## 8. Offene Fragen
 

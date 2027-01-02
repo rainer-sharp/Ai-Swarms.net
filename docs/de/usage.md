@@ -27,7 +27,7 @@ curl -s http://127.0.0.1:7711/v1/chat/completions \
   -d '{"model":"swarmainet","messages":[{"role":"user","content":"Schreibe eine Python-Funktion für Primzahlen"}]}'
 ```
 
-Die Antwort enthält zusätzlich das Feld `swarmainet` mit Ablauf, Prüfurteil, gefundenen Mängeln und Einschränkungen. In `steps[]` stehen je Schritt Agent, Peer, Dauer und Tokens; ein Schritt mit `status: "cancelled"` wurde abgebrochen, weil ein anderer Anbieter zuerst antwortete ([Ersatzanfrage](../../spec/de/cooperation.md) § 4.4). `selected_by` nennt, wer das Muster gewählt hat (`request`, `rules` oder `bandit`), `routed_by`, wer die Aufgabenart `skill` bestimmt hat (`request`, `rules` oder `model`, das [Router-Modell](configuration.md)), `escalated: true`, dass die Kaskade eskaliert hat, `graph[]` die Teilaufgaben von `decompose` mit Fähigkeit, Abhängigkeiten, Muster und Status, mit Kompetenzprofil auch `fit`: ob die Fähigkeit dem planenden Modell fehlt (`missing`), ein anderes nachweislich besser ist (`better`), keines besser ist (`not_better`) oder Messdaten fehlen (`unknown`).
+Die Antwort enthält zusätzlich das Feld `swarmainet` mit Ablauf, Prüfurteil, gefundenen Mängeln und Einschränkungen. In `steps[]` stehen je Schritt Agent, Peer, Dauer und Tokens; ein Schritt mit `status: "cancelled"` wurde abgebrochen, weil ein anderer Anbieter zuerst antwortete ([Ersatzanfrage](../../spec/de/cooperation.md) § 4.4). `selected_by` nennt, wer das Muster gewählt hat (`request`, `rules` oder `bandit`), `routed_by`, wer die Aufgabenart `skill` bestimmt hat (`request`, `rules` oder `model`, das [Router-Modell](configuration.md)), `domain` das Fachgebiet, wenn eines genannt oder erkannt wurde (auch wenn kein Modell es anbietet), `escalated: true`, dass die Kaskade eskaliert hat, `graph[]` die Teilaufgaben von `decompose` mit Fähigkeit, Abhängigkeiten, Muster und Status, mit Kompetenzprofil auch `fit`: ob die Fähigkeit dem planenden Modell fehlt (`missing`), ein anderes nachweislich besser ist (`better`), keines besser ist (`not_better`) oder Messdaten fehlen (`unknown`).
 
 ## Streaming
 
@@ -41,6 +41,7 @@ Scheitert ein Schritt, nachdem er schon Text gestreamt hat, folgt ein Trenner (�
 |---|---|
 | `X-SwarmAiNet-Privacy` | Freigabeklasse `local`, `trusted`, `reduced` oder `public`: wer die Anfrage sehen darf ([Freigabeklassen](../../spec/de/privacy-classes.md)) |
 | `X-SwarmAiNet-Skill` | Fähigkeit, z. B. `code.python`; ohne Angabe entscheidet der Router |
+| `X-SwarmAiNet-Domain` | Fachgebiet: `finance`, `law`, `medicine`, `engineering`, `science` oder ein eigener Name; `none` schaltet das Erkennen ab. Ohne Angabe entscheidet der Router ([Fachgebiete](../../spec/de/domains.md)) |
 | `X-SwarmAiNet-Agents` | kommagetrennte Agent-IDs, auf die die Auswahl beschränkt wird (für Messungen) |
 | `X-SwarmAiNet-Trace: 1` | Texte der Zwischenschritte in `steps[].output` |
 | `X-SwarmAiNet-Coordinator` | nur für `/v1/jobs`: Peer-ID eines vertrauten Knotens, der den Auftrag koordiniert ([unten](#asynchrone-aufträge)) |

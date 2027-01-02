@@ -12,9 +12,9 @@ Status: **draft** of 2 Jan 2027, nothing in it is implemented unless § 1 says s
 |---|---|
 | Entering a subject area | possible: `skills: [general, domain.finance]`, strength via `strengths: {domain.finance: 8}` |
 | Splitting (`decompose`) | the planner sees `domain.finance` in the list of skills and can use it for a subtask |
-| Recognition | missing: a question about bookkeeping counts as `general`, accounting software in Python only as `code.python` |
+| Recognition | implemented (§ 3): a question about bookkeeping goes to a finance model if there is one |
 | Separation | implemented (§ 2): a model with `domain.medicine` no longer counts as suitable for `domain.finance` |
-| Two areas at once | missing: a request has exactly one skill |
+| Skill and area at once | recognised: accounting software in Python is `code.python` with the area `domain.finance`; the area has no effect there yet, `consult` (§ 4) is missing |
 | Documents | the node computes embeddings and reranks ([document search](retrieval.md)); the collection and its index live in the application, and no agent has one of its own |
 | Cooperation | missing: no pattern in which the subject model supplies and checks the rules and the programming model the code |
 
@@ -28,12 +28,16 @@ Implemented on 2 Jan 2027.
 
 ## 3. Recognition
 
-1. A request keeps its one `skill` and MAY additionally get **one** subject area (`domain`). Accounting software in Python: `skill: code.python`, `domain: domain.finance`. A plain bookkeeping question: `skill: domain.finance`.
-2. **Rules** first, as for the kind of task ([cooperation](cooperation.md) § 3.4): unambiguous technical terms decide alone, ambiguous words only together. In doubt, no area: a missed area costs the chance of a better answer, a wrong one brings an unsuitable model in.
-3. **Router model**, if set: its schema gets a second field with the fixed list of areas and `none`. As today, only the node's own or a trusted model is asked.
-4. The client MAY name the area itself (`X-SwarmAiNet-Domain`).
-5. Without an agent that offers the area, recognition has no effect, and the request runs as today.
+Implemented on 2 Jan 2027.
+
+1. A request keeps its one `skill` and MAY additionally get **one** subject area (`domain`). Accounting software in Python: `skill: code.python`, `domain: domain.finance`. A plain bookkeeping question: `skill: domain.finance`. So only a request that would otherwise be `general` changes its skill; with code and maths the area is so far only shown in the answer (`domain`). A skill named by the client switches recognition off.
+2. **Rules** first, as for the kind of task ([cooperation](cooperation.md) § 3.4): unambiguous technical terms decide alone, ambiguous words only together. In doubt, no area: a missed area costs the chance of a better answer, a wrong one brings an unsuitable model in. If two areas are level, none applies. In programming requests, ambiguous words are not enough, because software has “circuit breakers” and “pipes” too. Poems, stories and greetings get no area.
+3. **Router model**, if set: its schema gets a second field with the fixed list of areas and `none`, but only if a model for one of these areas is available and the rules found none. It is asked in the same cases as before, so not for code and maths. An unusable second field costs only the area, not the kind of task. As today, only the node's own or a trusted model is asked.
+4. The client MAY name the area itself (`X-SwarmAiNet-Domain: finance`, free names allowed) or switch recognition off (`none`). With `POST /v1/jobs`, the area goes to the coordinator as well.
+5. Without an agent that offers the area, recognition has no effect, and the request runs as today. The search in the open network does not look for a recognised area, but for `general`: an area only claimed by a foreign node does not count (§ 6).
 6. Examples with a minimum rate as in `TestRouteExamples`; requests without an area must never get one in the test set.
+
+**Hit rate** (`TestDomainExamples`, `internal/orchestrator/testdata/domain.jsonl`): on 200 examples written by Qwen3.8 Flash and measured only after the rules were fixed, the rules recognised 65 of 100 subject requests and wrongly gave 2 of 100 others an area. Both were figures of speech; those expressions now only count together with others. Many of the missed requests are long and use technical terms no list contains. The router model is meant for them; how well it does is not measured.
 
 ## 4. Sharing the work: pattern `consult`
 
@@ -98,7 +102,7 @@ Some specialists cannot be downloaded: certified radiology software, a manufactu
 ## 6. Trust and limits
 
 - **Privacy class** unchanged. Subject requests often contain personal data; recognition never widens the circle of models.
-- **Self-declaration:** `domain.medicine` is a claim like every skill. In the open network, canaries cover only arithmetic and code today; an area without measured results from a foreign node MUST NOT displace an own or trusted model.
+- **Self-declaration:** `domain.medicine` is a claim like every skill. In the open network, canaries cover only arithmetic and code today; an area without measured results from a foreign node MUST NOT displace an own or trusted model. Implemented: for the selection, such an area counts as not offered, also if the client names the skill itself.
 - **No advice:** tax, legal and medical answers can be wrong despite a review. The answer names the participating models, as today; whether an additional note is needed is open (§ 8).
 - **Protocol:** the subtasks run with the existing roles and skills. No new message is needed.
 
@@ -124,7 +128,7 @@ Setups A, B and C of [hypothesis 3](measurement-plan.md#hypothesis-3-different-f
 
 **Trial with documents (2 Jan 2027, [details](measurement-plan.md#hypothesis-3-different-focuses)):** the comparison in item 3 did not take place. An automatic keyword search in Wikipedia and arXiv missed the decisive knowledge for 6 of the 8 problems that the experts' background had made solvable, so the trial was stopped as agreed beforehand. It is a result about this search, not about documents in general. A new attempt would need the 44 problems not used so far and preferably a collection chosen by experts, such as textbooks; embedding search and a reranker as in § 5 were not tried either.
 
-**Order:** § 2 (separation) is done. § 3 follows. § 4 and § 5 only once items 1 and 3 have shown a benefit; otherwise they would be patterns without a use. § 5 is on hold after the trial with documents.
+**Order:** § 2 (separation) and § 3 (recognition) are done. § 4 and § 5 only once items 1 and 3 have shown a benefit; otherwise they would be patterns without a use. § 5 is on hold after the trial with documents.
 
 ## 8. Open questions
 
