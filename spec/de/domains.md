@@ -52,6 +52,8 @@ Die Prüffälle stammen von einem Modell und können falsch sein. Ein gescheiter
 
 ## 5. Fachmodell aus Modell plus Dokumentsammlung
 
+**Zurückgestellt seit 2.1.2027:** In einem Versuch fand eine automatische Suche in Wikipedia und arXiv bei den meisten Aufgaben das entscheidende Wissen nicht (§ 7). Dieser Abschnitt wird erst gebaut, wenn eine bessere Sammlung oder Suche einen Nutzen gezeigt hat. § 5.1 ist davon nicht betroffen.
+
 Ein fachlicher Schwerpunkt muss nicht aus dem Training stammen. Auch ein starker Generalist, der in Gesetzen, Kontenrahmen oder Handbüchern nachschlägt, kann die Rolle des Fachmodells übernehmen. Die Sammlung lässt sich leichter aktuell halten als ein trainiertes Modell, und die Antwort kann ihre Quellen nennen. Ob das gut genug ist, ist offen (§ 7).
 
 1. **Fachagent.** Ein Knoten KANN eines seiner Chat-Modelle mit einer oder mehreren Dokumentsammlungen verbinden. Das Ergebnis wird als **eigener Agent** angekündigt, mit seinem Fachgebiet (`domain.finance`), eigener Stärke und eigenem Kompetenzprofil. Das Modell ohne die Sammlung bleibt als getrennter Agent verfügbar. Beide teilen sich die Plätze des Modells.
@@ -118,7 +120,9 @@ Aufbauten A, B und C von [Hypothese 3](measurement-plan.md#hypothese-3-unterschi
 
 **Ergebnis des Probelaufs (2.1.2027, [Zahlen](measurement-plan.md#hypothese-3-unterschiedliche-schwerpunkte)):** Das Programmiermodell allein löste 8 von 20 Aufgaben, mit dem Hintergrund der Fachleute 15. Der Unterschied aus Punkt 4 ist also groß, richtiges Wissen lohnt sich. Mit dem Hintergrund eines zweiten Modells ohne naturwissenschaftlichen Schwerpunkt blieb es bei 8. Ein allgemeines Modell ersetzt demnach kein Fachmodell. Für Aufbau A fehlt weiterhin Punkt 1: ein Modell oder ein Modell mit Dokumenten, das in seinem Gebiet nachweislich besser ist. Ob Dokumente dieses Wissen liefern, ist die Frage aus Punkt 3.
 
-**Reihenfolge:** § 2 (Trennung) ist eine Korrektur und für sich sinnvoll. Danach folgt § 3. § 4 und § 5 erst, wenn die Punkte 1 und 3 einen Nutzen gezeigt haben; sonst wären es Muster ohne Anwendung.
+**Versuch mit Dokumenten (2.1.2027, [Einzelheiten](measurement-plan.md#hypothese-3-unterschiedliche-schwerpunkte)):** Zum Vergleich aus Punkt 3 kam es nicht. Eine automatische Stichwortsuche in Wikipedia und arXiv verfehlte das entscheidende Wissen bei 6 der 8 Aufgaben, die der Hintergrund der Fachleute lösbar gemacht hatte; der Versuch wurde deshalb wie vorab vereinbart abgebrochen. Das ist ein Ergebnis über diese Suche, nicht über Dokumente allgemein. Ein neuer Versuch bräuchte die 44 bisher nicht verwendeten Aufgaben und am besten eine von Fachleuten ausgewählte Sammlung, etwa Lehrbücher; auch Embedding-Suche und Reranker wie in § 5 wurden nicht erprobt.
+
+**Reihenfolge:** § 2 (Trennung) ist eine Korrektur und für sich sinnvoll. Danach folgt § 3. § 4 und § 5 erst, wenn die Punkte 1 und 3 einen Nutzen gezeigt haben; sonst wären es Muster ohne Anwendung. § 5 ist nach dem Versuch mit Dokumenten zurückgestellt.
 
 ## 8. Offene Fragen
 

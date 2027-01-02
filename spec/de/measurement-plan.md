@@ -77,7 +77,7 @@ C ist nötig, weil schon ein zweiter Versuch allein hilft: Ohne C könnte ein Ge
 
 **Statistik:** gepaarter Vergleich (McNemar) von A gegen den besseren Aufbau aus B und gegen C, dazu gegen D, wo D zutrifft.
 
-**Stand:** Aufbau A ist nicht gemessen. Drei Messungen betreffen B, C oder den möglichen Nutzen von Fachwissen. Die ersten beiden sind Runde 1 ([Bericht](../../bench/de/report-r1.md)) und ein Versuch vom 31.12.2026 und 1.1.2027 mit Qwen3.8 Flash und Muse-Glimmer 1.5 30B an 50 schweren Programmieraufgaben aus LiveCodeBench. Allein lösten sie 37 und 33; mit einem zweiten Versuch, sobald die Beispiele aus der Aufgabe scheiterten, kam Flash allein auf 41, mit Muse für den zweiten Versuch auf 42, und Muse allein auf 39. Diese Zahlen sind aus einzelnen Antworten zusammengesetzt, nicht aus Teamläufen. Der zweite Versuch half also, das zweite Modell kaum – wie bei gleichem Schwerpunkt erwartet.
+**Stand:** Aufbau A ist nicht gemessen. Vier Versuche betreffen B, C oder den möglichen Nutzen von Fachwissen. Die ersten beiden sind Runde 1 ([Bericht](../../bench/de/report-r1.md)) und ein Versuch vom 31.12.2026 und 1.1.2027 mit Qwen3.8 Flash und Muse-Glimmer 1.5 30B an 50 schweren Programmieraufgaben aus LiveCodeBench. Allein lösten sie 37 und 33; mit einem zweiten Versuch, sobald die Beispiele aus der Aufgabe scheiterten, kam Flash allein auf 41, mit Muse für den zweiten Versuch auf 42, und Muse allein auf 39. Diese Zahlen sind aus einzelnen Antworten zusammengesetzt, nicht aus Teamläufen. Der zweite Versuch half also, das zweite Modell kaum – wie bei gleichem Schwerpunkt erwartet.
 
 **Probelauf mit SciCode-Verified (2.1.2027):** 20 zufällig gezogene Aufgaben mit 102 gewerteten Schritten. Das Programm schreibt jedes Mal Qwen3.8 Flash, nur die Herkunft des wissenschaftlichen Hintergrunds wechselt. Eine Aufgabe gilt als gelöst, wenn alle ihre Schritte die Tests bestehen. Je ein Durchgang, Denkstufe „medium“.
 
@@ -91,6 +91,14 @@ C ist nötig, weil schon ein zweiter Versuch allein hilft: Ohne C könnte ein Ge
 - **Richtiges Wissen hilft viel:** 8 Aufgaben gelangen nur mit dem Hintergrund der Fachleute, 1 nur ohne (McNemar, p = 0,04); bei den Schritten steht es 20 zu 1. Das ist eine Obergrenze: Die Texte der Fachleute enthalten oft schon die fertige Formel und manchmal Festlegungen, die der Test erwartet und die niemand wissen kann. Ein Teil der Fehler ohne Hintergrund war Flüchtigkeit, kein fehlendes Wissen.
 - **Ein zweites Modell ohne eigenen Schwerpunkt hilft nicht:** Mit Muses Hintergrund gelangen gegenüber keinem Hintergrund je 3 Aufgaben nur in einem der beiden Läufe. Muses Texte enthielten zum Teil falsche oder unvollständige Formeln. Muse ist kein Modell für Naturwissenschaften; das kommt also Aufbau C am nächsten und sagt nichts über A.
 - **Grenzen:** 20 Aufgaben und ein Durchgang zeigen nur große Unterschiede.
+
+**Versuch mit automatisch gesammelten Dokumenten (2.1.2027):** vor dem ersten Lösungslauf abgebrochen, deshalb gibt es keine Zahlen zu Aufbau D. Frage: Liefern frei verfügbare Dokumente das Wissen, das in den Texten der Fachleute steht? Zu jedem Schritt derselben 20 Aufgaben schrieb Flash bis zu 3 Suchanfragen; sie führten zu 601 Dokumenten (340 aus Wikipedia, 261 von arXiv). Eine Stichwortsuche (BM25) wählte daraus je Schritt 5 Auszüge mit zusammen höchstens 12.000 Zeichen. Die Auszüge wurden vor der Prüfung eingefroren.
+
+Geprüft wurden die 8 Aufgaben, die nur mit dem Hintergrund der Fachleute gelangen. Vorab festgelegt war: Abbruch, wenn das entscheidende Wissen bei mehr als 5 davon in den Auszügen fehlt. Nach Flash als Prüfer fehlte es bei allen 8; eine großzügigere Prüfung von Hand, ohne Nebensächliches, kam immer noch auf 6.
+
+- **Nicht gefunden:** Zu manchen Schritten tauchte kein passendes Dokument auf, etwa zur Swift-Hohenberg-Gleichung.
+- **Falsche Stelle gewählt:** Bei zwei Aufgaben war ein passender Artikel da, die Auswahl nahm aber vor allem Zusammenfassung, Einleitung und Schluss statt der Abschnitte mit den Formeln.
+- **Grenzen:** Das sagt etwas über diese einfache Suche, nicht über Dokumente allgemein. Embedding-Suche, Reranker und eine von Fachleuten ausgewählte Sammlung wurden nicht erprobt. Ob gute Auszüge helfen würden und ob `consult` dann besser wäre als ein einzelner Aufruf, bleibt offen. Ein neuer Versuch braucht bisher nicht verwendete Aufgaben (44 der 64 sind übrig), weil die Lücken bei diesen 20 nun bekannt sind.
 
 ## Verfügbarkeit: Ausweichen zwischen Anbietern
 

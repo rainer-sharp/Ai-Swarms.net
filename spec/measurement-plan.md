@@ -77,7 +77,7 @@ C is needed because a second attempt alone already helps: without it, a gain of 
 
 **Statistics:** paired comparison (McNemar) of A against the better setup from B and against C, and against D where D applies.
 
-**Status:** setup A is not measured. Three measurements concern B, C or the possible benefit of subject knowledge. The first two are round 1 ([report](../bench/report-r1.md)) and a trial of 31 Dec 2026 and 1 Jan 2027 with Qwen3.8 Flash and Muse-Glimmer 1.5 30B on 50 hard programming tasks from LiveCodeBench. Alone they solved 37 and 33; with a second attempt whenever the examples in the task failed, Flash reached 41 on its own, 42 with Muse for the second attempt, and Muse 39 on its own. These figures are put together from single answers, not from team runs. So the second attempt helped, the second model hardly did – as expected for the same focus.
+**Status:** setup A is not measured. Four trials concern B, C or the possible benefit of subject knowledge. The first two are round 1 ([report](../bench/report-r1.md)) and a trial of 31 Dec 2026 and 1 Jan 2027 with Qwen3.8 Flash and Muse-Glimmer 1.5 30B on 50 hard programming tasks from LiveCodeBench. Alone they solved 37 and 33; with a second attempt whenever the examples in the task failed, Flash reached 41 on its own, 42 with Muse for the second attempt, and Muse 39 on its own. These figures are put together from single answers, not from team runs. So the second attempt helped, the second model hardly did – as expected for the same focus.
 
 **Trial run with SciCode-Verified (2 Jan 2027):** 20 randomly drawn problems with 102 scored steps. Qwen3.8 Flash writes the program each time; only the source of the scientific background changes. A problem counts as solved if all its steps pass the tests. One run each, reasoning effort medium.
 
@@ -91,6 +91,14 @@ C is needed because a second attempt alone already helps: without it, a gain of 
 - **Correct knowledge helps a lot:** 8 problems were solved only with the experts' background, 1 only without (McNemar, p = 0.04); for the steps it is 20 to 1. This is an upper limit: the experts' texts often contain the finished formula and sometimes conventions that the test expects and nobody can know. Some of the errors without background were carelessness, not missing knowledge.
 - **A second model without a focus of its own does not help:** with Muse's background compared to none, 3 problems each were solved in only one of the two runs. Muse's texts partly contained wrong or incomplete formulas. Muse is not a science model, so this comes closest to setup C and says nothing about A.
 - **Limits:** 20 problems and one run show only large differences.
+
+**Trial with automatically collected documents (2 Jan 2027):** stopped before the first solution run, so there are no figures for setup D. Question: do freely available documents supply the knowledge the experts' texts contain? For each step of the same 20 problems, Flash wrote up to 3 search queries; they led to 601 documents (340 from Wikipedia, 261 from arXiv). A keyword search (BM25) chose 5 excerpts per step, at most 12,000 characters. The excerpts were frozen before they were checked.
+
+The 8 problems solved only with the experts' background were checked. Rule set in advance: stop if the excerpts lack the decisive knowledge for more than 5 of them. According to Flash as the checker it was missing for all 8; a more lenient check by hand, ignoring trivial points, still left 6.
+
+- **Not found:** for some steps no suitable document turned up, for example on the Swift-Hohenberg equation.
+- **Wrong passage chosen:** for two problems a suitable article was there, but the selection mostly took abstract, introduction and conclusion instead of the sections with the formulas.
+- **Limits:** this says something about this simple search, not about documents in general. Embedding search, a reranker and a collection chosen by experts were not tried. Whether good excerpts would help, and whether `consult` would then beat a single call, remains open. A new attempt needs problems not used so far (44 of the 64 are left), because the gaps in these 20 are now known.
 
 ## Availability: failover between providers
 

@@ -52,6 +52,8 @@ The check cases come from a model and may be wrong. A failed check case is there
 
 ## 5. Subject model from a model plus a document collection
 
+**On hold since 2 Jan 2027:** in a trial, an automatic search in Wikipedia and arXiv did not find the decisive knowledge for most problems (§ 7). This section will not be built until a better collection or search has shown a benefit. § 5.1 is not affected.
+
 A subject focus need not come from training. A strong generalist that looks things up in laws, charts of accounts or manuals can take the role of the subject model. The collection is easier to keep up to date than a trained model, and the answer can name its sources. Whether it is good enough is open (§ 7).
 
 1. **Subject agent.** A node MAY combine one of its chat models with one or more document collections. The result is announced as an **agent of its own** with its subject area (`domain.finance`), its own strength and its own competence profile. The model without the collection stays available as a separate agent. Both share the slots of the model.
@@ -118,7 +120,9 @@ Setups A, B and C of [hypothesis 3](measurement-plan.md#hypothesis-3-different-f
 
 **Result of the trial run (2 Jan 2027, [figures](measurement-plan.md#hypothesis-3-different-focuses)):** the programming model alone solved 8 of 20 problems, with the experts' background 15. So the difference in item 4 is large, and correct knowledge is worth having. With background written by a second model without a science focus it stayed at 8. A general model is therefore no substitute for a subject model. What is missing for setup A is still item 1: a model, or a model with documents, that is demonstrably better in its area. Whether documents supply this knowledge is the question of item 3.
 
-**Order:** § 2 (separation) is a correction and makes sense on its own. § 3 follows. § 4 and § 5 only once items 1 and 3 have shown a benefit; otherwise they would be patterns without a use.
+**Trial with documents (2 Jan 2027, [details](measurement-plan.md#hypothesis-3-different-focuses)):** the comparison in item 3 did not take place. An automatic keyword search in Wikipedia and arXiv missed the decisive knowledge for 6 of the 8 problems that the experts' background had made solvable, so the trial was stopped as agreed beforehand. It is a result about this search, not about documents in general. A new attempt would need the 44 problems not used so far and preferably a collection chosen by experts, such as textbooks; embedding search and a reranker as in § 5 were not tried either.
+
+**Order:** § 2 (separation) is a correction and makes sense on its own. § 3 follows. § 4 and § 5 only once items 1 and 3 have shown a benefit; otherwise they would be patterns without a use. § 5 is on hold after the trial with documents.
 
 ## 8. Open questions
 
