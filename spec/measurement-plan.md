@@ -73,7 +73,7 @@ Budget = GPU seconds and tokens across all participating models. A single model 
 
 C is needed because a second attempt alone already helps: without it, a gain of A could come from the repetition and not from the different focus. D shows whether the gain comes from the team or merely from the documents.
 
-**Task set:** existing tasks by others, checkable by tests or exact values; no own ones. None has been chosen yet ([draft](domains.md) § 7).
+**Task set:** existing tasks by others, checkable by tests or exact values; no own ones. First candidate: SciCode-Verified, programming plus science ([draft](domains.md) § 7).
 
 **Statistics:** paired comparison (McNemar) of A against the better setup from B and against C, and against D where D applies.
 

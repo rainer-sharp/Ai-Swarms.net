@@ -80,6 +80,17 @@ A subject focus need not come from training. A strong generalist that looks thin
 
 **Without any change to the node,** applications such as Open WebUI can already attach collections to a request today. They give the excerpts to the whole request, though, not to a single role.
 
+### 5.1 Closed specialists in private and group networks
+
+Some specialists cannot be downloaded: certified radiology software, a manufacturer's diagnostic tool, a company's in-house model. Only whoever holds the licence can use them. This is where a swarm could contribute most, because such a specialist can do something no open model offers, and it stays with its operator: the others get answers, not the model.
+
+1. **Connection.** The operator runs an adapter next to the node that translates between the swarm and the specialist. Today the node only speaks the OpenAI API to its backends. An adapter with this interface therefore works without a change to the node, as long as text and ordinary images are enough. Special formats such as DICOM series need a message of their own; that is not part of this draft.
+2. **Form of the contribution.** Many specialists are not chat models but return findings or measurements. They then do not write requirements as in § 4; their result goes into the request as a quoted source, naming product and version, and a language model explains or processes it. It MUST NOT change the values.
+3. **Own network types only.** Such an agent is offered at most to `trusted` peers, never in the open network.
+4. **Where the data goes.** If the specialist itself calls a manufacturer's cloud, the data leaves the network. The node cannot detect this. The operator MUST state it in the configuration, the announcement carries it, and a coordinator uses such an agent only if the requester has allowed it. This field does not exist yet.
+5. **Rights.** Before others get access, the operator has to check whether the licence allows it. Certified medical software may only be used for its intended purpose; a swarm that processes its results further is not covered by that certification. For patient data, the rules of data protection and medical confidentiality apply in addition. Trials therefore only with released example data.
+6. **Evidence.** A closed specialist cannot be examined, only tested from outside. It gets its rating like any other agent, by results.
+
 ## 6. Trust and limits
 
 - **Privacy class** unchanged. Subject requests often contain personal data; recognition never widens the circle of models.
@@ -92,9 +103,18 @@ A subject focus need not come from training. A strong generalist that looks thin
 Setups A, B and C of [hypothesis 3](measurement-plan.md#hypothesis-3-different-focuses). Required:
 
 1. **A subject model** (trained, or with documents as in § 5) of similar strength to the programming model, and evidence that it really is better in its area. A model is not a finance expert because its name says so. First step therefore: both alone on subject questions. If the subject model is not clearly better, the comparison ends there.
-2. **Tasks by others** that need both: subject questions whose solution is a calculation or a program with a checkable result. Candidates are public finance data sets with calculation tasks, for example FinQA; licence, difficulty and suitability still have to be checked.
+2. **Tasks by others** that need both, with a checkable result. Search of 2 Jan 2027:
+
+   | Data set | Suitability |
+   |---|---|
+   | [SciCode-Verified](https://huggingface.co/datasets/shhu2001/SciCode-Verified) (64 problems in about 290 steps, physics, chemistry, biology, materials; Apache 2.0) | **first choice.** Programming plus science, checked by tests. Every problem comes with background knowledge written by experts, which can be left out. In the [paper](https://arxiv.org/abs/2608.04975), models solve 20 to 36 percentage points fewer problems without it. So missing knowledge costs something here, and there is room for improvement |
+   | [FinanceReasoning](https://huggingface.co/datasets/BUPT-Reasoning-Lab/FinanceReasoning) (238 hard of 2,238 problems, finance; CC BY 4.0) | second choice. Comes with 3,133 financial functions as a ready-made collection for § 5. In the [paper](https://arxiv.org/abs/2506.05828), a reasoning model plus a programming model reached 87.8 %, the former alone 83.2 %. But models of 2024 already solved up to 89 %, and at least one reference answer looks doubtful |
+   | [Beancount Accounting Close](https://huggingface.co/datasets/reactive-labs/beancount-hledger-accounting-close) (100 tasks; Apache 2.0) | closest to the accounting example, but published on 29 Dec 2026 and not independently checked, US rules, and it needs an agent with file access |
+
+   No set with German tax or accounting rules plus programming was found.
 3. **The right comparison for documents:** the same model without documents, the programming model with the same excerpts in a single call, and `consult` with documents. If the single call is as good, `consult` is not needed. This can be measured with a fixed set of excerpts, before anything from § 5 is built.
-4. Trial run with about 20 tasks, then a decision, as before.
+4. **Procedure with SciCode-Verified:** first the programming model alone, without and with the experts' background. The difference shows roughly what a very good subject model could contribute through its knowledge. For a closed specialist (§ 5.1) in another area, this is only an indication. If it is small, the measurement ends there. Only then does another model write the background, and setups A to C follow.
+5. Trial run with about 20 tasks, then a decision, as before.
 
 **Order:** § 2 (separation) is a correction and makes sense on its own. § 3 follows. § 4 and § 5 only once items 1 and 3 have shown a benefit; otherwise they would be patterns without a use.
 

@@ -80,6 +80,17 @@ Ein fachlicher Schwerpunkt muss nicht aus dem Training stammen. Auch ein starker
 
 **Ohne Änderung am Knoten** können Anwendungen wie Open WebUI schon heute Sammlungen an eine Anfrage hängen. Sie geben die Auszüge allerdings der ganzen Anfrage mit, nicht einer einzelnen Rolle.
 
+### 5.1 Geschlossene Spezialisten im privaten Netz und im Gruppennetz
+
+Manche Spezialisten kann man nicht herunterladen: zertifizierte Radiologie-Software, das Diagnosewerkzeug eines Herstellers, das hauseigene Modell einer Firma. Nutzen kann sie nur, wer die Lizenz hat. Hier könnte ein Schwarm am meisten beitragen, denn ein solcher Spezialist kann etwas, das kein offenes Modell bietet, und er bleibt bei seinem Betreiber: Die anderen bekommen Antworten, nicht das Modell.
+
+1. **Anbindung.** Der Betreiber lässt neben dem Knoten einen Adapter laufen, der zwischen Schwarm und Spezialist übersetzt. Der Knoten spricht mit seinen Backends heute nur die OpenAI-API. Ein Adapter mit dieser Schnittstelle funktioniert deshalb ohne Änderung am Knoten, solange Text und gewöhnliche Bilder genügen. Spezielle Formate wie DICOM-Serien brauchen eine eigene Nachricht; das gehört nicht zu diesem Entwurf.
+2. **Form des Beitrags.** Viele Spezialisten sind keine Chat-Modelle, sondern liefern Befunde oder Messwerte. Sie schreiben dann keine Vorgaben wie in § 4; ihr Ergebnis geht als zitierte Quelle mit Produkt und Version in die Anfrage ein, und ein Sprachmodell erklärt oder verarbeitet es. Die Werte DARF es NICHT verändern.
+3. **Nur in den eigenen Netzarten.** Ein solcher Agent wird höchstens vertrauten Peers (`trusted`) angeboten, nie im offenen Netz.
+4. **Wohin die Daten gehen.** Ruft der Spezialist selbst die Cloud eines Herstellers auf, verlassen die Daten das Netz. Der Knoten kann das nicht erkennen. Der Betreiber MUSS es in der Konfiguration angeben, die Fähigkeitsanzeige nennt es, und ein Koordinator nutzt einen solchen Agenten nur, wenn der Anfragende es erlaubt hat. Dieses Feld gibt es noch nicht.
+5. **Rechte.** Bevor andere Zugriff bekommen, muss der Betreiber prüfen, ob die Lizenz das erlaubt. Zertifizierte Medizinsoftware darf nur für ihren vorgesehenen Zweck eingesetzt werden; ein Schwarm, der ihre Ergebnisse weiterverarbeitet, ist von dieser Zertifizierung nicht abgedeckt. Bei Patientendaten gelten zusätzlich Datenschutz und Schweigepflicht. Versuche daher nur mit freigegebenen Beispieldaten.
+6. **Nachweis.** In einen geschlossenen Spezialisten kann man nicht hineinsehen, man kann ihn nur von außen testen. Seine Bewertung bekommt er wie jeder Agent durch Ergebnisse.
+
 ## 6. Vertrauen und Grenzen
 
 - **Freigabeklasse** unverändert. Fachanfragen enthalten oft persönliche Daten; das Erkennen erweitert nie den Kreis der Modelle.
@@ -92,9 +103,18 @@ Ein fachlicher Schwerpunkt muss nicht aus dem Training stammen. Auch ein starker
 Aufbauten A, B und C von [Hypothese 3](measurement-plan.md#hypothese-3-unterschiedliche-schwerpunkte). Nötig sind:
 
 1. **Ein Fachmodell** (trainiert oder mit Dokumenten wie in § 5) von ähnlicher Stärke wie das Programmiermodell und ein Beleg, dass es in seinem Gebiet wirklich besser ist. Ein Modell ist kein Finanzexperte, weil es so heißt. Erster Schritt daher: beide allein an Fachfragen. Ist das Fachmodell nicht klar besser, endet der Vergleich dort.
-2. **Aufgaben anderer,** die beides brauchen: Fachfragen, deren Lösung eine Rechnung oder ein Programm mit prüfbarem Ergebnis ist. Kandidaten sind öffentliche Finanz-Datensätze mit Rechenaufgaben, etwa FinQA; Lizenz, Schwierigkeit und Eignung sind noch zu prüfen.
+2. **Aufgaben anderer,** die beides brauchen, mit prüfbarem Ergebnis. Suche vom 2.1.2027:
+
+   | Datensatz | Eignung |
+   |---|---|
+   | [SciCode-Verified](https://huggingface.co/datasets/shhu2001/SciCode-Verified) (64 Aufgaben in rund 290 Schritten, Physik, Chemie, Biologie, Materialkunde; Apache 2.0) | **erste Wahl.** Programmieren plus Naturwissenschaft, durch Tests geprüft. Zu jeder Aufgabe gibt es von Fachleuten geschriebenes Hintergrundwissen, das man weglassen kann. In der [Veröffentlichung](https://arxiv.org/abs/2608.04975) lösen Modelle ohne dieses Wissen 20 bis 36 Prozentpunkte weniger Aufgaben. Fehlendes Wissen kostet hier also etwas, und es ist Luft nach oben |
+   | [FinanceReasoning](https://huggingface.co/datasets/BUPT-Reasoning-Lab/FinanceReasoning) (238 schwere von 2.238 Aufgaben, Finanzen; CC BY 4.0) | zweite Wahl. Bringt 3.133 Finanzfunktionen als fertige Sammlung für § 5 mit. In der [Veröffentlichung](https://arxiv.org/abs/2506.05828) kam ein Denkmodell zusammen mit einem Programmiermodell auf 87,8 %, das Denkmodell allein auf 83,2 %. Aber schon Modelle von 2024 lösten bis zu 89 %, und mindestens eine Musterlösung wirkt zweifelhaft |
+   | [Beancount Accounting Close](https://huggingface.co/datasets/reactive-labs/beancount-hledger-accounting-close) (100 Aufgaben; Apache 2.0) | am nächsten am Buchhaltungsbeispiel, aber erst am 29.12.2026 erschienen und nicht unabhängig geprüft, mit US-Regeln, und es braucht einen Agenten mit Dateizugriff |
+
+   Ein Satz mit deutschen Steuer- oder Buchhaltungsregeln plus Programmieren wurde nicht gefunden.
 3. **Der richtige Vergleich für Dokumente:** dasselbe Modell ohne Dokumente, das Programmiermodell mit denselben Auszügen in einem einzigen Aufruf und `consult` mit Dokumenten. Ist der einzelne Aufruf genauso gut, braucht es `consult` nicht. Das lässt sich mit fest vorgegebenen Auszügen messen, bevor etwas aus § 5 gebaut wird.
-4. Probelauf mit etwa 20 Aufgaben, danach Entscheidung, wie bisher.
+4. **Ablauf mit SciCode-Verified:** zuerst das Programmiermodell allein, ohne und mit dem Hintergrund der Fachleute. Der Unterschied zeigt ungefähr, was ein sehr gutes Fachmodell durch sein Wissen beitragen könnte. Für einen geschlossenen Spezialisten (§ 5.1) in einem anderen Gebiet ist das nur ein Anhaltspunkt. Ist er klein, endet die Messung dort. Erst danach schreibt ein anderes Modell den Hintergrund, und die Aufbauten A bis C folgen.
+5. Probelauf mit etwa 20 Aufgaben, danach Entscheidung, wie bisher.
 
 **Reihenfolge:** § 2 (Trennung) ist eine Korrektur und für sich sinnvoll. Danach folgt § 3. § 4 und § 5 erst, wenn die Punkte 1 und 3 einen Nutzen gezeigt haben; sonst wären es Muster ohne Anwendung.
 

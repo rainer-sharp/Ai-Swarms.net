@@ -73,7 +73,7 @@ Budget = GPU-Sekunden und Tokens über alle beteiligten Modelle. Ein Einzelmodel
 
 C ist nötig, weil schon ein zweiter Versuch allein hilft: Ohne C könnte ein Gewinn von A aus der Wiederholung stammen und nicht aus dem anderen Schwerpunkt. D zeigt, ob der Gewinn vom Team kommt oder nur von den Dokumenten.
 
-**Aufgabensatz:** vorhandene Aufgaben anderer, prüfbar mit Tests oder exakten Werten; keine eigenen. Noch ist keiner ausgewählt ([Entwurf](domains.md) § 7).
+**Aufgabensatz:** vorhandene Aufgaben anderer, prüfbar mit Tests oder exakten Werten; keine eigenen. Erster Kandidat: SciCode-Verified, Programmieren plus Naturwissenschaft ([Entwurf](domains.md) § 7).
 
 **Statistik:** gepaarter Vergleich (McNemar) von A gegen den besseren Aufbau aus B und gegen C, dazu gegen D, wo D zutrifft.
 
