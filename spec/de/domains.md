@@ -37,7 +37,21 @@ Umgesetzt am 2.1.2027.
 5. Ohne einen Agenten, der das Gebiet anbietet, bleibt das Erkennen ohne Wirkung, und die Anfrage läuft wie heute. Die Suche im offenen Netz sucht nicht nach einem erkannten Gebiet, sondern nach `general`: Ein Gebiet, das ein fremder Knoten nur behauptet, zählt nicht (§ 6).
 6. Beispiele mit Mindestquote wie in `TestRouteExamples`; Anfragen ohne Gebiet dürfen im Testsatz nie eines bekommen.
 
-**Trefferquote** (`TestDomainExamples`, `internal/orchestrator/testdata/domain.jsonl`): An 200 Beispielen, die Qwen3.8 Flash schrieb und die erst nach dem Festlegen der Regeln gemessen wurden, erkannten die Regeln 65 von 100 Fachanfragen und gaben 2 von 100 anderen fälschlich ein Gebiet. Beides waren bildhafte Wendungen; sie zählen seither nur noch zusammen mit anderen. Viele der übersehenen Anfragen sind lang und nutzen Fachwörter, die in keiner Liste stehen. Dafür ist das Router-Modell gedacht; wie gut es das macht, ist nicht gemessen.
+**Trefferquote** (`TestDomainExamples`, `internal/orchestrator/testdata/domain.jsonl`): An 200 Beispielen, die Qwen3.8 Flash schrieb und die erst nach dem Festlegen der Regeln gemessen wurden, erkannten die Regeln 65 von 100 Fachanfragen und gaben 2 von 100 anderen fälschlich ein Gebiet. Beides waren bildhafte Wendungen; sie zählen seither nur noch zusammen mit anderen. Viele der übersehenen Anfragen sind lang und nutzen Fachwörter, die in keiner Liste stehen. Dafür ist das Router-Modell gedacht.
+
+**Router-Modell (2.1.2027):** weitere 200 neue Beispiele von Flash, kleine Modelle in Ollama auf einem anderen Rechner im selben Netz, je ein Durchgang, vorher geladen. `llama3.1:8b` war vorab als Hauptmodell benannt, auch die Grenzen standen vorher fest.
+
+| | Regeln allein | mit `llama3.1:8b` | mit `phi4-mini` | mit `gemma3:4b` |
+|---|---|---|---|---|
+| Fachanfragen mit richtigem Gebiet (100) | 59 | **79** | 77 | 74 |
+| Fachanfragen mit anderem Gebiet (100) | 3 | 7 | 5 | 5 |
+| andere Anfragen, die fälschlich ein Gebiet bekamen (100) | 1 | 2 | 2 | 2 |
+| Zeit je Aufruf, Median / 90. Perzentil | – | 0,24 / 0,40 s | 0,19 / 0,26 s | 0,22 / 0,23 s |
+
+- **Erfüllt:** mehr Gebiete erkannt als mit den Regeln allein, höchstens 2 % fälschlich, 90 % der Aufrufe unter 0,5 s. Alle 154 Aufrufe lieferten eine brauchbare Antwort.
+- **Aufgabenart:** Die zusätzliche Frage ändert sie kaum. Von den 237 Beispielen aus `TestRouteExamples` waren mit `llama3.1:8b` mit und ohne sie 234 richtig; 3 statt 2 allgemeine Anfragen galten als etwas anderes.
+- **Weiter übersehen:** Bei 13 der 21 verfehlten Anfragen wurde das Modell nicht gefragt, weil die Regeln sie für Code oder Mathe hielten, einige davon zu Unrecht („CPT code“ auf einer Arztrechnung).
+- **Grenzen:** Flash schrieb die Beispiele und vergab die Gebiete selbst, und manche passen zu zwei Gebieten (Streit um eine Nebenkostenabrechnung: Recht oder Finanzen). Ob ein Fachmodell dann besser antwortet, ist eine eigene Frage (§ 7).
 
 ## 4. Arbeitsteilung: Muster `consult`
 

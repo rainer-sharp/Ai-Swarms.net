@@ -37,7 +37,21 @@ Implemented on 2 Jan 2027.
 5. Without an agent that offers the area, recognition has no effect, and the request runs as today. The search in the open network does not look for a recognised area, but for `general`: an area only claimed by a foreign node does not count (§ 6).
 6. Examples with a minimum rate as in `TestRouteExamples`; requests without an area must never get one in the test set.
 
-**Hit rate** (`TestDomainExamples`, `internal/orchestrator/testdata/domain.jsonl`): on 200 examples written by Qwen3.8 Flash and measured only after the rules were fixed, the rules recognised 65 of 100 subject requests and wrongly gave 2 of 100 others an area. Both were figures of speech; those expressions now only count together with others. Many of the missed requests are long and use technical terms no list contains. The router model is meant for them; how well it does is not measured.
+**Hit rate** (`TestDomainExamples`, `internal/orchestrator/testdata/domain.jsonl`): on 200 examples written by Qwen3.8 Flash and measured only after the rules were fixed, the rules recognised 65 of 100 subject requests and wrongly gave 2 of 100 others an area. Both were figures of speech; those expressions now only count together with others. Many of the missed requests are long and use technical terms no list contains. The router model is meant for them.
+
+**Router model (2 Jan 2027):** another 200 new examples by Flash, small models in Ollama on another computer in the same network, one run each, loaded beforehand. `llama3.1:8b` was named as the main model and the limits were set before the run.
+
+| | rules alone | with `llama3.1:8b` | with `phi4-mini` | with `gemma3:4b` |
+|---|---|---|---|---|
+| Subject requests with the right area (100) | 59 | **79** | 77 | 74 |
+| Subject requests with another area (100) | 3 | 7 | 5 | 5 |
+| Other requests wrongly given an area (100) | 1 | 2 | 2 | 2 |
+| Time per call, median / 90th percentile | – | 0.24 / 0.40 s | 0.19 / 0.26 s | 0.22 / 0.23 s |
+
+- **Met:** more areas recognised than with the rules alone, at most 2 % wrongly, 90 % of the calls below 0.5 s. All 154 calls gave a usable answer.
+- **Kind of task:** the additional question hardly changes it. On the 237 examples of `TestRouteExamples`, 234 were right with `llama3.1:8b` both with and without it; 3 instead of 2 general requests were taken for something else.
+- **Still missed:** for 13 of the 21 missed requests the model was not asked, because the rules had taken them for code or maths, some of them wrongly (“CPT code” on a medical bill).
+- **Limits:** Flash wrote the examples and assigned the areas itself, and some fit two areas (a dispute about a utility bill: law or finance). Whether a subject model then gives better answers is a separate question (§ 7).
 
 ## 4. Sharing the work: pattern `consult`
 
