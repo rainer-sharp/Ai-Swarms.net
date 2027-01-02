@@ -88,7 +88,7 @@ These limits apply to tasks of other nodes, including your own other devices; yo
 |---|---|---|
 | `mode` | `off` | `off`; `pv_only`: only with PV surplus; `price_only`: only up to the price limit; `pv_preferred`: one of the two is enough |
 | `source` | `home_assistant` | Source of the readings; there is no other at present |
-| `home_assistant` | – | `url` (default `http://homeassistant.local:8123`), `token_env`: environment variable with the token (default `HA_TOKEN`), and the names of the sensors: `grid_export` (feed-in in W, positive = surplus), `battery_soc` (battery in percent, optional), `price` (EUR/kWh, needed for the price limit). `grid_export` is needed in every mode except `off`, also for `price_only` |
+| `home_assistant` | – | `url` (default `http://homeassistant.local:8123`), `token_env`: environment variable with the token (default `HA_TOKEN`), and the names of the sensors: `grid_export` (feed-in in W, positive = surplus), `battery_soc` (battery in percent, optional), `price` (EUR/kWh). `pv_only` and `pv_preferred` need `grid_export`, `price_only` needs only `price`; for `pv_preferred`, `price` is optional, without it only the surplus counts |
 | `reserve_w` | `150` | This much of the surplus is always left over |
 | `start_above_w`, `start_stable_s` | `500`, `300` | Switch on when the surplus after the reserve stays at or above this value for this many seconds |
 | `stop_below_w`, `stop_stable_s` | `250`, `120` | Switch off when it stays below this value for this many seconds; must not be above `start_above_w` |

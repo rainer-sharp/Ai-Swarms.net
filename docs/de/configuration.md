@@ -88,7 +88,7 @@ Diese Grenzen gelten für Aufträge anderer Knoten, auch deiner eigenen anderen 
 |---|---|---|
 | `mode` | `off` | `off`; `pv_only`: nur mit PV-Überschuss; `price_only`: nur bis zur Preisgrenze; `pv_preferred`: eines von beiden genügt |
 | `source` | `home_assistant` | Quelle der Messwerte; eine andere gibt es derzeit nicht |
-| `home_assistant` | – | `url` (Standard `http://homeassistant.local:8123`), `token_env`: Umgebungsvariable mit dem Token (Standard `HA_TOKEN`), und die Namen der Sensoren: `grid_export` (Einspeisung in W, positiv = Überschuss), `battery_soc` (Akku in Prozent, optional), `price` (EUR/kWh, für die Preisgrenze nötig). `grid_export` ist in jeder Betriebsart außer `off` nötig, auch bei `price_only` |
+| `home_assistant` | – | `url` (Standard `http://homeassistant.local:8123`), `token_env`: Umgebungsvariable mit dem Token (Standard `HA_TOKEN`), und die Namen der Sensoren: `grid_export` (Einspeisung in W, positiv = Überschuss), `battery_soc` (Akku in Prozent, optional), `price` (EUR/kWh). `pv_only` und `pv_preferred` brauchen `grid_export`, `price_only` nur `price`; bei `pv_preferred` ist `price` optional, ohne ihn zählt nur der Überschuss |
 | `reserve_w` | `150` | so viel vom Überschuss bleibt immer übrig |
 | `start_above_w`, `start_stable_s` | `500`, `300` | einschalten, wenn der Überschuss nach Abzug der Reserve so viele Sekunden mindestens diesen Wert hat |
 | `stop_below_w`, `stop_stable_s` | `250`, `120` | ausschalten, wenn er so viele Sekunden darunter liegt; darf nicht über `start_above_w` liegen |

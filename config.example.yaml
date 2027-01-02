@@ -122,7 +122,7 @@ resources:
     home_assistant:
       url: http://homeassistant.local:8123
       token_env: HA_TOKEN           # Token aus Umgebungsvariable, nie in der Datei
-      grid_export: sensor.netz_einspeisung_w
+      grid_export: sensor.netz_einspeisung_w   # für pv_only und pv_preferred; price_only braucht nur price
       battery_soc: sensor.hausakku_soc
       price: sensor.strompreis_eur_kwh
     reserve_w: 150

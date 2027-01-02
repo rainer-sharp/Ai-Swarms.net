@@ -95,7 +95,7 @@ func New(ctx context.Context, cfg config.Config, o Options) (*Node, error) {
 	}
 	energy := o.Energy
 	if energy == nil && cfg.Resources.Energy.Source == "home_assistant" {
-		energy = &rem.HomeAssistantSource{Cfg: cfg.Resources.Energy.HomeAssistant, Client: &http.Client{Timeout: 10 * time.Second}}
+		energy = &rem.HomeAssistantSource{Cfg: cfg.Resources.Energy.HomeAssistant, Mode: cfg.Resources.Energy.Mode, Client: &http.Client{Timeout: 10 * time.Second}}
 	}
 	// accept_public_tasks gilt je Netz und wird in der P2P-Schicht geprüft;
 	// der Ressourcenmanager lässt öffentliche Aufträge zu, wenn ein Netz sie annimmt.

@@ -49,8 +49,11 @@ func (s *StaticSource) Read(context.Context) (EnergySample, error) {
 }
 
 // HomeAssistantSource liest Zustände über die REST-API von Home Assistant (nur lesend).
+// Mode ist die Betriebsart (resources.energy.mode): Mit price_only ist der
+// Strompreis der nötige Messwert, sonst die Einspeisung.
 type HomeAssistantSource struct {
 	Cfg    config.HomeAssistant
+	Mode   string
 	Client *http.Client
 }
 
@@ -79,6 +82,18 @@ func (h *HomeAssistantSource) state(ctx context.Context, entity string) (float64
 
 func (h *HomeAssistantSource) Read(ctx context.Context) (EnergySample, error) {
 	s := EnergySample{At: time.Now()}
+	if h.Mode == "price_only" {
+		if h.Cfg.Price == "" {
+			return s, fmt.Errorf("home_assistant.price nicht gesetzt")
+		}
+		v, err := h.state(ctx, h.Cfg.Price)
+		if err != nil {
+			return s, err
+		}
+		s.PreisEurKWh = &v
+		h.readBattery(ctx, &s)
+		return s, nil
+	}
 	if h.Cfg.GridExport == "" {
 		return s, fmt.Errorf("home_assistant.grid_export nicht gesetzt")
 	}
@@ -87,17 +102,22 @@ func (h *HomeAssistantSource) Read(ctx context.Context) (EnergySample, error) {
 		return s, err
 	}
 	s.EinspeisungW = v
-	if h.Cfg.BatterySoc != "" {
-		if v, err := h.state(ctx, h.Cfg.BatterySoc); err == nil {
-			s.AkkuSoc = &v
-		}
-	}
+	h.readBattery(ctx, &s)
 	if h.Cfg.Price != "" {
 		if v, err := h.state(ctx, h.Cfg.Price); err == nil {
 			s.PreisEurKWh = &v
 		}
 	}
 	return s, nil
+}
+
+func (h *HomeAssistantSource) readBattery(ctx context.Context, s *EnergySample) {
+	if h.Cfg.BatterySoc == "" {
+		return
+	}
+	if v, err := h.state(ctx, h.Cfg.BatterySoc); err == nil {
+		s.AkkuSoc = &v
+	}
 }
 
 // PVController schaltet die Energiefreigabe über Schwellen mit Hysterese.
