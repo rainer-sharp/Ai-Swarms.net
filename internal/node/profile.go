@@ -21,18 +21,22 @@ func (n *Node) recordProfile(ans *orchestrator.Answer, took time.Duration, laten
 	if n.Profile == nil || ans == nil {
 		return
 	}
-	strength := map[string]int{}
+	agents := map[string]orchestrator.Agent{}
 	for _, a := range n.Agents() {
-		strength[profile.AgentKey(a.PeerID, a.ID)] = a.Strength
+		agents[profile.AgentKey(a.PeerID, a.ID)] = a
 	}
 	steps := make([]profile.Step, 0, len(ans.Steps))
 	tokens := 0
 	for _, s := range ans.Steps {
 		tokens += s.PromptTokens + s.CompletionTokens
 		key := profile.AgentKey(s.PeerID, s.AgentID)
+		skill := s.Skill
+		if skill == "" {
+			skill = ans.Skill
+		}
 		steps = append(steps, profile.Step{
 			Role: string(s.Role), Agent: key, Family: s.Family,
-			OK: s.Status != protocol.StatusFailed && !cancelledStep(s), Verdict: s.Verdict, Strength: strength[key], Node: s.Node, Skill: s.Skill,
+			OK: s.Status != protocol.StatusFailed && !cancelledStep(s), Verdict: s.Verdict, Strength: agents[key].StrengthIn(skill), Node: s.Node, Skill: s.Skill,
 			Subtask: s.SubtaskID,
 		})
 	}
@@ -70,9 +74,9 @@ func (n *Node) measure(a orchestrator.Agent, skill string) (r, rd float64, ok bo
 func (n *Node) cast(a orchestrator.Agent, skill string, verifier bool) float64 {
 	key := profile.AgentKey(a.PeerID, a.ID)
 	if verifier {
-		return n.Profile.SampleVerifier(key, skill, a.Strength, nil)
+		return n.Profile.SampleVerifier(key, skill, a.StrengthIn(skill), nil)
 	}
-	return n.Profile.SampleCreator(key, skill, a.Strength, nil)
+	return n.Profile.SampleCreator(key, skill, a.StrengthIn(skill), nil)
 }
 
 // selection: Einstellungen für Bandit und Regler aus cooperation.

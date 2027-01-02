@@ -101,8 +101,8 @@ func (r *run) rank(skill string, preferLocal, balance bool, exclude func(Agent) 
 			}
 		}
 		if !balance {
-			if out[i].Strength != out[j].Strength {
-				return out[i].Strength > out[j].Strength
+			if a, b := out[i].StrengthIn(skill), out[j].StrengthIn(skill); a != b {
+				return a > b
 			}
 			if out[i].ContextMax != out[j].ContextMax {
 				return out[i].ContextMax > out[j].ContextMax
@@ -115,8 +115,8 @@ func (r *run) rank(skill string, preferLocal, balance bool, exclude func(Agent) 
 		if li.lastPick != lj.lastPick {
 			return li.lastPick < lj.lastPick
 		}
-		if out[i].Strength != out[j].Strength {
-			return out[i].Strength > out[j].Strength
+		if a, b := out[i].StrengthIn(skill), out[j].StrengthIn(skill); a != b {
+			return a > b
 		}
 		return out[i].ContextMax > out[j].ContextMax
 	})

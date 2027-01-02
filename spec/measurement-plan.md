@@ -2,10 +2,11 @@
 
 **English** · [Deutsch](de/measurement-plan.md)
 
-Two hypotheses, each a reason for a swarm:
+Three hypotheses, each a reason for a swarm:
 
 1. **Quality (hypothesis 1):** **at equal budget**, the swarm delivers higher verified quality than the best single node and than a fixed multi-model flow – or reliably recognises that a single model is sufficient.
 2. **Specialists (hypothesis 2):** a team of **small specialists** reaches the quality of a large generalist on mixed, multi-part tasks with clearly less hardware per device, or solves tasks that none of its members solves alone ([section below](#hypothesis-2-team-of-small-specialists)).
+3. **Different focuses (hypothesis 3, added on 2 Jan 2027):** two models of **similar strength with different focuses** together solve tasks that need both better than each of them alone – and better than two models with the same focus ([section below](#hypothesis-3-different-focuses)).
 
 The gate of phase 3 is met if hypothesis 1 or hypothesis 2 holds; if both are missed, the concept is revised before phase 4.
 
@@ -54,6 +55,28 @@ Budget = GPU seconds and tokens across all participating models. A single model 
 **Prerequisites:** the task set (draft in [`bench/tasks-mix-draft.jsonl`](../bench/tasks-mix-draft.jsonl), setups in [`bench/plan-mix.yaml`](../bench/plan-mix.yaml); `swarmainet bench` assesses multi-part tasks per part), specialists of at least three model families without model switching. Results get better once the router and the planner use the competence profile ([cooperation](cooperation.md) § 10).
 
 **Status (probe run, 29 Nov 2026):** for text, code and calculation missed with four specialists of 4B to 8B parameters: the team solved 0 to 3 of 10 tasks, Qwen 27B 7 ([report](../bench/report-mix-probe.md)). Coverage (run of 29 Nov 2026, 6 tasks with an image to generate): a team of Qwen3.8 Flash as coordinator, two small specialists and an image model solved 6 of 6, neither generalist one (McNemar p = 0.031); with `llama3.1:8b` as coordinator 1 of 6 ([report](../bench/report-mix-gen.md)). Full measurement (29 Nov 2026, 30 tasks with harder parts): with Flash as coordinator 27 of 30, neither generalist one (+90 percentage points [+77; +100], McNemar p = 1.5 · 10⁻⁸; three tasks aborted at the node’s deadline), with `llama3.1:8b` 2 of 30 ([report](../bench/report-mix-gen-full.md)). Coverage is thus shown for the form “strong coordinator plus specialists”; for a team of *small* models only, hypothesis 2 is not fulfilled, because the coordinator is not a small model.
+
+## Hypothesis 3: different focuses
+
+**Clarification of 2 Jan 2027.** Hypothesis 1 can be read as if any two models together were better than one. That was never the idea. The gain is expected from **different focuses at similar strength**: a programming model and a finance model that together write accounting software. Two programming models are expected to gain only little on a pure programming task.
+
+**Claim:** on tasks that need two subject areas at once, a team of two models of similar strength with different focuses has a higher success rate than each of its members alone and than a team of two models with the same focus, at equal budget.
+
+**Setups,** each on the same task set:
+
+| Setup | Flow |
+|---|---|
+| A · different focuses | programming model and subject model, flow as in the [draft](domains.md) § 4 |
+| B · each alone | each member alone, with self-review up to the same budget |
+| C · same focus | two programming models with the same flow |
+
+C is needed because a second attempt alone already helps: without it, a gain of A could come from the repetition and not from the different focus.
+
+**Task set:** existing tasks by others, checkable by tests or exact values; no own ones. None has been chosen yet ([draft](domains.md) § 6).
+
+**Statistics:** paired comparison (McNemar) of A against the better setup from B and against C.
+
+**Status:** not measured. Two measurements concern setup C and B only: round 1 ([report](../bench/report-r1.md)) and a trial of 31 Dec 2026 and 1 Jan 2027 with Qwen3.8 Flash and Muse-Glimmer 1.5 30B on 50 hard programming tasks from LiveCodeBench. Alone they solved 37 and 33; with a second attempt whenever the examples in the task failed, Flash reached 41 on its own, 42 with Muse for the second attempt, and Muse 39 on its own. These figures are put together from single answers, not from team runs. So the second attempt helped, the second model hardly did – as expected for the same focus.
 
 ## Availability: failover between providers
 

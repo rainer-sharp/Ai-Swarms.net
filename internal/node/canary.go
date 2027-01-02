@@ -228,7 +228,7 @@ func (n *Node) runCanary(a orchestrator.Agent, key, slot string, k canary, verif
 	st.mu.Lock()
 	st.sent[slot]++
 	st.mu.Unlock()
-	r := profile.CanaryResult{Agent: key, Family: a.Family, Strength: a.Strength, Skill: k.skill, Verifier: verifier}
+	r := profile.CanaryResult{Agent: key, Family: a.Family, Strength: a.StrengthIn(k.skill), Skill: k.skill, Verifier: verifier}
 	if verifier {
 		v, err := orchestrator.ParseVerdict(res.Result.Content)
 		if err != nil {

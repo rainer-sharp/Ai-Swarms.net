@@ -95,6 +95,8 @@ Empfänger MÜSSEN verwerfen, wenn
 
 `strength` (optional, 1–10, fehlt = unbekannt) ist eine Selbsteinschätzung des Anbieters. Koordinatoren nutzen sie nur zur Reihung gleich geeigneter Agenten, etwa bei der Wahl des Prüfers; sie ist nicht überprüft (siehe Bedrohungsmodell).
 
+`strengths` (optional) verfeinert sie je Fähigkeit oder Bereich, z. B. `{"code": 8, "code.csharp": 5}`. Es gilt die genaueste Angabe: `code.csharp` vor `code` vor `strength`. Empfänger MÜSSEN beide auf 1–10 begrenzen, andere Werte übergehen und KÖNNEN die Zahl der Einträge begrenzen (diese Umsetzung: 64). Knoten, die das Feld nicht kennen, nutzen `strength`.
+
 `tools` (optional, fehlt = false) zeigt an, dass das Modell Werkzeug-Aufrufe im OpenAI-Format beherrscht (Konfiguration `models[].tools: true`).
 
 `embed` (optional, nur bei Agenten mit `retrieval.embed`) `{ "model", "dims", "probe" }` kennzeichnet ein Embedding-Modell: Name, Länge der Vektoren und die ersten 32 Werte des Vektors eines festen Testtextes, auf vier Nachkommastellen gerundet ([Retrieval](retrieval.md) § 1). Ein Anbieter zeigt ein Embedding-Modell erst an, wenn dieser Fingerabdruck feststeht.

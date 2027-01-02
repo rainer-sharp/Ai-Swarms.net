@@ -4,7 +4,7 @@
 
 **Version 2 of 18 Nov 2026, last changed on 13 Dec 2026.** Project, software and domain are called **AI-Swarms.net** (program `swarmainet`; until 26 Nov 2026 the software was called "SwarmAiNet"). The first version of 14 Oct 2026 still carried the working title "KI-Schwarm" and is kept in the [archive](archive/concept-2026-10-14-de.pdf) (in German). It merged a Claude concept and a GPT-5 concept and decided the points on which they contradicted each other. This version brings the concept up to date with the specification and the implementation; what has changed compared with the first version is listed at the end ([changes](#changes-from-version-1)). The [specification](../spec/README.md) is authoritative in the details.
 
-AI-Swarms.net is a self-governing P2P network in which different local language models (LLMs) form a team per task, check each other and thus aim to deliver better results than the best single model. It first connects your own devices, then groups and companies and finally any participants with restricted rights. The added value over the best single model is not assumed but measured. It is a swarm of language models, not an agent framework: its members are the models themselves on different computers, and agents and applications use the swarm like a single model.
+AI-Swarms.net is a self-governing P2P network in which different local language models (LLMs) form a team per task, check each other and thus aim to deliver better results than the best single model. The gain is expected from models of similar strength with **different focuses** (one programs well, another knows finance), not from any two models: two with the same focus largely know and miss the same things. It first connects your own devices, then groups and companies and finally any participants with restricted rights. The added value over the best single model is not assumed but measured. It is a swarm of language models, not an agent framework: its members are the models themselves on different computers, and agents and applications use the swarm like a single model.
 
 ## Decisions
 
@@ -82,7 +82,7 @@ The swarm does not ask "Who has model X?" but "Who can do task Y under condition
 }
 ```
 
-**Capability taxonomy:** a shared basic vocabulary (`reasoning.math`, `code.<language>`, `code.review`, `vision.ocr`, `audio.transcribe`, `retrieval.embed`, `domain.engineering` …) plus free tags for new things. The DHT only contains references "peer X offers capability Y", spread over four keys per capability, so that no node becomes a bottleneck ([P2P layer](../spec/p2p-layer.md) § 5).
+**Capability taxonomy:** a shared basic vocabulary (`reasoning.math`, `code.<language>`, `code.review`, `vision.ocr`, `audio.transcribe`, `retrieval.embed`, `domain.engineering`, `domain.finance` …; recognising subject areas is a [draft](../spec/domains.md)) plus free tags for new things. The DHT only contains references "peer X offers capability Y", spread over four keys per capability, so that no node becomes a bottleneck ([P2P layer](../spec/p2p-layer.md) § 5).
 
 **Measured profile** (phase 3; recorded since 21 Nov 2026, used for selection with `cooperation.selection: bandit`): every node keeps a competence value per capability according to Glicko-2 for the agents it works with. Sources, by weight:
 
@@ -389,6 +389,7 @@ The swarm counts as a success if, at equal budget, it delivers higher verified q
 3. A PI controller adjusts the number of reviews dynamically.
 4. Several independent coordinators in the P2P network, with failure tests and simulated manipulated ratings.
 5. A team of small specialists against a large generalist on mixed, multi-part tasks.
+6. Two models of similar strength with different focuses on tasks that need both, against each of them alone and against two with the same focus ([measurement plan](../spec/measurement-plan.md#hypothesis-3-different-focuses)).
 
 **Status:** round 1 (80 tasks from HumanEval and GSM8K) showed a ceiling effect: the best single model solves 79 of 80, the swarm hardly does harm but costs 3 to 8 times the tokens. Round 2 needs harder tasks and at least three model families without model switching ([report](../bench/report-r1.md)). For the specialists there is a draft of mixed, multi-part tasks ([benchmark](../spec/benchmark.md#mixed-task-set-hypothesis-2)).
 

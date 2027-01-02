@@ -126,7 +126,7 @@ The OpenAI-compatible API is then available at `http://127.0.0.1:7711/v1`, and a
 
 A complete, commented example is [`config.example.yaml`](../config.example.yaml); all network keys are listed in [Configuration](configuration.md).
 
-1. **Add models:** under `backends[].models`, add the models with family (`family`), skills (`skills`) and strength (`strength`, 1–10). For a verifier, the swarm needs at least two **different model families**, e.g. `qwen` and `llama`.
+1. **Add models:** under `backends[].models`, add the models with family (`family`), skills (`skills`) and strength (`strength`, 1–10; `strengths` for skills in which the model is better or worse). For a verifier, the swarm needs at least two **different model families**, e.g. `qwen` and `llama`.
 2. **Offer models:** set `node.provide: true` and `offer: true` on the models if the device should compute for others.
 3. **Establish trust:** how devices trust each other depends on the network type, see [Network types](networks.md).
 4. **Find devices:** on the LAN, devices find each other via mDNS. Otherwise add an address from `swarmainet status` under `node.static_peers`. The node remembers successfully connected peers in `~/.swarmainet/peers-<network_id>.json` and dials them first after a restart.

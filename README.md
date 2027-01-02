@@ -21,7 +21,7 @@ This kept me up all night, and it occurred to me that the opposite of something 
 This gave rise to the idea for this project and the following hypotheses:
 * A swarm of small specialists can perform the tasks of models from large providers.
 * If one member of the swarm fails or is temporarily unavailable, others can take over its task.
-* Different models, when combined, could possess greater intelligence than a single model.
+* Models of similar strength but with different focuses can achieve more together than each on its own – for example, one that programs well and one that knows finance, when building accounting software. Two equally good coding models, by contrast, will gain little from each other.
 
 I’ve already been able to verify the first and second points through testing with my limited resources.
 As for the third point, I’ve been unable to conduct tests because I lack the necessary resources. Although everything has been implemented for this purpose, I haven’t been able to provide proof. I would greatly appreciate any help with this.
@@ -53,7 +53,7 @@ On Windows, in PowerShell: `irm https://raw.githubusercontent.com/rainer-sharp/A
 - **Models configured in one place:** applications only know the address of their node and the model `swarmainet`. Which servers and models exist is set once, on the node that offers them. Add a server or swap a model, and Open WebUI, IDEs, agents and your own programs keep working unchanged – at home, and on the road through your private network without a VPN. For example, a program that sent its recordings to a fixed transcription server now sends them to its node, and the swarm picks the model.
 - **Splitting and distributing work:** a task is split into parts that the matching models work on, in parallel where possible – e.g. a 57-minute recording transcribed in seven pieces in under three minutes.
 
-What has not been shown yet: whether a team of chat models gives better answers than the best single model for text, code and calculation. That needs larger tests with many participants ([status](docs/status.md#what-is-shown-and-what-is-open)).
+What has not been shown yet: whether chat models with different focuses, such as programming and finance, give better answers together than the best of them alone. Two models with the same focus are not expected to gain much, and measurements so far agree. A proof needs models with truly different focuses and larger tests ([status](docs/status.md#what-is-shown-and-what-is-open)).
 
 **An LLM swarm, not an agent swarm.** “AI swarm” usually means a framework in which one program steers several agents – roles with their own prompts and tools, often all on the same cloud model. AI-Swarms.net works one level below: the members of the swarm are the language models themselves, on different computers and model servers that find each other over a peer-to-peer network. Agents and applications use the swarm like a single model. Nor does the swarm split one model across machines: each model runs whole on its own computer.
 

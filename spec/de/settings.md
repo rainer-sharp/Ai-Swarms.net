@@ -54,7 +54,7 @@ Der Ressourcenmanager MUSS einen neuen Satz Grenzen als Ganzes zwischen zwei Zul
 | Bereich | Schlüssel |
 |---|---|
 | Backends | hinzufügen, ändern, entfernen: `name`, `url`, `api_key`, `timeout_s`, `preloaded` |
-| Modelle | hinzufügen, ändern, entfernen: `name`, `family`, `skills`, `context`, `strength`, `tools`, `vision`, `voices`, `speech_language` |
+| Modelle | hinzufügen, ändern, entfernen: `name`, `family`, `skills`, `context`, `strength`, `strengths`, `tools`, `vision`, `voices`, `speech_language` |
 | Kooperation | `cooperation.selection`, `cooperation.router_agent`, `cooperation.canary_rate` |
 | Rückmeldungen | `feedback.regenerate`; die URL von `feedback.openwebui` (dessen Schlüssel nur als Dateipfad, § 5) |
 

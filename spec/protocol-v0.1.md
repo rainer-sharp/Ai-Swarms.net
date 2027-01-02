@@ -95,6 +95,8 @@ Receivers MUST discard the message if
 
 `strength` (optional, 1–10, missing = unknown) is the provider's self-assessment. Coordinators only use it to order equally suitable agents, e.g. when choosing the verifier; it is not verified (see threat model).
 
+`strengths` (optional) refines it per skill or domain, e.g. `{"code": 8, "code.csharp": 5}`. The most specific entry applies: `code.csharp` before `code` before `strength`. Receivers MUST limit both to 1–10, ignore other values and MAY limit the number of entries (this implementation: 64). Nodes that do not know the field use `strength`.
+
 `tools` (optional, missing = false) indicates that the model can handle tool calls in the OpenAI format (configuration `models[].tools: true`).
 
 `embed` (optional, only for agents with `retrieval.embed`) `{ "model", "dims", "probe" }` identifies an embedding model: name, vector length and the first 32 values of the vector of a fixed test text, rounded to four decimal places ([retrieval](retrieval.md) § 1). A provider announces an embedding model only once this fingerprint is known.

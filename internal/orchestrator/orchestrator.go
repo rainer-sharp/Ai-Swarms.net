@@ -37,8 +37,10 @@ type Agent struct {
 	Skills     []string `json:"skills"`
 	ContextMax int      `json:"context_max"`
 	Strength   int      `json:"strength,omitempty"` // 1–10, 0 = unbekannt
-	Tools      bool     `json:"tools,omitempty"`    // beherrscht Werkzeug-Aufrufe
-	Vision     bool     `json:"vision,omitempty"`   // versteht Bilder (Modalität "image")
+	// Strengths: abweichende Stärke je Fähigkeit oder Bereich (StrengthIn).
+	Strengths map[string]int `json:"strengths,omitempty"`
+	Tools     bool           `json:"tools,omitempty"`  // beherrscht Werkzeug-Aufrufe
+	Vision    bool           `json:"vision,omitempty"` // versteht Bilder (Modalität "image")
 	// ToolsRestricted: Dieser Agent sieht nur die Werkzeuge aus ToolsAllow und
 	// keinen Verlauf mit anderen Werkzeugen.
 	ToolsRestricted bool     `json:"tools_restricted,omitempty"`
@@ -63,6 +65,12 @@ type Agent struct {
 }
 
 func (a Agent) key() string { return a.PeerID + "/" + a.ID }
+
+// StrengthIn: Selbstauskunft zur Stärke in einer Fähigkeit, sonst im Bereich,
+// sonst allgemein; 0 = unbekannt.
+func (a Agent) StrengthIn(skill string) int {
+	return protocol.StrengthIn(a.Strength, a.Strengths, skill)
+}
 
 type Task struct {
 	TaskID     string
@@ -644,6 +652,10 @@ func (o *Orchestrator) Run(ctx context.Context, req Request) (*Answer, error) {
 	}
 	if o.Discover != nil && (req.Privacy == protocol.PrivacyPublic || req.Privacy == protocol.PrivacyReduced) {
 		o.Discover(ctx, req.Skill)
+		// Viele Anbieter geben nur code an, nicht jede Sprache einzeln.
+		if strings.HasPrefix(req.Skill, "code.") && !slices.ContainsFunc(o.Dir.Agents(), func(a Agent) bool { return slices.Contains(a.Skills, req.Skill) }) {
+			o.Discover(ctx, "code")
+		}
 	}
 	if ocrAns != nil {
 		r.ans.Steps = append(r.ans.Steps, ocrAns.Steps...)

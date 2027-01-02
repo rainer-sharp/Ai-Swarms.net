@@ -2,10 +2,11 @@
 
 [English](../measurement-plan.md) · **Deutsch**
 
-Zwei Hypothesen, jede ein Grund für einen Schwarm:
+Drei Hypothesen, jede ein Grund für einen Schwarm:
 
 1. **Qualität (Hypothese 1):** Der Schwarm liefert **bei gleichem Budget** eine höhere geprüfte Qualität als der beste Einzelknoten und als ein fester Multi-Modell-Ablauf – oder erkennt zuverlässig, dass ein Einzelmodell genügt.
 2. **Spezialisten (Hypothese 2):** Ein Team **kleiner Spezialisten** erreicht bei gemischten, mehrteiligen Aufgaben die Qualität eines großen Generalisten mit deutlich weniger Hardware je Gerät, oder es löst Aufgaben, die keins seiner Mitglieder allein löst ([Abschnitt unten](#hypothese-2-team-kleiner-spezialisten)).
+3. **Unterschiedliche Schwerpunkte (Hypothese 3, ergänzt am 2.1.2027):** Zwei **etwa gleich starke Modelle mit unterschiedlichen Schwerpunkten** lösen zusammen Aufgaben, die beide Gebiete brauchen, besser als jedes von ihnen allein – und besser als zwei Modelle mit demselben Schwerpunkt ([Abschnitt unten](#hypothese-3-unterschiedliche-schwerpunkte)).
 
 Das Gate von Phase 3 ist erfüllt, wenn Hypothese 1 oder Hypothese 2 zutrifft; werden beide verfehlt, wird das Konzept vor Phase 4 überarbeitet.
 
@@ -54,6 +55,28 @@ Budget = GPU-Sekunden und Tokens über alle beteiligten Modelle. Ein Einzelmodel
 **Voraussetzungen:** der Aufgabensatz (Entwurf in [`bench/tasks-mix-draft.jsonl`](../../bench/tasks-mix-draft.jsonl), Aufbauten in [`bench/plan-mix.yaml`](../../bench/plan-mix.yaml); `swarmainet bench` bewertet mehrteilige Aufgaben je Teil), Spezialisten aus mindestens drei Modellfamilien ohne Modellwechsel. Die Ergebnisse werden besser, sobald Router und Planer das Kompetenzprofil nutzen ([Kooperation](cooperation.md) § 10).
 
 **Stand (Probelauf, 29.11.2026):** Bei Text, Code und Rechnen mit vier Spezialisten von 4B bis 8B Parametern verfehlt: Das Team löste 0 bis 3 von 10 Aufgaben, Qwen 27B 7 ([Bericht](../../bench/de/report-mix-probe.md)). Abdeckung (Lauf vom 29.11.2026, 6 Aufgaben mit einem zu erzeugenden Bild): Ein Team aus Qwen3.8 Flash als Koordinator, zwei kleinen Spezialisten und einem Bildmodell löste 6 von 6, keiner der Generalisten eine (McNemar p = 0,031); mit `llama3.1:8b` als Koordinator 1 von 6 ([Bericht](../../bench/de/report-mix-gen.md)). Volle Messung (29.11.2026, 30 Aufgaben mit schwereren Teilen): Mit Flash als Koordinator 27 von 30, keiner der Generalisten eine (+90 Prozentpunkte [+77; +100], McNemar p = 1,5 · 10⁻⁸; drei Aufgaben an der Frist des Knotens abgebrochen), mit `llama3.1:8b` 2 von 30 ([Bericht](../../bench/de/report-mix-gen-full.md)). Die Abdeckung ist damit für die Form „starker Koordinator plus Spezialisten“ gezeigt; für ein Team nur aus *kleinen* Modellen ist Hypothese 2 nicht erfüllt, weil der Koordinator kein kleines Modell ist.
+
+## Hypothese 3: unterschiedliche Schwerpunkte
+
+**Klarstellung vom 2.1.2027.** Hypothese 1 lässt sich so lesen, als wären zwei beliebige Modelle zusammen besser als eines. Das war nie gemeint. Der Gewinn wird von **unterschiedlichen Schwerpunkten bei ähnlicher Stärke** erwartet: ein Programmiermodell und ein Finanzmodell, die zusammen eine Buchhaltungssoftware schreiben. Zwei Programmiermodelle gewinnen bei einer reinen Programmieraufgabe voraussichtlich nur wenig.
+
+**Behauptung:** Bei Aufgaben, die zwei Fachgebiete zugleich brauchen, hat ein Team aus zwei etwa gleich starken Modellen mit unterschiedlichen Schwerpunkten bei gleichem Budget eine höhere Erfolgsquote als jedes seiner Mitglieder allein und als ein Team aus zwei Modellen mit demselben Schwerpunkt.
+
+**Aufbauten,** jeweils auf demselben Aufgabensatz:
+
+| Aufbau | Ablauf |
+|---|---|
+| A · unterschiedliche Schwerpunkte | Programmiermodell und Fachmodell, Ablauf wie im [Entwurf](domains.md) § 4 |
+| B · jedes allein | jedes Mitglied allein, mit Selbstprüfung bis zum gleichen Budget |
+| C · gleicher Schwerpunkt | zwei Programmiermodelle mit demselben Ablauf |
+
+C ist nötig, weil schon ein zweiter Versuch allein hilft: Ohne C könnte ein Gewinn von A aus der Wiederholung stammen und nicht aus dem anderen Schwerpunkt.
+
+**Aufgabensatz:** vorhandene Aufgaben anderer, prüfbar mit Tests oder exakten Werten; keine eigenen. Noch ist keiner ausgewählt ([Entwurf](domains.md) § 6).
+
+**Statistik:** gepaarter Vergleich (McNemar) von A gegen den besseren Aufbau aus B und gegen C.
+
+**Stand:** nicht gemessen. Zwei Messungen betreffen nur die Aufbauten C und B: Runde 1 ([Bericht](../../bench/de/report-r1.md)) und ein Versuch vom 31.12.2026 und 1.1.2027 mit Qwen3.8 Flash und Muse-Glimmer 1.5 30B an 50 schweren Programmieraufgaben aus LiveCodeBench. Allein lösten sie 37 und 33; mit einem zweiten Versuch, sobald die Beispiele aus der Aufgabe scheiterten, kam Flash allein auf 41, mit Muse für den zweiten Versuch auf 42, und Muse allein auf 39. Diese Zahlen sind aus einzelnen Antworten zusammengesetzt, nicht aus Teamläufen. Der zweite Versuch half also, das zweite Modell kaum – wie bei gleichem Schwerpunkt erwartet.
 
 ## Verfügbarkeit: Ausweichen zwischen Anbietern
 

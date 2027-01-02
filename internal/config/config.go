@@ -9,6 +9,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/url"
 	"os"
@@ -440,6 +441,9 @@ func validateMembership(n NetworkSettings, where string) error {
 	return nil
 }
 
+// skillRe: Name einer Fähigkeit oder eines Bereichs.
+var skillRe = regexp.MustCompile(`^[a-z]+(\.[a-z0-9_]+)*$`)
+
 // hostnameRe: Domain eines DNS-Seeds.
 var hostnameRe = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
 
@@ -468,6 +472,9 @@ type Model struct {
 	// Strength: eigene Einschätzung der Modellstärke, 1 (schwach) bis 10
 	// (stark), 0 = unbekannt. Entscheidet bei gleicher Eignung über den Prüfer.
 	Strength int `yaml:"strength"`
+	// Strengths: abweichende Stärke je Fähigkeit (code.csharp) oder Bereich
+	// (code), 1 bis 10; die genaueste Angabe gilt, sonst Strength.
+	Strengths map[string]int `yaml:"strengths,omitempty"`
 	// Offer: darf dieses Modell für fremde Aufträge genutzt werden?
 	Offer bool `yaml:"offer"`
 	// Tools: Das Modell beherrscht Werkzeug-Aufrufe (OpenAI tools); nur
@@ -748,6 +755,14 @@ func (c Config) Validate() error {
 			if m.Strength < 0 || m.Strength > 10 {
 				return fmt.Errorf("backends[%d].models[%d].strength %d: erlaubt sind 0 (unbekannt) bis 10", i, j, m.Strength)
 			}
+			for _, s := range slices.Sorted(maps.Keys(m.Strengths)) {
+				if !skillRe.MatchString(s) {
+					return fmt.Errorf("backends[%d].models[%d].strengths %q: erwartet eine fähigkeit wie code.csharp oder einen bereich wie code", i, j, s)
+				}
+				if v := m.Strengths[s]; v < 1 || v > 10 {
+					return fmt.Errorf("backends[%d].models[%d].strengths.%s %d: erlaubt sind 1 bis 10", i, j, s, v)
+				}
+			}
 			speech := slices.Contains(m.Skills, "audio.speech")
 			switch {
 			case speech && len(m.Voices) == 0:
@@ -979,6 +994,7 @@ const modelsTemplate = "${1}models:\n" +
 	"${1}    #   skills: [code.python, code.go, code.review]\n" +
 	"${1}    #   context: 32768\n" +
 	"${1}    #   strength: 6           # 1 (schwach) bis 10 (stark), wählt den Prüfer\n" +
+	"${1}    #   strengths: {code.go: 4}  # abweichend je Fähigkeit oder Bereich\n" +
 	"${1}    #   offer: false"
 
 // UpdateNode setzt Schlüssel unter node: in einer bestehenden Datei und

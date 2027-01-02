@@ -58,6 +58,7 @@ backends:
         skills: [code.python, code.go, code.review]
         context: 32768
         strength: 5                 # 1 (schwach) bis 10 (stark), 0 = unbekannt; wählt den Prüfer
+        # strengths: {code.go: 4, general: 3}  # abweichend je Fähigkeit oder Bereich (code), sonst gilt strength
         tools: true                 # beherrscht Werkzeug-Aufrufe (für Coding-Agenten)
         vision: false               # versteht Bilder; nur solche Modelle bekommen Anfragen mit Bildern
         offer: true

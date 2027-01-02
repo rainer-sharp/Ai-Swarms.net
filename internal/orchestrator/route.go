@@ -30,26 +30,68 @@ func Route(msgs []protocol.ChatMessage) string {
 	return "general"
 }
 
-// codeSkill: code mit der Programmiersprache, wenn der Text eine nennt.
+// codeSkill: code mit der Programmiersprache, wenn der Text eine erkennen
+// lässt. Ein genannter Name zählt vor der Schreibweise: „def f(x)“ gibt es
+// in Python und Ruby, „func f(“ in Go und Swift.
 func codeSkill(text, lower string) string {
 	for _, l := range langRe {
-		if l.re.MatchString(lower) || l.name == "go" && goNameRe.MatchString(text) {
+		if l.re.MatchString(lower) || l.name == "go" && goNameRe.MatchString(text) || l.name == "c" && cNameRe.MatchString(text) {
+			return "code." + l.name
+		}
+	}
+	for _, l := range langSyntaxRe {
+		if l.re.MatchString(lower) {
 			return "code." + l.name
 		}
 	}
 	return "code"
 }
 
+type langRule struct {
+	name string
+	re   *regexp.Regexp
+}
+
 var (
-	langRe = []struct {
-		name string
-		re   *regexp.Regexp
-	}{
-		{"python", regexp.MustCompile(`\bpython\b|\bdef \w+\(`)},
-		{"go", regexp.MustCompile(`\bgolang\b|\bfunc \w+\(`)},
-		{"cpp", regexp.MustCompile(`\bc\+\+|#include\b`)},
-		{"rust", regexp.MustCompile(`\brust\b|\bfn \w+\(`)},
+	// langRe: Namen der Sprachen und fest zugehöriger Werkzeuge. Nennt ein
+	// Text mehrere, gilt die erste in dieser Reihenfolge; sql steht hinten,
+	// weil Programme oft eine Datenbank abfragen.
+	langRe = []langRule{
+		{"python", regexp.MustCompile(`\bpython\b`)},
+		{"go", regexp.MustCompile(`\bgolang\b`)},
+		{"cpp", regexp.MustCompile(`\bc\+\+|\bcpp\b`)},
+		{"csharp", regexp.MustCompile(`\bc#|\bcsharp\b|\basp\.net\b|(?:^|\s)\.net\b`)},
+		{"rust", regexp.MustCompile(`\brust\b`)},
+		{"typescript", regexp.MustCompile(`\btypescript\b`)},
+		{"javascript", regexp.MustCompile(`\bjavascript\b|\bjs\b|\bnode\.?js\b|\bjquery\b`)},
+		{"kotlin", regexp.MustCompile(`\bkotlin\b`)},
+		{"java", regexp.MustCompile(`\bjava\b`)},
+		// „swift“ ist auch ein englisches Wort und ein Zahlungsverkehr.
+		{"swift", regexp.MustCompile(`\bswiftui\b|\b(?:in|mit|with|using) swift\b|\bswift[ -](?:code|app|class|struct|function|klasse|funktion|programm?)\b`)},
+		{"php", regexp.MustCompile(`\bphp\b|\blaravel\b`)},
+		{"ruby", regexp.MustCompile(`\bruby\b`)},
+		{"c", regexp.MustCompile(`\bansi[ -]c\b|\bc(?:89|99|11|17|23)\b`)},
+		{"shell", regexp.MustCompile(`\bbash\b|\bzsh\b|\bpowershell\b|\bshell[ -]?(?:script|skript)`)},
+		{"sql", regexp.MustCompile(`\bsql\b|\bmysql\b|\bpostgres(?:ql)?\b|\bsqlite\b`)},
 	}
+	// langSyntaxRe: typische Schreibweisen, wenn keine Sprache genannt ist.
+	langSyntaxRe = []langRule{
+		{"python", regexp.MustCompile(`\bdef \w+\(`)},
+		{"go", regexp.MustCompile(`\bfunc \w+\(`)},
+		{"rust", regexp.MustCompile(`\bfn \w+\(`)},
+		{"cpp", regexp.MustCompile(`\bstd::|#include\s*<\w+>`)},
+		{"c", regexp.MustCompile(`#include\s*<(?:stdio|stdlib|string|stdint|unistd|pthread)\.h>`)},
+		{"cpp", regexp.MustCompile(`#include\b`)},
+		{"csharp", regexp.MustCompile(`\busing system\b|\bconsole\.(?:writeline|readline)\(`)},
+		{"java", regexp.MustCompile(`\bpublic static void main\b|\bsystem\.out\.print`)},
+		{"javascript", regexp.MustCompile(`\bconsole\.log\(|\buseeffect\b|\busestate\b`)},
+		{"php", regexp.MustCompile(`<\?php\b`)},
+		{"shell", regexp.MustCompile(`#!/(?:usr/)?bin/(?:env )?(?:ba|z)?sh\b`)},
+		{"sql", regexp.MustCompile(`\bselect\b.+\bfrom\b|\bcreate table\b`)},
+	}
+	// cNameRe: C nur groß geschrieben und als Sprache erkennbar.
+	cNameRe = regexp.MustCompile(`\b(?:[Ii]n|[Mm]it|[Ww]ith|[Uu]sing|[Nn]ach|[Ii]nto) C(?:[\s.,:;!?)]|$)|\bC[ -](?:[Cc]ode|[Pp]rogram|[Pp]rogramm|[Ff]unction|[Ff]unktion)\b`)
+
 	// Go und Rust sind auch gewöhnliche Wörter; als Sprache gelten sie ohne
 	// weitere Hinweise nur groß geschrieben nach einem Verhältniswort.
 	goNameRe   = regexp.MustCompile(`\b(?:[Ii]n|[Mm]it|[Ww]ith|[Uu]sing) Go\b`)
@@ -77,7 +119,7 @@ var (
 
 	// codeHintRe: mehrdeutige Wörter; erst zwei verschiedene sprechen für Code.
 	codeHintRe = regexp.MustCompile(`\b(?:function|funktion|class|klasse|method|methode|program|programm|programming|script|skript|shell script|algorithm|algorithmus|bug` +
-		`|implement|implementiere|compile|python|java|rust|loop|schleife|array|string|integer|pointer|binary|search tree|linked list|hash ?map|queue|recursi\w*|rekursi\w*` +
+		`|implement|implementiere|compile|python|java|rust|ruby|loop|schleife|array|string|integer|pointer|binary|search tree|linked list|hash ?map|queue|recursi\w*|rekursi\w*` +
 		`|exception|syntax|variable|parameter|api|endpoint|endpunkt\w*|http|json|xml|csv|yaml|database|datenbank|server|thread|async|timeout|abfrage|query|index|flask|react|library|bibliothek|framework|error handling|fehlerbehandlung)\b`)
 )
 

@@ -54,7 +54,7 @@ The resource manager MUST take over a new set of limits as a whole between two a
 | Area | Keys |
 |---|---|
 | Backends | add, change, remove: `name`, `url`, `api_key`, `timeout_s`, `preloaded` |
-| Models | add, change, remove: `name`, `family`, `skills`, `context`, `strength`, `tools`, `vision`, `voices`, `speech_language` |
+| Models | add, change, remove: `name`, `family`, `skills`, `context`, `strength`, `strengths`, `tools`, `vision`, `voices`, `speech_language` |
 | Cooperation | `cooperation.selection`, `cooperation.router_agent`, `cooperation.canary_rate` |
 | Feedback | `feedback.regenerate`; the URL of `feedback.openwebui` (its key only as a file path, § 5) |
 

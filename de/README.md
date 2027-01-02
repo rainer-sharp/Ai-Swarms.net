@@ -21,7 +21,7 @@ Das hat mir eine schlaflose Nacht beschert und dabei ist mir der Gedanke gekomme
 Daraus entstand die Idee für dieses Projekt und die folgenden Thesen:
 * Ein Schwarm aus kleinen Spezialisten kann die Aufgaben von Modellen großer Anbieter erfüllen.
 * Wenn einer aus dem Schwarm ausfällt oder gerade nicht verfügbar ist, können andere seine Aufgabe übernehmen.
-* Unterschiedliche Modelle könnten in Kombination eine höhere Intelligenz haben als das einzelne Modell.
+* Etwa gleich starke Modelle mit unterschiedlichen Schwerpunkten können zusammen mehr erreichen als jedes für sich – etwa eines, das gut programmiert, und eines, das sich mit Finanzen auskennt, beim Erstellen einer Buchhaltungssoftware. Zwei gleich gute Coding-Modelle gewinnen dagegen wenig voneinander.
 
 Den ersten und zweiten Punkt konnte ich schon mittels Tests mit meinen bescheidenen Möglichkeiten belegen.
 Bei dem dritten Punkt scheitere ich an Tests, weil mir die notwendigen Ressourcen fehlen. Es ist zwar alles dafür implementiert, aber einen Nachweis konnte ich nicht erzeugen. Da würde ich mich über Hilfe sehr freuen.
@@ -52,7 +52,7 @@ Unter Windows in der PowerShell: `irm https://raw.githubusercontent.com/rainer-s
 - **Modelle an einer Stelle eingerichtet:** Anwendungen kennen nur die Adresse ihres Knotens und das Modell `swarmainet`. Welche Server und Modelle es gibt, steht einmal im Knoten, der sie anbietet. Kommt ein Server hinzu oder wird ein Modell getauscht, laufen Open WebUI, IDEs, Agenten und eigene Programme unverändert weiter – zu Hause und unterwegs über das private Netz, ohne VPN. Ein Programm etwa, das seine Aufnahmen an einen festen Transkriptionsserver geschickt hat, schickt sie jetzt an seinen Knoten, und der Schwarm wählt das Modell.
 - **Arbeit zerlegen und verteilen:** Eine Aufgabe wird in Teile zerlegt, die die passenden Modelle bearbeiten, wo möglich parallel – etwa eine Aufnahme von 57 Minuten, in sieben Stücken in unter drei Minuten transkribiert.
 
-Noch nicht gezeigt ist, ob ein Team von Chat-Modellen bei Text, Code und Rechnen bessere Antworten liefert als das beste Einzelmodell. Dafür braucht es größere Tests mit vielen Teilnehmern ([Stand](../docs/de/status.md#was-gezeigt-ist-und-was-offen-bleibt)).
+Noch nicht gezeigt ist, ob Chat-Modelle mit unterschiedlichen Schwerpunkten, etwa Programmieren und Finanzen, zusammen bessere Antworten liefern als das beste von ihnen allein. Von zwei Modellen mit demselben Schwerpunkt ist kein großer Gewinn zu erwarten, und die bisherigen Messungen passen dazu. Ein Nachweis braucht Modelle mit wirklich unterschiedlichen Schwerpunkten und größere Tests ([Stand](../docs/de/status.md#was-gezeigt-ist-und-was-offen-bleibt)).
 
 **Ein LLM-Schwarm, kein Agenten-Schwarm.** Mit „KI-Schwarm“ ist meist ein Framework gemeint, in dem ein Programm mehrere Agenten steuert – Rollen mit eigenen Prompts und Werkzeugen, oft alle auf demselben Cloud-Modell. AI-Swarms.net setzt eine Ebene darunter an: Mitglieder des Schwarms sind die Sprachmodelle selbst, auf verschiedenen Rechnern und Modellservern, die sich über ein Peer-to-Peer-Netz finden. Agenten und Anwendungen nutzen den Schwarm wie ein einzelnes Modell. Der Schwarm teilt auch kein Modell auf mehrere Rechner auf: Jedes Modell läuft vollständig auf seinem eigenen Rechner.
 

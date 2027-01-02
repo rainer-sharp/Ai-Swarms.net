@@ -4,7 +4,7 @@
 
 **Fassung 2 vom 18.11.2026, zuletzt geändert am 13.12.2026.** Projekt, Software und Domain heißen **AI-Swarms.net** (Programm `swarmainet`; bis 26.11.2026 hieß die Software „SwarmAiNet“). Die erste Fassung vom 14.10.2026 trug noch den Arbeitstitel „KI-Schwarm“ und liegt im [Archiv](../archive/concept-2026-10-14-de.pdf). Sie führte ein Claude- und ein GPT-5-Konzept zusammen und entschied die Punkte, in denen sie sich widersprachen. Diese Fassung bringt das Konzept auf den Stand von Spezifikation und Umsetzung; was sich gegenüber der ersten Fassung geändert hat, steht am Ende ([Änderungen](#änderungen-gegenüber-fassung-1)). Verbindlich im Detail ist die [Spezifikation](../../spec/de/README.md).
 
-AI-Swarms.net ist ein selbstverwaltetes P2P-Netz, in dem unterschiedliche lokale Sprachmodelle (LLMs) pro Aufgabe ein Team bilden, sich gegenseitig prüfen und so bessere Ergebnisse liefern sollen als das beste Einzelmodell. Es verbindet zuerst die eigenen Geräte, dann Gruppen und Firmen und schließlich beliebige Teilnehmer mit eingeschränkten Rechten. Der Mehrwert gegenüber dem besten Einzelmodell wird nicht vorausgesetzt, sondern gemessen. Es ist ein Schwarm von Sprachmodellen, kein Agenten-Framework: Mitglieder sind die Modelle selbst auf verschiedenen Rechnern, und Agenten und Anwendungen nutzen den Schwarm wie ein einzelnes Modell.
+AI-Swarms.net ist ein selbstverwaltetes P2P-Netz, in dem unterschiedliche lokale Sprachmodelle (LLMs) pro Aufgabe ein Team bilden, sich gegenseitig prüfen und so bessere Ergebnisse liefern sollen als das beste Einzelmodell. Erwartet wird der Gewinn von etwa gleich starken Modellen mit **unterschiedlichen Schwerpunkten** (eines programmiert gut, ein anderes kennt sich mit Finanzen aus), nicht von zwei beliebigen Modellen: Zwei mit demselben Schwerpunkt wissen und übersehen weitgehend dasselbe. Es verbindet zuerst die eigenen Geräte, dann Gruppen und Firmen und schließlich beliebige Teilnehmer mit eingeschränkten Rechten. Der Mehrwert gegenüber dem besten Einzelmodell wird nicht vorausgesetzt, sondern gemessen. Es ist ein Schwarm von Sprachmodellen, kein Agenten-Framework: Mitglieder sind die Modelle selbst auf verschiedenen Rechnern, und Agenten und Anwendungen nutzen den Schwarm wie ein einzelnes Modell.
 
 ## Entscheidungen
 
@@ -82,7 +82,7 @@ Der Schwarm fragt nicht „Wer hat Modell X?“, sondern „Wer kann Aufgabe Y u
 }
 ```
 
-**Fähigkeits-Taxonomie:** ein gemeinsames Grundvokabular (`reasoning.math`, `code.<sprache>`, `code.review`, `vision.ocr`, `audio.transcribe`, `retrieval.embed`, `domain.engineering` …) plus freie Tags für Neues. Die DHT enthält nur Verweise „Peer X bietet Fähigkeit Y“, je Fähigkeit auf vier Schlüssel verteilt, damit kein Knoten zum Engpass wird ([P2P-Schicht](../../spec/de/p2p-layer.md) § 5).
+**Fähigkeits-Taxonomie:** ein gemeinsames Grundvokabular (`reasoning.math`, `code.<sprache>`, `code.review`, `vision.ocr`, `audio.transcribe`, `retrieval.embed`, `domain.engineering`, `domain.finance` …; das Erkennen von Fachgebieten ist ein [Entwurf](../../spec/de/domains.md)) plus freie Tags für Neues. Die DHT enthält nur Verweise „Peer X bietet Fähigkeit Y“, je Fähigkeit auf vier Schlüssel verteilt, damit kein Knoten zum Engpass wird ([P2P-Schicht](../../spec/de/p2p-layer.md) § 5).
 
 **Gemessenes Profil** (Phase 3; seit 21.11.2026 erfasst, mit `cooperation.selection: bandit` für die Auswahl genutzt): Jeder Knoten führt für die Agenten, mit denen er arbeitet, einen Kompetenzwert pro Fähigkeit nach Glicko-2. Quellen, nach Gewicht:
 
@@ -389,6 +389,7 @@ Der Schwarm gilt als Erfolg, wenn er bei gleichem Budget eine höhere geprüfte 
 3. Ein PI-Regler passt die Zahl der Prüfungen dynamisch an.
 4. Mehrere unabhängige Koordinatoren im P2P-Netz, mit Ausfalltests und simulierten manipulierten Bewertungen.
 5. Ein Team kleiner Spezialisten gegen einen großen Generalisten bei gemischten, mehrteiligen Aufgaben.
+6. Zwei etwa gleich starke Modelle mit unterschiedlichen Schwerpunkten bei Aufgaben, die beide brauchen, gegen jedes von ihnen allein und gegen zwei mit demselben Schwerpunkt ([Messplan](../../spec/de/measurement-plan.md#hypothese-3-unterschiedliche-schwerpunkte)).
 
 **Stand:** Runde 1 (80 Aufgaben aus HumanEval und GSM8K) zeigte einen Deckeneffekt: Das beste Einzelmodell löst 79 von 80, der Schwarm schadet kaum, kostet aber das 3- bis 8-Fache an Tokens. Runde 2 braucht schwerere Aufgaben und mindestens drei Modellfamilien ohne Modellwechsel ([Bericht](../../bench/de/report-r1.md)). Für die Spezialisten gibt es einen Entwurf gemischter, mehrteiliger Aufgaben ([Benchmark](../../spec/de/benchmark.md#gemischter-aufgabensatz-hypothese-2)).
 

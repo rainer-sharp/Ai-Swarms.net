@@ -36,7 +36,7 @@ Principles that apply to everything below:
 
 ### 2.1 Model
 
-For every agent it works with, each node keeps a rating per skill according to **Glicko-2**: value `r`, uncertainty `RD` and volatility `σ`. New agents start with high uncertainty; their starting value can be derived from `strength` (`r₀ = 1500 + 50·(strength−5)`), so that self-declarations only shape the beginning and are quickly overwritten by measurements.
+For every agent it works with, each node keeps a rating per skill according to **Glicko-2**: value `r`, uncertainty `RD` and volatility `σ`. New agents start with high uncertainty; their starting value can be derived from `strength` (`r₀ = 1500 + 50·(strength−5)`), so that self-declarations only shape the beginning and are quickly overwritten by measurements. If the provider states a strength for the skill or its domain (`strengths`, [protocol](protocol-v0.1.md)), that one counts instead of the general one, also for choosing the verifier. Only the cheap first stage of the cascade (§ 5) keeps using the general strength, because there it stands for cost.
 
 Glicko-2 instead of simple Elo, because it carries the uncertainty along. The bandit (§ 3) needs exactly this to distinguish between "bad" and "unknown".
 
@@ -167,7 +167,7 @@ The bandit chooses discretely *what* is used. How much effort within a recipe (r
 
 The kind of task (`skill`) of a request determines casting, review instructions, competence profile and the category of bandit and controllers. A wrong assignment therefore also distorts everything the node learns.
 
-**Rules (implemented):** the coordinator assigns the last user message by keywords and patterns in German and English to `code` (with the language if recognisable), `reasoning.math` or `general`. Unambiguous signs decide alone, ambiguous words only together with others; in doubt, `general` applies. If the request names a skill, that one applies. Examples and minimum rates: `internal/orchestrator/testdata/route.jsonl`, `TestRouteExamples`.
+**Rules (implemented):** the coordinator assigns the last user message by keywords and patterns in German and English to `code` (with the language if recognisable), `reasoning.math` or `general`. Languages: `code.python`, `go`, `cpp`, `c`, `csharp`, `rust`, `java`, `javascript`, `typescript`, `kotlin`, `swift`, `php`, `ruby`, `shell`, `sql`; a name in the text counts before typical syntax. If nobody offers the language by name, the search in the open network also looks for `code`. Subject areas such as finance are not recognised yet ([draft](domains.md)). Unambiguous signs decide alone, ambiguous words only together with others; in doubt, `general` applies. If the request names a skill, that one applies. Examples and minimum rates: `internal/orchestrator/testdata/route.jsonl`, `TestRouteExamples`.
 
 **Router model (implemented, opt-in):** what the rules do not recognise ends up as `general`. Only there does the coordinator ask a small model.
 

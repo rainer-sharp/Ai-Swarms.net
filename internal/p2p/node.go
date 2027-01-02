@@ -780,9 +780,10 @@ func (n *Node) RemoteAgents() []orchestrator.Agent {
 			continue // nimmt von uns nichts an
 		}
 		for _, a := range c.Agents {
+			strength, strengths := a.CleanStrengths()
 			out = append(out, orchestrator.Agent{
 				ID: a.AgentID, PeerID: p.String(), Network: n.opts.NetworkID, Trusted: trusted,
-				Family: a.ModelFamily, Skills: a.Skills, ContextMax: a.ContextMax, Strength: a.Strength, Tools: a.Tools,
+				Family: a.ModelFamily, Skills: a.Skills, ContextMax: a.ContextMax, Strength: strength, Strengths: strengths, Tools: a.Tools,
 				Vision: slices.Contains(a.Modalities, "image"), Embed: a.Embed, Rerank: a.Rerank, OCR: a.OCR, Voices: a.Voices,
 				Loaded: a.Loaded, LoadedAt: c.at,
 				Busy: c.Availability.SlotsNow == 0, Slots: c.Availability.SlotsNow,

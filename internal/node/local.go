@@ -82,7 +82,7 @@ func NewLocal(backends []config.Backend, m *rem.Manager) *Local {
 				voices = slices.Clone(md.Voices)
 			}
 			l.agents[id] = &localAgent{
-				info:           protocol.AgentInfo{AgentID: id, ModelFamily: fam, Skills: skills, Modalities: modalities, ContextMax: md.Context, Strength: md.Strength, Tools: md.Tools, OCR: ocr, Voices: voices},
+				info:           protocol.AgentInfo{AgentID: id, ModelFamily: fam, Skills: skills, Modalities: modalities, ContextMax: md.Context, Strength: md.Strength, Strengths: md.Strengths, Tools: md.Tools, OCR: ocr, Voices: voices},
 				model:          md.Name,
 				ocrPrompt:      md.OCRPrompt,
 				speechLanguage: md.SpeechLanguage,
@@ -159,7 +159,7 @@ func (l *Local) Agents() []orchestrator.Agent {
 	for _, id := range l.order {
 		a := l.agents[id]
 		loaded, at := a.probe.get(a.model)
-		out = append(out, orchestrator.Agent{ID: id, Local: true, Trusted: true, Family: a.info.ModelFamily, Skills: a.info.Skills, ContextMax: a.info.ContextMax, Strength: a.info.Strength, Tools: a.info.Tools,
+		out = append(out, orchestrator.Agent{ID: id, Local: true, Trusted: true, Family: a.info.ModelFamily, Skills: a.info.Skills, ContextMax: a.info.ContextMax, Strength: a.info.Strength, Strengths: a.info.Strengths, Tools: a.info.Tools,
 			Vision: slices.Contains(a.info.Modalities, "image"), Embed: a.info.Embed, Rerank: a.info.Rerank, OCR: a.info.OCR, Voices: a.info.Voices,
 			Loaded: loaded, LoadedAt: at})
 	}

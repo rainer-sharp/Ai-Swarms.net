@@ -36,7 +36,7 @@ Grundsätze, die für alles Folgende gelten:
 
 ### 2.1 Modell
 
-Jeder Knoten führt für jeden Agenten, mit dem er arbeitet, je Fähigkeit eine Bewertung nach **Glicko-2**: Wert `r`, Unsicherheit `RD` und Volatilität `σ`. Neue Agenten beginnen mit hoher Unsicherheit; ihr Startwert kann aus `strength` abgeleitet werden (`r₀ = 1500 + 50·(strength−5)`), damit Selbstauskünfte nur den Anfang prägen und durch Messungen schnell überschrieben werden.
+Jeder Knoten führt für jeden Agenten, mit dem er arbeitet, je Fähigkeit eine Bewertung nach **Glicko-2**: Wert `r`, Unsicherheit `RD` und Volatilität `σ`. Neue Agenten beginnen mit hoher Unsicherheit; ihr Startwert kann aus `strength` abgeleitet werden (`r₀ = 1500 + 50·(strength−5)`), damit Selbstauskünfte nur den Anfang prägen und durch Messungen schnell überschrieben werden. Gibt der Anbieter eine Stärke für die Fähigkeit oder ihren Bereich an (`strengths`, [Protokoll](protocol-v0.1.md)), zählt sie statt der allgemeinen, auch bei der Wahl des Prüfers. Nur die günstige erste Stufe der Kaskade (§ 5) nutzt weiter die allgemeine Stärke, weil sie dort für die Kosten steht.
 
 Glicko-2 statt einfachem Elo, weil es die Unsicherheit mitführt. Der Bandit (§ 3) braucht genau diese, um zwischen „schlecht“ und „unbekannt“ zu unterscheiden.
 
@@ -167,7 +167,7 @@ Der Bandit wählt diskret, *womit* gearbeitet wird. Wie viel Aufwand innerhalb e
 
 Die Aufgabenart (`skill`) einer Anfrage bestimmt Besetzung, Prüfanweisung, Kompetenzprofil und die Kategorie von Bandit und Reglern. Eine falsche Zuordnung verfälscht also auch alles, was der Knoten lernt.
 
-**Regeln (umgesetzt):** Der Koordinator ordnet die letzte Nutzernachricht nach Stichwörtern und Mustern in Deutsch und Englisch `code` (mit Sprache, wenn erkennbar), `reasoning.math` oder `general` zu. Eindeutige Zeichen entscheiden allein, mehrdeutige Wörter nur zusammen mit anderen; im Zweifel gilt `general`. Nennt die Anfrage eine Fähigkeit, gilt diese. Beispiele und Mindestquoten: `internal/orchestrator/testdata/route.jsonl`, `TestRouteExamples`.
+**Regeln (umgesetzt):** Der Koordinator ordnet die letzte Nutzernachricht nach Stichwörtern und Mustern in Deutsch und Englisch `code` (mit Sprache, wenn erkennbar), `reasoning.math` oder `general` zu. Sprachen: `code.python`, `go`, `cpp`, `c`, `csharp`, `rust`, `java`, `javascript`, `typescript`, `kotlin`, `swift`, `php`, `ruby`, `shell`, `sql`; ein Name im Text zählt vor der typischen Schreibweise. Bietet niemand die Sprache einzeln an, sucht der Koordinator im offenen Netz auch nach `code`. Fachgebiete wie Finanzen erkennt er noch nicht ([Entwurf](domains.md)). Eindeutige Zeichen entscheiden allein, mehrdeutige Wörter nur zusammen mit anderen; im Zweifel gilt `general`. Nennt die Anfrage eine Fähigkeit, gilt diese. Beispiele und Mindestquoten: `internal/orchestrator/testdata/route.jsonl`, `TestRouteExamples`.
 
 **Router-Modell (umgesetzt, Opt-in):** Was die Regeln nicht erkennen, landet bei `general`. Nur dort fragt der Koordinator ein kleines Modell.
 

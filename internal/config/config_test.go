@@ -99,6 +99,30 @@ func TestModelStrengthRange(t *testing.T) {
 	}
 }
 
+// TestModelStrengths: Stärke je Fähigkeit wird gelesen, Tippfehler und Werte
+// außerhalb von 1 bis 10 werden abgelehnt.
+func TestModelStrengths(t *testing.T) {
+	c := Default()
+	c.Backends[0].Models = []Model{{Name: "m", Strength: 6}}
+	for name, v := range map[string]int{"code": 0, "code.csharp": 11, "C#": 5, "code.": 5} {
+		c.Backends[0].Models[0].Strengths = map[string]int{name: v}
+		if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "backends[0].models[0].strengths") {
+			t.Errorf("strengths {%s: %d} nicht abgelehnt: %v", name, v, err)
+		}
+	}
+	p := filepath.Join(t.TempDir(), "c.yaml")
+	if err := os.WriteFile(p, []byte("backends:\n  - name: o\n    url: http://127.0.0.1:1/v1\n    models:\n      - {name: m, strength: 6, strengths: {code: 8, code.csharp: 5}}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := got.Backends[0].Models[0]; m.Strength != 6 || m.Strengths["code"] != 8 || m.Strengths["code.csharp"] != 5 {
+		t.Fatalf("%+v", m)
+	}
+}
+
 func TestDHTServer(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "c.yaml")
 	for in, want := range map[string]string{"true": "true", "false": "false", "auto": "auto"} {

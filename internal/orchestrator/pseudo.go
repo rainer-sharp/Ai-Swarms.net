@@ -163,7 +163,7 @@ func (r *run) ownModels() []Agent {
 			}
 			return 1
 		}
-		return b.Strength - a.Strength
+		return b.StrengthIn("general") - a.StrengthIn("general")
 	})
 	return agents
 }

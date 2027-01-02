@@ -69,6 +69,9 @@ type AgentInfo struct {
 	ContextMax  int      `json:"context_max"`
 	// Strength: Selbsteinschätzung des Anbieters, 1–10, 0 = unbekannt.
 	Strength int `json:"strength,omitempty"`
+	// Strengths: abweichende Selbsteinschätzung je Fähigkeit (code.csharp)
+	// oder Bereich (code), 1–10; fehlt eine, gilt Strength (StrengthIn).
+	Strengths map[string]int `json:"strengths,omitempty"`
 	// Tools: Das Modell beherrscht Werkzeug-Aufrufe (OpenAI tools).
 	Tools bool `json:"tools,omitempty"`
 	// Embed: Identität eines Embedding-Modells (spec/retrieval.md § 1).

@@ -39,16 +39,18 @@ func (r *run) rating(a Agent) (float64, bool) {
 	return r.o.Rate(a, r.req.Skill)
 }
 
-func strengthOrDefault(a Agent) int {
-	if a.Strength == 0 {
+// strengthOrDefault: unbekannte Stärke zählt wie mittlere.
+func strengthOrDefault(strength int) int {
+	if strength == 0 {
 		return 5
 	}
-	return a.Strength
+	return strength
 }
 
 // cheapFirst ordnet für die erste Stufe: passende Fähigkeit zuerst, dann
 // Modelle ohne zu schwache Bewertung, dann die kleinere Selbstauskunft
-// strength als Näherung für geringere Kosten.
+// strength als Näherung für geringere Kosten; dafür zählt die allgemeine
+// Angabe, denn ein Modell wird nicht billiger, weil es ein Gebiet schlecht kann.
 func (r *run) cheapFirst(cands []Agent) []Agent {
 	out := slices.Clone(cands)
 	weak := func(a Agent) bool { v, ok := r.rating(a); return ok && v < cascadeMinRating }
@@ -62,7 +64,7 @@ func (r *run) cheapFirst(cands []Agent) []Agent {
 			}
 			return -1
 		}
-		return strengthOrDefault(a) - strengthOrDefault(b)
+		return strengthOrDefault(a.Strength) - strengthOrDefault(b.Strength)
 	})
 	r.preferLoaded(out, func(a Agent) float64 {
 		if weak(a) {
@@ -95,7 +97,7 @@ func (r *run) bestFirst(cands []Agent, author Agent) []Agent {
 		if sa, sb := skillScore(a, r.req.Skill), skillScore(b, r.req.Skill); sa != sb {
 			return cmp.Compare(sb, sa)
 		}
-		return strengthOrDefault(b) - strengthOrDefault(a)
+		return strengthOrDefault(b.StrengthIn(r.req.Skill)) - strengthOrDefault(a.StrengthIn(r.req.Skill))
 	})
 	r.preferLoaded(out, func(a Agent) float64 { return skillScore(a, r.req.Skill) })
 	return out
