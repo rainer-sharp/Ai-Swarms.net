@@ -24,7 +24,7 @@ func Route(msgs []protocol.ChatMessage) string {
 	switch {
 	case isCodeRequest(text, lower):
 		return codeSkill(text, lower)
-	case isMathRequest(lower):
+	case isMathRequest(text, lower):
 		return "reasoning.math"
 	}
 	return "general"
@@ -98,7 +98,16 @@ var (
 	langNameRe = regexp.MustCompile(`\b(?:[Ii]n|[Mm]it|[Ww]ith|[Uu]sing) (?:Go|Rust|[Pp]ython)\b`)
 
 	// notCodeRe: Wendungen mit „Code“, die nichts mit Programmen zu tun haben.
-	notCodeRe = regexp.MustCompile(`\b(?:dress|postal|post|zip|qr|bar|pin|area|country|moral|building)[ -]?codes?\b|\bcodes? of (?:conduct|ethics|honou?r)\b`)
+	notCodeRe = regexp.MustCompile(`\b(?:dress|postal|post|zip|qr|bar|pin|area|country|moral|building|civil|penal|criminal|labou?r|tax|revenue|family|probate|commercial|electrical?|fire|plumbing|residential|housing|energy|cpt|icd(?:-\d+)?|hcpcs|billing|procedure|diagnos\w+|medical|genetic|discount|promo|access|door)[ -]?codes?\b` +
+		`|\bcodes? of (?:conduct|ethics|honou?r)\b|\b(?:per|up to|meets?|violat\w+|local|nec|irc|ibc) codes?\b|\bdoes (?:the )?code require\b` +
+		`|\bcode (?:compliant|compliance|minimum|violations?|inspectors?|officials?|enforcement)\b` +
+		`|\b\d+\.? ?klassen?\b|\bfor (?:a|my|his|her|their|our) (?:\w+ )?class\b`)
+
+	// codeWordRe: „Code“ allein; neben einem klaren Fachgebiet zählt das Wort
+	// nur wie ein mehrdeutiges (Gebühren-, Bau- und Gesetzescodes).
+	codeWordRe = regexp.MustCompile(`\bcode\b`)
+	// wantCodeRe: Jemand will Code haben oder zeigt seinen.
+	wantCodeRe = regexp.MustCompile(`\b(?:write|schreib\w*|generate|generier\w*|need|brauche|fix|review|run|debug|explain|erklär\w*|my|mein\w*|this|diese[nrms]?|following|folgende\w*|the|den|der)\b(?: \w+){0,2} code\b`)
 
 	// codeRe: Zeichen, die allein für Code sprechen.
 	codeRe = regexp.MustCompile("```" +
@@ -125,7 +134,11 @@ var (
 
 func isCodeRequest(text, lower string) bool {
 	lower = notCodeRe.ReplaceAllString(lower, " ")
-	if codeRe.MatchString(lower) || writeCodeRe.MatchString(lower) || langNameRe.MatchString(text) || errorNameRe.MatchString(text) {
+	strong := codeRe.FindAllString(lower, 2)
+	if len(strong) == 1 && strong[0] == "code" && !wantCodeRe.MatchString(lower) && domainOf(text, true) != "" {
+		strong, lower = nil, codeWordRe.ReplaceAllString(lower, "programm")
+	}
+	if len(strong) > 0 || writeCodeRe.MatchString(lower) || langNameRe.MatchString(text) || errorNameRe.MatchString(text) {
 		return true
 	}
 	hints := map[string]bool{}
@@ -137,13 +150,16 @@ func isCodeRequest(text, lower string) bool {
 
 var (
 	// spanRe: Uhrzeiten, Daten und Spannen, die wie eine Rechnung aussehen.
-	spanRe = regexp.MustCompile(`\d+(?:[:.]\d+)?\s*[-–]\s*\d+(?:[:.]\d+)?\s*(?:uhr|am|pm|h|days?|weeks?|hours?|minutes?|tage?n?|wochen|stunden|minuten)\b`)
+	spanRe = regexp.MustCompile(`\d+(?:[:.]\d+)?\s*[-–]\s*\d+(?:[:.]\d+)?\s*(?:uhr|am|pm|h|days?|weeks?|hours?|minutes?|tage?n?|wochen|stunden|minuten)\b` +
+		// Maße: 1,80 × 1,20 m.
+		`|\d+(?:[.,]\d+)?\s*(?:mm|cm|m|ft|in)?\s*[x×*]\s*\d+(?:[.,]\d+)?\s*(?:mm|cm|m|ft|feet|inch(?:es)?|zoll|meter)\b`)
 
 	// mathRe: Zeichen, die allein für eine Rechnung sprechen. Minus und
 	// Schrägstrich zählen nur mit Leerzeichen, sonst wären Daten, Spannen und
 	// Telefonnummern Rechnungen.
 	mathRe = regexp.MustCompile(`\d\s*[+*^×·=]\s*\d|\d\s+[-−/÷:]\s+\d` +
-		`|\b\d*[a-z]\s*(?:[-+*/^]\s*\d+\s*)?=\s*-?\d` + // 2x - 5 = 11
+		// 2x - 5 = 11; „n=142“ und „p=0.03“ sind Angaben, keine Gleichungen.
+		`|\b(?:\d+[a-z]\s*(?:[-+*/^]\s*\d+\s*)?|[a-z]\s*[-+*/^]\s*\d+\s*|[a-moq-z]\s*)=\s*-?\d` +
 		`|\b[fgh]\(x\)|\b[xyz](?:\^\d|²|³)` +
 		`|\b(?:what is|what's|was ist|was sind|wie ?viel (?:ist|sind|ergibt|macht))\s+\d+(?:[.,]\d+)?\s*(?:[-+*/^×÷:]|divided by|times|plus|minus|mal|geteilt durch|prozent|percent|%)` +
 		`|\b(?:derivative|antiderivative|integral|ableitung|stammfunktion|gleichung|gleichungssystem|equations?|determinante?|eigenvalues?|eigenwerte?|logarithm|logarithmus` +
@@ -169,8 +185,19 @@ var (
 		`|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|zwanzig|dreißig|fünfzig|hundert|tausend|dutzend|hälfte|halb|doppelt|dreimal|viertel|drittel)\b`)
 )
 
-func isMathRequest(lower string) bool {
+var (
+	// formulaRe: eine Rechnung steht im Text oder wird ausdrücklich verlangt.
+	formulaRe = regexp.MustCompile(`\d\s*[+*^×·=]\s*\d|\d\s+[-−/÷:]\s+\d|\b[fgh]\(x\)|\b[xyz](?:\^\d|²|³|\s*=)|\b\d+[a-z]\s*[-+*/^=]` +
+		`|\b(?:calculate|compute|berechne\w*|rechne|ausrechnen|solve|löse|integral|derivative|ableitung|stammfunktion)\b`)
+)
+
+func isMathRequest(text, lower string) bool {
 	lower = spanRe.ReplaceAllString(lower, " ")
+	// Eine Fachfrage mit Zahlen („Wie hoch ist der Vorsteuerabzug …“) ist
+	// keine Rechenaufgabe: Der Prüfer vergliche sonst nur das Ergebnis.
+	if !formulaRe.MatchString(lower) && domainOf(text, true) != "" {
+		return false
+	}
 	if mathRe.MatchString(lower) {
 		return true
 	}

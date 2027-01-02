@@ -50,6 +50,18 @@
 {"set": "dev", "skill": "general", "text": "Call me at 030-1234567, then write a short apology for being late."}
 {"set": "dev", "skill": "general", "text": "What is the role of the function keys on a piano keyboard?"}
 {"set": "dev", "skill": "general", "text": "How many planets are there in the solar system?"}
+{"set": "dev", "skill": "general", "text": "The insurance asks for the CPT code of my surgery, where do I find it?"}
+{"set": "dev", "skill": "general", "text": "Does code require a railing on a deck that is 28 inches high?"}
+{"set": "dev", "skill": "general", "text": "Was bedeutet der ICD-Code J06.9 auf meiner Krankschreibung?"}
+{"set": "dev", "skill": "general", "text": "What does California Civil Code 1950.5 say about security deposits of $2,500?"}
+{"set": "dev", "skill": "general", "text": "Wie hoch ist der Vorsteuerabzug, wenn ich das Auto für 22.000 € zu 70 % betrieblich nutze?"}
+{"set": "dev", "skill": "general", "text": "Our trial had n=142 patients and p=0.03, how should I word the discussion of the tumor response?"}
+{"set": "dev", "skill": "general", "text": "Formuliere einen Brief an den Bauherrn: Die Öffnung von 1,80 × 1,20 m in der Stahlbetondecke ist nicht zulässig."}
+{"set": "dev", "skill": "reasoning.math", "text": "Berechne 19 % Mehrwertsteuer auf 250 Euro."}
+{"set": "dev", "skill": "reasoning.math", "text": "A right triangle has side a = 11 and side b = 60, find the hypotenuse."}
+{"set": "dev", "skill": "code", "text": "Write code that computes the income tax for a list of salaries."}
+{"set": "dev", "skill": "code", "text": "My current code is too slow, how can I speed it up?"}
+{"set": "dev", "skill": "code", "text": "How do I learn to code?"}
 {"set": "test", "skill": "code.python", "text": "Wie sortiere ich in Python eine Liste von Dictionaries nach einem Schlüssel?"}
 {"set": "test", "skill": "code.python", "text": "Convert this to a list comprehension: def squares(n): ..."}
 {"set": "test", "skill": "code.python", "text": "My pandas dataframe has duplicate rows, how do I drop them in Python?"}

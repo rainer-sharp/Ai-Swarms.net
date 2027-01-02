@@ -21,6 +21,7 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 - **Exaggerated strength is limited:** a foreign node could announce a `strength` above 10 and thus get a starting value that measurements would hardly have caught up with. Values from other nodes are now limited to 1–10. ([threat model](spec/threat-model.md))
 - **numpy in the sandbox:** on Debian and Ubuntu with the system’s numpy, programs using it failed in the `bwrap` sandbox, because a link to a library under `/etc/alternatives` was missing. Correct solutions were thus counted as wrong, also in `swarmainet bench`; earlier measurements of code tasks on such computers may be too low. The directory is now visible read-only, nothing else of `/etc`. ([sandbox](spec/sandbox.md) § 4.3)
 - **Subject areas are separate:** a model with `domain.medicine` counted as almost as suitable for `domain.finance` as a finance model, because only the part before the dot was compared; its measurements counted there as well. Now only the same area or a refinement (`domain.finance.tax`) is related. Other skills are unchanged: `code.java` still helps for `code.csharp`. ([subject areas](spec/domains.md) § 2)
+- **Subject questions no longer count as code or maths so easily:** a question about a billing, building or legal “code”, or one with figures such as an amount or a dose, went to a programming or maths model, and the verifier only compared a result. Such questions are now general requests or go to a subject model. ([cooperation](spec/cooperation.md) § 3.4)
 
 ## [0.26.0] – 2026-12-28
 

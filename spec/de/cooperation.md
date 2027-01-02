@@ -205,6 +205,8 @@ Nur die englische Reihe von Flash blieb beim Anpassen der Regeln ungesehen; die 
 
 Das Modell wurde 139-mal gefragt, immer mit brauchbarer Antwort, im Median in 0,16 s und höchstens in 0,18 s. Der Fehler: die Bitte, einen Satz aus einer Kundenmail zu übersetzen, galt als Code. Gemessen mit geladenem Modell. **Grenze aus dem Versuch am laufenden Knoten:** Hält der Server nur ein Modell geladen, verdrängen sich Router-Modell und antwortendes Modell; der Router überschreitet dann die Frist, und es bleibt bei den Regeln.
 
+**Fachfragen, die als Code oder Mathe galten (2.1.2027):** Das Wort „Code“ allein genügt neben einem klaren Fachgebiet und in Wendungen wie „CPT-Code“ oder „Civil Code“ nicht mehr, und eine Fachfrage mit Zahlen („Wie hoch ist der Vorsteuerabzug …“) gilt nur noch als Mathe, wenn eine Rechnung dasteht oder verlangt ist. Gemessen an 144 vorher nicht angesehenen Beispielen von Flash: Fachfragen richtig in 40 statt 33 von 48 Fällen, Code 41 von 48 und allgemeine Anfragen 24 von 24 wie zuvor. Mathe fiel zuerst von 17 auf 16 von 24; nach einer nachträglichen Korrektur sind es wieder 17. Sieben der acht weiter falschen Fachfragen gelten wegen des Wortes „Code“ oder „Skript“ ohne erkanntes Gebiet als Code.
+
 **Später:** kurze Folgefragen („und jetzt kürzer“) mit der vorigen Nachricht einordnen; weitere Aufgabenarten, sobald es dafür Modelle gibt; abschätzen, ob ein einzelnes Modell genügt oder ein Team lohnt. Für Letzteres fehlen noch Messdaten.
 
 ### 3.5 Gelernte Auswahl als Standard

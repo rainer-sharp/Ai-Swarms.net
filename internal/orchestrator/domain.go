@@ -107,21 +107,32 @@ const domainPart = 8000
 // keines klar vorn liegt. Im Zweifel keines: Ein falsches Gebiet holt ein
 // ungeeignetes Modell. Trefferquote: TestDomainExamples.
 func RouteDomain(msgs []protocol.ChatMessage) string {
-	raw := lastUser(msgs)
-	if len(raw) > 2*domainPart { // der Auftrag steht vor oder nach einem langen Text
-		raw = raw[:domainPart] + "\n" + raw[len(raw)-domainPart:]
+	raw := shorten(lastUser(msgs))
+	// In Programmieraufträgen heißen auch Muster und Bauteile der Software so
+	// („circuit breaker“, „load“, „pipe“): Mehrdeutige Wörter reichen dort nicht.
+	return domainOf(raw, strings.HasPrefix(Route([]protocol.ChatMessage{{Role: "user", Content: raw}}), "code"))
+}
+
+// shorten: Anfang und Ende eines langen Textes; davor oder danach steht der
+// Auftrag.
+func shorten(s string) string {
+	if len(s) <= 2*domainPart {
+		return s
 	}
-	text := umlauts.Replace(strings.ToLower(raw))
+	return s[:domainPart] + "\n" + s[len(s)-domainPart:]
+}
+
+// domainOf: Gebiet eines Textes; mit strong nur, wenn ein eindeutiges Fachwort
+// vorkommt.
+func domainOf(raw string, strong bool) string {
+	text := umlauts.Replace(strings.ToLower(shorten(raw)))
 	if creativeRe.MatchString(text) {
 		return ""
 	}
-	// In Programmieraufträgen heißen auch Muster und Bauteile der Software so
-	// („circuit breaker“, „load“, „pipe“): Mehrdeutige Wörter reichen dort nicht.
-	code := strings.HasPrefix(Route([]protocol.ChatMessage{{Role: "user", Content: raw}}), "code")
 	best, name := 0, ""
 	for _, d := range domainRules {
 		n := 2 * stems(d.strong, text)
-		if n > 0 || !code {
+		if n > 0 || !strong {
 			n += stems(d.hint, text)
 		}
 		switch {

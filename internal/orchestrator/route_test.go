@@ -55,7 +55,7 @@ func readJSONL[T any](t *testing.T, path string) []T {
 //
 // Eine allgemeine Anfrage darf nie als Rechnung oder Code gelten.
 func TestRouteExamples(t *testing.T) {
-	least := map[string]int{"dev": 52, "test": 49, "model-de": 87, "model-en": 38}
+	least := map[string]int{"dev": 64, "test": 49, "model-de": 87, "model-en": 38}
 	hits, total := map[string]int{}, map[string]int{}
 	for _, c := range readJSONL[routeCase](t, "testdata/route.jsonl") {
 		got := Route([]protocol.ChatMessage{{Role: "user", Content: c.Text}})

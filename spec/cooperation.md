@@ -205,6 +205,8 @@ Only the English row by Flash stayed unseen while the rules were adjusted; the o
 
 The model was asked 139 times, always with a usable answer, in a median of 0.16 s and at most 0.18 s. The error: the request to translate a sentence from a customer email counted as code. Measured with the model loaded. **Limit found on the running node:** if the server keeps only one model loaded, router model and answering model evict each other; the router then exceeds the deadline, and the rules apply.
 
+**Subject questions taken for code or maths (2 Jan 2027):** the word “code” alone is not enough any more next to a clear subject area or in phrases such as “CPT code” or “Civil Code”, and a subject question with figures (“how high is the input tax deduction …”) only counts as maths if a calculation is written out or asked for. Measured on 144 examples by Flash that were not looked at before: subject questions right in 40 instead of 33 of 48, code 41 of 48 and general requests 24 of 24 as before. Maths first fell from 17 to 16 of 24; after a correction made afterwards it is 17 again. Seven of the eight subject questions still wrong count as code because of the word “code” or “script” without a recognised area.
+
 **Later:** classify short follow-up questions (“now shorter”) with the previous message; further kinds of task as soon as there are models for them; estimate whether a single model is enough or a team is worthwhile. Measurements for the latter are still missing.
 
 ### 3.5 Learned selection as default
