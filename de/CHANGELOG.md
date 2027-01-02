@@ -24,6 +24,7 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 - **Fachgebiete sind getrennt:** Ein Modell mit `domain.medicine` galt für `domain.finance` als fast so geeignet wie ein Finanzmodell, weil nur der Teil vor dem Punkt verglichen wurde; auch seine Messwerte zählten dort. Verwandt ist jetzt nur dasselbe Gebiet oder eine Verfeinerung (`domain.finance.tax`). Bei anderen Fähigkeiten ändert sich nichts: `code.java` hilft weiter bei `code.csharp`. ([Fachgebiete](../spec/de/domains.md) § 2)
 - **Fachfragen gelten nicht mehr so leicht als Code oder Mathe:** Eine Frage zu einem Abrechnungs-, Bau- oder Gesetzes-„Code“ oder eine mit Zahlen wie Betrag oder Dosis ging an ein Programmier- oder Mathemodell, und der Prüfer verglich nur ein Ergebnis. Solche Fragen sind jetzt allgemeine Anfragen oder gehen an ein Fachmodell. ([Kooperation](../spec/de/cooperation.md) § 3.4)
 - **`price_only` ohne PV-Anlage:** `resources.energy.mode: price_only` brauchte den Sensor `grid_export` und nahm sonst keine fremden Aufträge an. Jetzt genügt `price`. ([Konfiguration](../docs/de/configuration.md))
+- **Fehler von Home Assistant sind sichtbar:** Ein ungültiges Token, ein unbekannter Sensor oder ein nicht erreichbarer Server standen nur im ausführlichen Protokoll. Jetzt gibt es je Sensor eine Warnung mit dem Grund und eine Zeile, wenn er wieder antwortet. ([Konfiguration](../docs/de/configuration.md))
 
 ## [0.26.0] – 2026-12-28
 

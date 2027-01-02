@@ -24,6 +24,7 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 - **Subject areas are separate:** a model with `domain.medicine` counted as almost as suitable for `domain.finance` as a finance model, because only the part before the dot was compared; its measurements counted there as well. Now only the same area or a refinement (`domain.finance.tax`) is related. Other skills are unchanged: `code.java` still helps for `code.csharp`. ([subject areas](spec/domains.md) § 2)
 - **Subject questions no longer count as code or maths so easily:** a question about a billing, building or legal “code”, or one with figures such as an amount or a dose, went to a programming or maths model, and the verifier only compared a result. Such questions are now general requests or go to a subject model. ([cooperation](spec/cooperation.md) § 3.4)
 - **`price_only` without a PV system:** `resources.energy.mode: price_only` needed the sensor `grid_export` and otherwise accepted no foreign tasks. Now `price` is enough. ([configuration](docs/configuration.md))
+- **Home Assistant errors are visible:** an invalid token, an unknown sensor or an unreachable server only appeared in the verbose log. Now there is one warning per sensor with the reason, and one line when it answers again. ([configuration](docs/configuration.md))
 
 ## [0.26.0] – 2026-12-28
 

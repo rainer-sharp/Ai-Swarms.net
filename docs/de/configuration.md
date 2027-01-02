@@ -97,6 +97,8 @@ Diese Grenzen gelten für Aufträge anderer Knoten, auch deiner eigenen anderen 
 | `stale_readings` | `no_new_jobs` | ohne aktuelle Messwerte: `no_new_jobs` nimmt nichts an, `ignore` arbeitet ohne Energiegrenze weiter |
 | `reading_max_age_s` | `120` | nach so vielen Sekunden gelten Messwerte als veraltet |
 
+Lässt sich ein Sensor nicht lesen, steht im Protokoll einmal eine Warnung mit Schlüssel, Sensor und Grund (etwa ein ungültiges Token oder ein unbekannter Sensor) und einmal eine Zeile, wenn er wieder antwortet. Das gilt auch für optionale Sensoren: Ohne Messwert von `battery_soc` gilt der Mindestladestand nicht.
+
 ## Eigene Anfragen (`tasks.…`)
 
 Die übrigen Schlüssel erklärt die Tabelle ganz oben.

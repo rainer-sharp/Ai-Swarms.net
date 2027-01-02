@@ -97,6 +97,8 @@ These limits apply to tasks of other nodes, including your own other devices; yo
 | `stale_readings` | `no_new_jobs` | Without current readings: `no_new_jobs` accepts nothing, `ignore` carries on without the energy limit |
 | `reading_max_age_s` | `120` | Readings count as out of date after this many seconds |
 
+If a sensor cannot be read, the log contains one warning with the key, the sensor and the reason (for example an invalid token or an unknown sensor), and one line when it answers again. This also applies to optional sensors: without a reading from `battery_soc`, the minimum battery level does not apply.
+
 ## Own requests (`tasks.…`)
 
 The table at the top explains the other keys.

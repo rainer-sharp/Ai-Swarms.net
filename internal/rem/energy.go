@@ -6,7 +6,9 @@ package rem
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"strconv"
@@ -55,6 +57,32 @@ type HomeAssistantSource struct {
 	Cfg    config.HomeAssistant
 	Mode   string
 	Client *http.Client
+	failed map[string]bool // Sensoren, deren Ausfall gemeldet ist
+}
+
+// value liest den Sensor, den key in der Konfiguration nennt. Einen Ausfall
+// meldet das Protokoll einmal und einmal, wenn der Sensor wieder antwortet.
+func (h *HomeAssistantSource) value(ctx context.Context, key, entity string) (float64, error) {
+	err := errors.New("nicht gesetzt")
+	var v float64
+	if entity != "" {
+		v, err = h.state(ctx, entity)
+	}
+	if errors.Is(ctx.Err(), context.Canceled) { // der Knoten beendet sich
+		return v, err
+	}
+	switch {
+	case err != nil && !h.failed[key]:
+		if h.failed == nil {
+			h.failed = map[string]bool{}
+		}
+		h.failed[key] = true
+		slog.Warn("home assistant: kein messwert", "schlüssel", "home_assistant."+key, "sensor", entity, "err", err)
+	case err == nil && h.failed[key]:
+		delete(h.failed, key)
+		slog.Info("home assistant: messwert wieder da", "schlüssel", "home_assistant."+key, "sensor", entity)
+	}
+	return v, err
 }
 
 func (h *HomeAssistantSource) state(ctx context.Context, entity string) (float64, error) {
@@ -68,25 +96,35 @@ func (h *HomeAssistantSource) state(ctx context.Context, entity string) (float64
 		return 0, err
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return 0, fmt.Errorf("home assistant %s: %s", entity, resp.Status)
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusUnauthorized:
+		if os.Getenv(h.Cfg.TokenEnv) == "" {
+			return 0, fmt.Errorf("%s: umgebungsvariable %q (token_env) ist leer", resp.Status, h.Cfg.TokenEnv)
+		}
+		return 0, fmt.Errorf("%s: token ungültig oder abgelaufen", resp.Status)
+	case http.StatusNotFound:
+		return 0, fmt.Errorf("%s: sensor unbekannt", resp.Status)
+	default:
+		return 0, errors.New(resp.Status)
 	}
 	var st struct {
 		State string `json:"state"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&st); err != nil {
-		return 0, err
+		return 0, fmt.Errorf("antwort nicht lesbar: %w", err)
 	}
-	return strconv.ParseFloat(st.State, 64)
+	v, err := strconv.ParseFloat(st.State, 64)
+	if err != nil {
+		return 0, fmt.Errorf("zustand %.40q ist keine zahl", st.State)
+	}
+	return v, nil
 }
 
 func (h *HomeAssistantSource) Read(ctx context.Context) (EnergySample, error) {
 	s := EnergySample{At: time.Now()}
 	if h.Mode == "price_only" {
-		if h.Cfg.Price == "" {
-			return s, fmt.Errorf("home_assistant.price nicht gesetzt")
-		}
-		v, err := h.state(ctx, h.Cfg.Price)
+		v, err := h.value(ctx, "price", h.Cfg.Price)
 		if err != nil {
 			return s, err
 		}
@@ -94,17 +132,14 @@ func (h *HomeAssistantSource) Read(ctx context.Context) (EnergySample, error) {
 		h.readBattery(ctx, &s)
 		return s, nil
 	}
-	if h.Cfg.GridExport == "" {
-		return s, fmt.Errorf("home_assistant.grid_export nicht gesetzt")
-	}
-	v, err := h.state(ctx, h.Cfg.GridExport)
+	v, err := h.value(ctx, "grid_export", h.Cfg.GridExport)
 	if err != nil {
 		return s, err
 	}
 	s.EinspeisungW = v
 	h.readBattery(ctx, &s)
 	if h.Cfg.Price != "" {
-		if v, err := h.state(ctx, h.Cfg.Price); err == nil {
+		if v, err := h.value(ctx, "price", h.Cfg.Price); err == nil {
 			s.PreisEurKWh = &v
 		}
 	}
@@ -115,7 +150,7 @@ func (h *HomeAssistantSource) readBattery(ctx context.Context, s *EnergySample) 
 	if h.Cfg.BatterySoc == "" {
 		return
 	}
-	if v, err := h.state(ctx, h.Cfg.BatterySoc); err == nil {
+	if v, err := h.value(ctx, "battery_soc", h.Cfg.BatterySoc); err == nil {
 		s.AkkuSoc = &v
 	}
 }

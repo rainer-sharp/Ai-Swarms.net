@@ -4,11 +4,14 @@
 package rem
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path"
+	"strings"
 	"testing"
 	"time"
 
@@ -53,4 +56,70 @@ func TestHomeAssistantModes(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestHomeAssistantWarnings: Ein Ausfall steht einmal im Protokoll, auch bei
+// einem freiwilligen Sensor, und einmal, wenn er vorbei ist.
+func TestHomeAssistantWarnings(t *testing.T) {
+	var buf bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+	defer slog.SetDefault(old)
+	const token = "geheimes-token"
+	t.Setenv("HA_TEST_TOKEN", token)
+
+	status, state := http.StatusOK, "0.10"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if path.Base(r.URL.Path) == "akku" {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		w.WriteHeader(status)
+		fmt.Fprintf(w, `{"state":%q}`, state)
+	}))
+	defer srv.Close()
+	src := &HomeAssistantSource{Mode: "price_only", Client: srv.Client(),
+		Cfg: config.HomeAssistant{URL: srv.URL, TokenEnv: "HA_TEST_TOKEN", Price: "preis", BatterySoc: "akku"}}
+	read := func(ctx context.Context) string {
+		buf.Reset()
+		_, _ = src.Read(ctx)
+		_, _ = src.Read(ctx)
+		if strings.Contains(buf.String(), token) {
+			t.Error("token im protokoll")
+		}
+		return buf.String()
+	}
+	check := func(step, out string, lines int, want ...string) {
+		t.Helper()
+		if n := strings.Count(out, "\n"); n != lines {
+			t.Errorf("%s: %d zeilen statt %d:\n%s", step, n, lines, out)
+		}
+		for _, w := range want {
+			if !strings.Contains(out, w) {
+				t.Errorf("%s: %q fehlt:\n%s", step, w, out)
+			}
+		}
+	}
+	bg := context.Background()
+	check("akku unbekannt", read(bg), 1, "level=WARN", "home_assistant.battery_soc", "sensor unbekannt")
+	status = http.StatusUnauthorized
+	check("token falsch", read(bg), 1, "level=WARN", "home_assistant.price", "token ungültig")
+	status = http.StatusOK
+	check("wieder da", read(bg), 1, "level=INFO", "messwert wieder da")
+	state = "unavailable"
+	check("keine zahl", read(bg), 1, "level=WARN", "unavailable", "keine zahl")
+	state = "0.10"
+	check("wieder da", read(bg), 1, "level=INFO")
+	ctx, cancel := context.WithCancel(bg)
+	cancel()
+	check("beendet", read(ctx), 0)
+
+	src.Cfg.Price = ""
+	check("nicht gesetzt", read(bg), 1, "level=WARN", "nicht gesetzt")
+	src.Cfg.Price, src.failed = "preis", nil
+	status = http.StatusUnauthorized
+	t.Setenv("HA_TEST_TOKEN", "")
+	buf.Reset()
+	_, _ = src.Read(bg)
+	check("token fehlt", buf.String(), 1, "HA_TEST_TOKEN", "ist leer")
 }
