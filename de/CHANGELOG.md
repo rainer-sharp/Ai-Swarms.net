@@ -6,6 +6,17 @@ Alle nennenswerten Änderungen an AI-Swarms.net. Das Format folgt [Keep a Change
 
 ## [Unveröffentlicht]
 
+## [0.27.0] – 2027-01-02
+
+Der Router erkennt jetzt Fachgebiete und mehr Programmiersprachen: Eine Frage zu Steuern, Recht oder Medizin geht an ein dafür eingetragenes Modell, und die Stärke eines Modells lässt sich je Fähigkeit angeben. Mit `reduced` erreichen Passwörter und Schlüssel fremde Knoten nicht mehr, sofern sie als solche erkennbar sind. Mehrere Speicher, die bei lange laufenden Knoten unbegrenzt wuchsen, sind jetzt begrenzt; ein Langzeittest über 24 Stunden half, sie zu finden. Die Anleitung beschreibt jetzt jeden Konfigurationsschlüssel. Das Protokoll bleibt bei Version 0.1; Knoten mit 0.27.0 und 0.13.x bis 0.26.0 arbeiten zusammen.
+
+### Hinweise zum Umstieg
+
+- **Nichts muss geändert werden:** Bestehende Konfigurationen bleiben gültig. Ein Blick ins Protokoll nach dem ersten Start lohnt sich: Es nennt Fähigkeiten mit Tippfehlern.
+- **Bewertungen je Sprache beginnen neu:** Für Sprachen, die der Router jetzt unterscheidet, etwa C#, Java oder SQL, beginnen Agenten mit ihrer `strength`; bisher zählten ihre Ergebnisse unter `code`.
+- **Mehrere Netze:** In der Anleitung stand fälschlich, dass `trackers` und `allowed_tools` unter `node.networks` vom ersten Netz übernommen werden. Sie sind je Netz einzutragen; am Verhalten hat sich nichts geändert. ([Konfiguration](../docs/de/configuration.md#netz-schlüssel-node))
+- **Zurück zu einer älteren Version:** Versionen bis 0.26.0 kennen den Schlüssel `strengths` nicht und starten damit nicht; vorher aus `config.yaml` entfernen.
+
 ### Hinzugefügt
 
 - **`reduced`: Passwörter und Schlüssel werden ersetzt:** Fremde Knoten bekommen jetzt `[SECRET_1]` statt privater Schlüssel, Zugangsschlüssel mit bekannter Form (unter anderem OpenAI, Anthropic, GitHub, AWS, Google, Slack, JWT) und Werten, die der Text als Passwort oder Schlüssel benennt (`password=…`, „mein Passwort ist …“, JSON-Felder), auch dort, wo dasselbe Passwort ohne Benennung steht. Bisher wurden nur Zugangsdaten in URLs erkannt. Ein Passwort, das nichts als solches ausweist, wird weiterhin nicht gefunden; was den vertrauten Kreis nicht verlassen darf, gehört zu `trusted`. ([Freigabeklassen](../spec/de/privacy-classes.md), Regel 9)
@@ -625,6 +636,7 @@ Das Protokoll ist unverändert (Version 0.1): Knoten mit 0.2.0 und 0.1.0 arbeite
 
 Erste öffentliche Version: lokaler Schwarm (Phase 1) und P2P-Schicht mit privaten Netzen und Mitgliedsnetzen, auf Hardware über zwei Standorte getestet.
 
+[0.27.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.1...v0.24.0

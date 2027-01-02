@@ -6,6 +6,17 @@ All notable changes to AI-Swarms.net. The format follows [Keep a Changelog](http
 
 ## [Unreleased]
 
+## [0.27.0] – 2027-01-02
+
+The router now recognises subject areas and more programming languages: a question about taxes, law or medicine goes to a model entered for it, and the strength of a model can be stated per skill. With `reduced`, passwords and keys no longer reach foreign nodes if they can be recognised as such. Several stores that grew without limit in long-running nodes are now bounded; a 24-hour endurance test helped to find them. The documentation now describes every configuration key. The protocol stays at version 0.1; nodes with 0.27.0 and 0.13.x to 0.26.0 work together.
+
+### Upgrade notes
+
+- **Nothing has to be changed:** existing configurations stay valid. Look at the log after the first start: it names skills with a typo.
+- **Ratings per language start anew:** for languages the router now tells apart, such as C#, Java or SQL, agents start from their `strength`; until now their results counted under `code`.
+- **Several networks:** the documentation wrongly said that `trackers` and `allowed_tools` under `node.networks` are taken over from the first network. They have to be entered per network; the behaviour has not changed. ([configuration](docs/configuration.md#network-keys-node))
+- **Going back to an older version:** versions up to 0.26.0 do not know the key `strengths` and do not start with it; remove it from `config.yaml` first.
+
 ### Added
 
 - **`reduced`: passwords and keys are replaced:** foreign nodes now get `[SECRET_1]` instead of private keys, access keys with a known form (among others OpenAI, Anthropic, GitHub, AWS, Google, Slack, JWT) and values the text names as a password or key (`password=…`, “my password is …”, JSON fields), also where the same password stands elsewhere without its name. Until now only credentials in URLs were recognised. A password that nothing marks as one is still not found; what must not leave the trusted circle belongs in `trusted`. ([privacy classes](spec/privacy-classes.md), rule 9)
@@ -624,6 +635,7 @@ The protocol is unchanged (version 0.1): nodes with 0.2.0 and 0.1.0 work togethe
 
 First public version: local swarm (phase 1) and P2P layer with private networks and membership networks, tested on hardware across two sites.
 
+[0.27.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/rainer-sharp/Ai-Swarms.net/compare/v0.23.1...v0.24.0
